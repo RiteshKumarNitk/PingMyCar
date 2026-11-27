@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BellRing, Car, Check, MessageSquareText, ScanLine } from "lucide-react";
+import { BellRing, Car, Check, Lock, MessageSquareText, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { qrSvgMarkup } from "@/lib/qr";
 import { demoVehicleUrl } from "@/lib/security/tokens";
@@ -98,8 +98,9 @@ export function Hero() {
               </li>
             </ol>
 
-            <p className="mt-5 border-t border-border pt-4 text-center text-xs text-muted-foreground">
-              🔒 Your phone number and email are not shared with the person contacting your vehicle.
+            <p className="mt-5 flex items-center justify-center gap-1.5 border-t border-border pt-4 text-center text-xs text-muted-foreground">
+              <Lock className="size-3.5 shrink-0" aria-hidden />
+              Your phone number and email are not shared with the person contacting your vehicle.
             </p>
           </div>
         </div>

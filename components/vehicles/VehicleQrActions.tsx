@@ -11,12 +11,17 @@ export function VehicleQrActions({
   stickerSvg,
   stickers,
   compact = false,
+  /** Only the QR page has print CSS that isolates the sheet — on every other
+   * page window.print() would print the whole dashboard, so Print stays off
+   * there and owners use the A4 print pack instead. */
+  showPrint = false,
 }: {
   vehicleName: string;
   qrSvg: string;
   stickerSvg?: string;
   stickers?: { suffix: string; svg: string; label: string }[];
   compact?: boolean;
+  showPrint?: boolean;
 }) {
   const [pngBusy, setPngBusy] = useState(false);
   const [pngError, setPngError] = useState<string | null>(null);
@@ -69,10 +74,12 @@ export function VehicleQrActions({
           {item.label}
         </Button>
       ))}
-      <Button type="button" variant="outline" onClick={() => window.print()}>
-        <Printer className="h-4 w-4" aria-hidden />
-        Print
-      </Button>
+      {showPrint && (
+        <Button type="button" variant="outline" onClick={() => window.print()}>
+          <Printer className="h-4 w-4" aria-hidden />
+          Print
+        </Button>
+      )}
     </div>
   );
 }

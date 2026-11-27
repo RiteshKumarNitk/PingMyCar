@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { buildPublicVehicleView } from "@/lib/publicVehicleView";
 import { parseVariantScanParam, recordVariantScan } from "@/lib/qr/scanAnalytics";
 import { Lock, QrCode, TriangleAlert } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
+import { Button } from "@/components/ui/button";
 import { VehiclePublicCard } from "@/components/vehicles/VehiclePublicCard";
 import { StartConversationForm } from "@/components/public/StartConversationForm";
 import type { VehicleType } from "@prisma/client";
@@ -68,6 +70,13 @@ function InactiveQr() {
           <p className="supporting mt-2 max-w-xs">
             The owner has turned off contact for this vehicle, so messages can&apos;t be sent from this code.
           </p>
+          <p className="supporting mt-1 max-w-xs">
+            If you just scanned it, check you&apos;re looking at the right vehicle — or ask the owner for a
+            new code.
+          </p>
+          <Button asChild className="mt-6">
+            <Link href="/">Go to OwnerPing</Link>
+          </Button>
         </main>
       </div>
   );

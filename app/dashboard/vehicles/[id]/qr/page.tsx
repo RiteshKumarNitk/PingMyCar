@@ -80,7 +80,7 @@ export default async function VehicleQrPage({ params }: { params: Promise<{ id: 
             <h2 id="qr-downloads" className="section-title">Download &amp; print</h2>
             <p className="meta mt-0.5">SVG prints crisply at any size; PNG is handy for sharing.</p>
             <div className="mt-4">
-              <VehicleQrActions vehicleName={vehicle.name} qrSvg={qrSvg} stickerSvg={stickerSvg} />
+              <VehicleQrActions vehicleName={vehicle.name} qrSvg={qrSvg} stickerSvg={stickerSvg} showPrint />
             </div>
           </section>
 

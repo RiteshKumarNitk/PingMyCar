@@ -1,8 +1,17 @@
 import Link from "next/link";
-import { Menu, LayoutDashboard } from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/shared/Logo";
+import { MobileMenu } from "@/components/site/MobileMenu";
+
+const NAV_LINKS = [
+  { href: "/how-it-works", label: "How It Works" },
+  { href: "/for-owners", label: "For Owners" },
+  { href: "/stickers", label: "Stickers" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/faq", label: "FAQ" },
+];
 
 export async function Navbar() {
   const session = await getSession();
@@ -13,21 +22,11 @@ export async function Navbar() {
         <Logo />
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex" aria-label="Main">
-          <Link href="/how-it-works" className="transition-colors hover:text-foreground">
-            How It Works
-          </Link>
-          <Link href="/for-owners" className="transition-colors hover:text-foreground">
-            For Owners
-          </Link>
-          <Link href="/stickers" className="transition-colors hover:text-foreground">
-            Stickers
-          </Link>
-          <Link href="/privacy" className="transition-colors hover:text-foreground">
-            Privacy
-          </Link>
-          <Link href="/faq" className="transition-colors hover:text-foreground">
-            FAQ
-          </Link>
+          {NAV_LINKS.map(({ href, label }) => (
+            <Link key={href} href={href} className="transition-colors hover:text-foreground">
+              {label}
+            </Link>
+          ))}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -49,47 +48,7 @@ export async function Navbar() {
             </>
           )}
 
-          {/* Native <details> dropdown — works without client JS */}
-          <details className="relative md:hidden">
-            <summary
-              className="flex h-9 w-9 list-none items-center justify-center rounded-md border border-input bg-background [&::-webkit-details-marker]:hidden"
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" aria-hidden />
-            </summary>
-            <div className="absolute right-0 top-11 z-50 w-52 rounded-lg border border-border bg-card p-1.5 shadow-md">
-              <Link href="/how-it-works" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                How It Works
-              </Link>
-              <Link href="/for-owners" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                For Owners
-              </Link>
-              <Link href="/stickers" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                Stickers
-              </Link>
-              <Link href="/privacy" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                Privacy
-              </Link>
-              <Link href="/faq" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                FAQ
-              </Link>
-              <div className="my-1 h-px bg-border" />
-              {session ? (
-                <Link href="/dashboard" className="block rounded-md px-3 py-2 text-sm font-medium text-primary hover:bg-accent">
-                  Dashboard
-                </Link>
-              ) : (
-                <>
-                  <Link href="/login" className="block rounded-md px-3 py-2 text-sm hover:bg-accent">
-                    Log In
-                  </Link>
-                  <Link href="/signup" className="block rounded-md px-3 py-2 text-sm font-medium text-primary hover:bg-accent">
-                    Get Your Free QR
-                  </Link>
-                </>
-              )}
-            </div>
-          </details>
+          <MobileMenu signedIn={Boolean(session)} />
         </div>
       </div>
     </header>

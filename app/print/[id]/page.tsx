@@ -6,6 +6,7 @@ import { a4StickerSheetSvg } from "@/lib/qr/a4Sheet";
 import { stickerSvgMarkup, STICKER_PRINT_MM, STICKER_VARIANTS } from "@/lib/qr/sticker";
 import { publicVehicleUrl } from "@/lib/qr";
 import { PrintPackActions } from "@/components/qr/PrintPackActions";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata = { title: "Print sticker pack" };
@@ -46,9 +47,9 @@ export default async function PrintStickerPackPage({
           </div>
           <div className="flex items-center gap-3">
             <PrintPackActions vehicleName={vehicle.name} stickerSvgs={stickerSvgs} />
-            <Link href="/dashboard/stickers" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-              Back
-            </Link>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/stickers">Back to stickers</Link>
+            </Button>
           </div>
         </div>
 

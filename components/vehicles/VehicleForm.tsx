@@ -88,7 +88,7 @@ export function VehicleForm({
           <Label htmlFor="type">Vehicle type</Label>
           <select
             id="type"
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+            className="h-11 w-full rounded-[10px] border border-input bg-card px-3.5 text-base shadow-card outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 md:h-10 md:text-sm"
             value={values.type}
             onChange={(e) => setValues((v) => ({ ...v, type: e.target.value }))}
           >
@@ -110,8 +110,21 @@ export function VehicleForm({
             id="registrationNumber"
             placeholder="RJ14XX0000"
             value={values.registrationNumber}
-            onChange={(e) => setValues((v) => ({ ...v, registrationNumber: e.target.value }))}
+            onChange={(e) =>
+              setValues((v) => ({
+                ...v,
+                registrationNumber: e.target.value.toUpperCase().replace(/\s+/g, ""),
+              }))
+            }
+            maxLength={10}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
           />
+          <p className="text-xs text-muted-foreground">
+            Private by default — hidden from visitors unless you choose to show it on the
+            vehicle&apos;s contact profile.
+          </p>
         </div>
       </div>
 
@@ -129,10 +142,6 @@ export function VehicleForm({
           Helps visitors confirm they&apos;ve got the right vehicle — shown publicly only if you enable it.
         </p>
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        Private by default — hidden from visitors unless you choose to show it on the
-        vehicle&apos;s contact profile.
-      </p>
 
       <div className="space-y-2">
         <Label htmlFor="photoUrl">

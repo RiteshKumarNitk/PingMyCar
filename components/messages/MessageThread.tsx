@@ -132,13 +132,19 @@ export function MessageThread({
             placeholder="Write a reply…"
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             maxLength={maxChars}
             required
           />
           {error && <FormMessage tone="error">{error}</FormMessage>}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
             <span className="meta">
-              {body.length}/{maxChars}
+              {body.length}/{maxChars} · Cmd/Ctrl+Enter to send
             </span>
             <Button type="submit" disabled={!body.trim()} loading={sending}>
               {!sending && <Send aria-hidden />}

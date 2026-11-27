@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { Sticker, Info } from "lucide-react";
+import { Sticker, Check, Info } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StickerSvg } from "@/components/qr/StickerSvg";
@@ -32,9 +33,11 @@ export default async function StickersPage() {
         title="Stickers"
         description="Each vehicle has its own QR. Download the vinyl layouts that look like real car stickers."
         action={
-          <Button asChild>
-            <Link href="/dashboard/vehicles/new">Add another vehicle QR</Link>
-          </Button>
+          vehicles.length > 0 ? (
+            <Button asChild>
+              <Link href="/dashboard/vehicles/new">Add Vehicle</Link>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -58,16 +61,20 @@ export default async function StickersPage() {
             return (
               <Card key={vehicle.id} className="rounded-xl">
                 <CardHeader>
-                  <CardTitle className="text-base">{vehicle.name}</CardTitle>
-                  <CardDescription>
-                    One unique QR · five print cuts · token {vehicle.publicToken}
-                  </CardDescription>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-base">{vehicle.name}</CardTitle>
+                    <StatusBadge
+                      status={vehicle.qrActive ? "active" : "inactive"}
+                      label={vehicle.qrActive ? "QR active" : "QR inactive"}
+                    />
+                  </div>
+                  <CardDescription>One unique QR · five print cuts</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   <div className="grid gap-4 lg:grid-cols-3">
                     {STICKER_VARIANTS.map((v) => (
                       <div key={v.id} className="space-y-2">
-                        <div className="flex min-h-[280px] items-center justify-center rounded-xl bg-[#1a2330] p-5">
+                        <div className="flex min-h-[280px] items-center justify-center rounded-xl bg-navy p-5">
                           <StickerSvg
                             publicUrl={publicUrl}
                             variant={v.id}
@@ -110,9 +117,7 @@ export default async function StickersPage() {
           <ul className="space-y-1.5 text-sm">
             {PLACEMENTS.map((p) => (
               <li key={p} className="flex items-center gap-2">
-                <span className="text-success" aria-hidden>
-                  ✓
-                </span>
+                <Check className="size-4 shrink-0 text-success" aria-hidden />
                 {p}
               </li>
             ))}

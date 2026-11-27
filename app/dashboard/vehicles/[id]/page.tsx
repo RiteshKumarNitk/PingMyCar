@@ -52,15 +52,17 @@ function StickerScanPanel({
                   {counts[v.id]} {counts[v.id] === 1 ? "scan" : "scans"}
                 </span>
               </div>
-              <div
-                className="h-2 rounded-full bg-primary/85"
-                style={{ width: `${Math.max(counts[v.id] > 0 ? 4 : 0, (counts[v.id] / max) * 100)}%` }}
-                role="meter"
-                aria-label={`${v.label}: ${counts[v.id]} scans`}
-                aria-valuemin={0}
-                aria-valuemax={max}
-                aria-valuenow={counts[v.id]}
-              />
+              <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${Math.max(counts[v.id] > 0 ? 4 : 0, (counts[v.id] / max) * 100)}%` }}
+                  role="meter"
+                  aria-label={`${v.label}: ${counts[v.id]} scans`}
+                  aria-valuemin={0}
+                  aria-valuemax={max}
+                  aria-valuenow={counts[v.id]}
+                />
+              </div>
               <p className="text-xs text-muted-foreground">{v.placement}</p>
             </div>
           ))
