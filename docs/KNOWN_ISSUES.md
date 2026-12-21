@@ -1,6 +1,6 @@
 # Known Issues
 
-Updated 2026-12-21 after the implementation pass on branch `audit/improvements-2026-12`. IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
+Updated 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
 
 ## Open bugs
 
@@ -56,6 +56,9 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 | B-12 | Seed creates accounts directly with Better Auth's hasher | Ran on a fresh local DB; a seeded account signed in through Better Auth |
 | B-13 | Settings: preferred name and photo can be cleared | Typecheck |
 | PF-03 | List views no longer load whole message histories | Query log before; same results after, on a local DB |
+| B-14 | A signed-in non-admin opening any `/admin` URL got `ERR_TOO_MANY_REDIRECTS`, because `/admin/forbidden` sat behind the same layout guard that redirected to it. The layout now renders "Access denied" in place (`requireAdminLayout`). Pre-existing on `2776ba8`. | New e2e test (`access.spec.ts`); manual check as owner, admin and signed-out visitor; no admin data in owner HTML/RSC responses |
+| B-15 | Better Auth startup warning: `nextCookies()` must be the last plugin. Moved after `bearer()`. | E2E auth suite and integration suite (includes Bearer sign-in) passed |
+| U-14 | Next.js warning about `scroll-behavior: smooth`; added `data-scroll-behavior="smooth"` to `<html>` | Warning gone in walkthrough |
 
 ## Test failures that pre-date this work
 

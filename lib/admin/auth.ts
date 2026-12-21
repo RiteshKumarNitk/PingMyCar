@@ -71,6 +71,25 @@ export async function requirePermission(permission: Permission): Promise<AdminSe
 }
 
 /**
+ * Guard for the /admin layout. Unlike requirePermission it does NOT redirect a
+ * signed-in user who lacks the permission: /admin/forbidden renders inside
+ * that same layout, so redirecting there looped forever
+ * (ERR_TOO_MANY_REDIRECTS). It returns null instead, and the layout renders
+ * the 403 state without admin chrome. Unauthenticated users still go to login.
+ */
+export async function requireAdminLayout(permission: Permission): Promise<AdminSession | null> {
+  const admin = await getAdminSession();
+  const access = adminAccess(admin?.role ?? null, permission);
+  if (!admin || access === "unauthenticated") redirect("/login");
+
+  if (access === "forbidden") {
+    await logDenied({ userId: admin.user.id, permission, path: "/admin" });
+    return null;
+  }
+  return admin;
+}
+
+/**
  * API guard: returns either the admin session or a ready-to-return 403
  * Response. Pattern: `const r = requirePermissionApi(...); if (r) return r;`
  */

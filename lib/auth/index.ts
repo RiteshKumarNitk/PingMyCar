@@ -163,13 +163,15 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    nextCookies(),
     // Lets the Flutter owner app authenticate with the SAME session system:
     // the mobile sign-in response carries the session token in a
     // `set-auth-token` response header, which the app echoes back as
     // `Authorization: Bearer <token>` on every API call. Same User/Session
     // tables, same 30-day expiry — no second auth mechanism.
     bearer(),
+    // Must stay last: it forwards cookies set by earlier plugins' after-hooks
+    // to Next's cookie store (Better Auth warns at startup otherwise).
+    nextCookies(),
   ],
 });
 

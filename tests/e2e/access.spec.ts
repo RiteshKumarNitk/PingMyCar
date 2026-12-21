@@ -57,6 +57,17 @@ test.describe("guest vs Google owner access", () => {
     await guestCtx.close();
   });
 
+  test("a signed-in owner who opens /admin sees Access denied (no redirect loop)", async ({ page }) => {
+    ownerA = await signInWithGoogleAndOnboard(page, { name: "Owner A", vehicleName: "Admin Probe" });
+    for (const path of ["/admin", "/admin/users", "/admin/forbidden"]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      await expect(page.getByRole("heading", { name: "Access denied" }), path).toBeVisible();
+      // No admin chrome or data leaks to a non-admin.
+      await expect(page.getByText("Admin console"), path).toHaveCount(0);
+    }
+  });
+
   test("Google owner can create vehicles and QR codes, and only sees their own resources", async ({ page, browser }) => {
     ownerA = await signInWithGoogleAndOnboard(page, { name: "Owner A", vehicleName: "Car A" });
     const ctxB = await browser.newContext();

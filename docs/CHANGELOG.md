@@ -6,9 +6,25 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-21 — Fixes from a full-app walkthrough
+
+A scripted walkthrough (visitor on mobile, owner on desktop and mobile, super admin) visited every page on a local seeded database and checked HTTP status, console and page errors, failed requests, mobile horizontal overflow and basic accessibility. It found:
+
+**Fixed**
+- B-14: signed-in non-admins opening any `/admin` URL hit an infinite redirect (`/admin/forbidden` was behind the guard that redirected to it). The admin layout now renders the "Access denied" state in place via `requireAdminLayout` in `lib/admin/auth.ts`; unauthenticated users still go to `/login`. Pre-existing.
+- B-15: `nextCookies()` moved to the end of the Better Auth plugin list, as Better Auth requires.
+- U-14: `data-scroll-behavior="smooth"` on `<html>` (Next.js deprecation warning).
+
+**Verification**
+- Typecheck; unit 96/96; e2e access + auth 9/9 (includes a new test for B-14); integration 8/8, on PGlite.
+- As an owner, the HTML and RSC responses of all nine admin pages contain no admin data.
+- First GitHub Actions CI run on `main` (`0081af1`) passed.
+
+---
+
 ## 2026-12-21 — Implementation of the audit roadmap
 
-Branch `audit/improvements-2026-12`, based on `main` at `2776ba8`. **Uncommitted, for owner review.** Statuses per item are in [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md).
+Branch `audit/improvements-2026-12`, based on `main` at `2776ba8`; merged to `main` as `0081af1`. Statuses per item are in [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md).
 
 **Security**
 - S-01: `next` 15.5.25 → 15.5.31, `better-auth` 1.7.5 → 1.7.31. Transitive overrides in `pnpm-workspace.yaml` (postcss, source-map-js, cross-spawn, effect, websocket-driver; scoped `@google-cloud/storage>fast-xml-parser`, `jsonwebtoken>semver`). `images.unoptimized: true` (the app uses no `next/image`).

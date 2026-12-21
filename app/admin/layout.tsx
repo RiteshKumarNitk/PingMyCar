@@ -1,4 +1,5 @@
-import { requirePermission } from "@/lib/admin/auth";
+import { requireAdminLayout } from "@/lib/admin/auth";
+import { ForbiddenState } from "@/components/admin/ForbiddenState";
 import { permissionsForRole } from "@/lib/admin/permissions";
 import { bootstrapSuperAdmin } from "@/lib/admin/bootstrap";
 import { Logo } from "@/components/shared/Logo";
@@ -13,7 +14,16 @@ export const metadata = { title: "OwnerPing Admin" };
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // ANALYTICS_READ is the minimum any admin page needs; pages with stricter
   // needs re-guard themselves with their own permission.
-  const admin = await requirePermission("ANALYTICS_READ");
+  // A signed-in non-admin gets the 403 state here rather than a redirect to
+  // /admin/forbidden, which lives under this layout and would loop.
+  const admin = await requireAdminLayout("ANALYTICS_READ");
+  if (!admin) {
+    return (
+      <main id="main" className="min-h-dvh bg-background px-4 py-10">
+        <ForbiddenState />
+      </main>
+    );
+  }
 
   // Server-side super-admin bootstrap: runs only for the INITIAL_SUPER_ADMIN_EMAIL
   // account while the env var is set; audited and idempotent. Returns the
