@@ -52,7 +52,7 @@ pnpm test        # both, in order
 ```
 
 `test:e2e` (and the conversation integration suite,
-`playwright test --config=playwright.integration.config.ts`) need a throwaway
+`pnpm test:integration`) need a throwaway
 **local** Postgres in `E2E_DATABASE_URL`; the tests refuse any non-localhost
 database, and the dev server they start is pointed at that database — never at
 `.env`'s `DATABASE_URL`:

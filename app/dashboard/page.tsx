@@ -98,7 +98,8 @@ export default async function DashboardPage() {
             Add Vehicle
           </Link>
         </Button>
-        <Button asChild variant="outline">
+        {/* Messages and QR are in the phone bottom nav and the tiles below. */}
+        <Button asChild variant="outline" className="hidden sm:inline-flex">
           <Link href="/dashboard/messages">
             <MessageSquare aria-hidden />
             View Messages
@@ -109,7 +110,7 @@ export default async function DashboardPage() {
             )}
           </Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="hidden sm:inline-flex">
           <Link href="/dashboard/stickers">
             <QrCode aria-hidden />
             View QR
@@ -117,9 +118,9 @@ export default async function DashboardPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard icon={MessageSquare} label="Unread messages" value={unreadCount} tone="comm" href="/dashboard/messages?tab=unread" />
-        <StatCard icon={Car} label="Vehicles" value={vehicles.length} href="/dashboard/vehicles" />
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <StatCard icon={MessageSquare} label="Unread messages" value={unreadCount} tone="comm" href="/dashboard/messages?tab=unread" compact />
+        <StatCard icon={Car} label="Vehicles" value={vehicles.length} href="/dashboard/vehicles" compact />
         <StatCard
           icon={QrCode}
           label="Active QR codes"
@@ -127,6 +128,7 @@ export default async function DashboardPage() {
           tone="success"
           href="/dashboard/stickers"
           hint={vehicles.length > activeQrCount ? `${vehicles.length - activeQrCount} inactive` : undefined}
+          compact
         />
       </div>
 

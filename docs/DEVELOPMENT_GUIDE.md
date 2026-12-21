@@ -67,7 +67,7 @@ Variables prefixed `NEXT_PUBLIC_` are embedded in the client bundle. Never put s
 | `pnpm test:unit` | Pure-logic Playwright tests (no DB or browser), about 5 s |
 | `pnpm test:scan` | Renders stickers in Chromium and decodes the QR codes (no DB) |
 | `pnpm test:e2e` | Browser flows. Starts its own dev server on `E2E_DATABASE_URL` |
-| `pnpm exec playwright test --config=playwright.integration.config.ts` | Conversation privacy and authorization suite (local DB) |
+| `pnpm test:integration` | Conversation privacy and authorization suite (local DB) |
 | `pnpm test` | unit + e2e |
 | `pnpm db:up` / `db:migrate` / `db:deploy` / `db:seed` | Postgres container / dev migrate / apply migrations / seed |
 | `npx tsx scripts/test-owner-api.mjs` | Manual mobile-API end-to-end script (needs dev server + local DB) |
@@ -133,7 +133,7 @@ See `mobile/README.md` for Google and Firebase setup.
 3. Implement it while following the existing conventions: Zod schemas in `lib/validation`, ownership scoping on every query, audit rows for privileged actions, no new dependencies without justification.
 4. **API changes:** check `mobile/lib/repositories/repositories.dart` for consumers. Changes must be additive or versioned. Update [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
 5. **Schema changes:** `pnpm db:migrate --name <change>`, review the SQL (no destructive changes without a data plan), and update [DATABASE_DOCUMENTATION.md](DATABASE_DOCUMENTATION.md).
-6. Verify: `pnpm typecheck && pnpm test:unit && pnpm build` (with env). Run `pnpm test:e2e` for anything touching auth, messaging or vehicles. CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, `db:deploy` on a throwaway Postgres, build and a critical-level audit on every PR.
+6. Verify: `pnpm typecheck && pnpm test:unit && pnpm build` (with env). Run `pnpm test:e2e` for anything touching auth, messaging or vehicles. CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, `db:deploy` on a throwaway Postgres, the E2E and integration suites against that database, build and a critical-level audit on every PR and push to `main`. On failure, Playwright traces are uploaded as the `playwright-test-results` artifact. The scan suite is not in CI (see KNOWN_ISSUES).
 7. Record the change in [CHANGELOG.md](CHANGELOG.md). Set the roadmap status to *Completed*, then *Verified* once tested. Update [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Troubleshooting

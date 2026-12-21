@@ -92,7 +92,10 @@ export function VehicleForm({
           value={values.name}
           onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))}
           required
-          autoFocus
+          // Only on the "add vehicle" page: on the vehicle detail page the form
+          // sits below other cards, and autofocus scrolled the page and opened
+          // the phone keyboard on load.
+          autoFocus={mode === "create"}
         />
       </div>
 

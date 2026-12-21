@@ -6,6 +6,27 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-21 — Quick UX fixes and fuller CI
+
+**Changed**
+- Mobile dashboard: the three stat tiles sit in one row (`StatCard compact`) instead of three full-width cards, so recent conversations are on the first screen; "View Messages" / "View QR" are hidden on phones, where the bottom nav and tiles already link there. The vehicle detail page uses the same compact tiles (it had 3 tiles in a 2-column grid).
+- Blocked-notifications banner: explains the consequence, has per-browser "How to turn them on" steps (Chrome/Edge/Android, Firefox, Safari, iPhone/iPad home-screen app) and a "Check again" button that re-reads the permission without a reload.
+- Visitor page: subtitle no longer repeats the "Connect with…" heading; "Step 1 of 2" / "Step 2 of 2" never break mid-label and start flush left when they wrap.
+
+**Fixed**
+- Vehicle detail page opened scrolled down with the keyboard up on phones: the edit form autofocused the nickname field. Autofocus now only on "Add vehicle".
+- Stale e2e assertion: the downloadable sticker says "CONNECT WITH" since `097ebc6`; the test expected "NEED TO CONTACT". Noted the remaining wording mismatch on the A4 sheet as U-15 in KNOWN_ISSUES.
+
+**CI**
+- `.github/workflows/ci.yml` now installs Chromium and runs the E2E and integration suites against the job's Postgres service, uploading Playwright traces on failure. New script `pnpm test:integration`.
+
+**Verification**
+- Typecheck; unit 96/96; E2E 23/23 (first fully green run); integration 8/8, on PGlite.
+- Screenshots at 390 px and 1366 px of the dashboard, vehicle page, notification help and visitor form; no page errors. On the vehicle page `scrollY` is 0 and nothing is focused; on "Add vehicle" the nickname field is focused.
+- The new CI steps had not run on GitHub at the time of writing.
+
+---
+
 ## 2026-12-21 — Fixes from a full-app walkthrough
 
 A scripted walkthrough (visitor on mobile, owner on desktop and mobile, super admin) visited every page on a local seeded database and checked HTTP status, console and page errors, failed requests, mobile horizontal overflow and basic accessibility. It found:

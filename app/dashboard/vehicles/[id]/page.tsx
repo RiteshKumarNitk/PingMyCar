@@ -132,10 +132,10 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard icon={MessageSquare} label="Conversations" value={vehicle._count.conversations} tone="comm" />
-        <StatCard icon={ScanLine} label="QR scans" value={vehicle.scanCount} />
-        <StatCard icon={QrCode} label="QR status" value={vehicle.qrActive ? "On" : "Off"} tone={vehicle.qrActive ? "success" : "primary"} />
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <StatCard icon={MessageSquare} label="Conversations" value={vehicle._count.conversations} tone="comm" compact />
+        <StatCard icon={ScanLine} label="QR scans" value={vehicle.scanCount} compact />
+        <StatCard icon={QrCode} label="QR status" value={vehicle.qrActive ? "On" : "Off"} tone={vehicle.qrActive ? "success" : "primary"} compact />
       </div>
 
       <StickerScanPanel

@@ -9,6 +9,7 @@ None of the bugs found in the audit remain open in code. Two have caveats:
 | ID | Summary | Remaining caveat |
 |---|---|---|
 | B-04 / PF-10 | `GET /api/vehicles/:id/sticker-asset` writes to object storage on every call | The object now lives under the owner's prefix (deleted with the account) and is overwritten per token rather than accumulating. It is still a write on GET. No client calls this route (A-05) |
+| U-15 | Sticker headline wording is inconsistent | `097ebc6` renamed "Need to contact" to "Connect with" in the app and the downloadable stickers (web and Flutter), but the **A4 print sheet** (`lib/qr/print-sheet.ts`) and the sticker preview on the marketing `/stickers` page still say "NEED TO CONTACT THIS VEHICLE?". Owner to pick one wording; not changed because it alters printed output |
 | B-10 | Owners can't unblock a conversation | Intentional for now, and the confirmation copy says so. Support can reopen it (`moderateConversation`). Owner unblock is a product decision |
 
 ## Security-related limitations
@@ -64,7 +65,7 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 
 | Test | Failure | Notes |
 |---|---|---|
-| `tests/e2e/artifacts.spec.ts:75` | Expects the sticker text "NEED TO CONTACT" | Commit `097ebc6` changed the sticker copy to "CONNECT WITH…". Update the assertion or the copy, whichever is intended |
+| ~~`tests/e2e/artifacts.spec.ts:75`~~ | ~~Expected the sticker text "NEED TO CONTACT"~~ | **Resolved:** assertion updated to "CONNECT WITH", the wording `097ebc6` deliberately introduced. E2E is now 23/23 |
 | `tests/scan/sticker-scannable.spec.ts` (square) | Square sticker QR doesn't decode with jsQR at print resolution | Same failure on `2776ba8`. The other 4 variants and the A4 sheet decode. Worth checking on a real phone before printing square stickers |
 
 Full results of the e2e and integration runs are in [CHANGELOG.md](CHANGELOG.md).

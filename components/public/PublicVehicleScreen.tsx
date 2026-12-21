@@ -126,7 +126,7 @@ function VehicleContactPage({ view, token, demo = false }: { view: ContactView; 
             Connect with the vehicle owner
           </h1>
           <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/70">
-            Connect with the owner without sharing personal information. No app or login needed.
+            Send a private message. Your phone number and email stay hidden, and no app or login is needed.
           </p>
         </div>
       </header>

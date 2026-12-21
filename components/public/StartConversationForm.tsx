@@ -105,7 +105,7 @@ export function StartConversationForm({
         <legend className="section-title">
           Why are you contacting the owner?
           {/* Visual progress only — kept out of the group's accessible name. */}
-          <span className="ml-2 font-normal text-muted-foreground" aria-hidden>Step 1 of 2</span>
+          {" "}<span className="font-normal whitespace-nowrap text-muted-foreground" aria-hidden>Step 1 of 2</span>
         </legend>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {reasons.map((reason, i) => {
@@ -145,7 +145,7 @@ export function StartConversationForm({
             <label htmlFor="visitorMessage" className="text-sm font-medium">
               {needsBody ? "Your message" : "Add a note"}
               {!needsBody && <span className="font-normal text-muted-foreground"> (optional)</span>}
-              <span className="ml-2 font-normal text-muted-foreground" aria-hidden>Step 2 of 2</span>
+              {" "}<span className="font-normal whitespace-nowrap text-muted-foreground" aria-hidden>Step 2 of 2</span>
             </label>
             <span className="meta" aria-hidden>
               {messageBody.length}/{maxChars}
