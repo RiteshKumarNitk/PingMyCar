@@ -1,5 +1,10 @@
 # OwnerPing — MVP Architecture
 
+> **Historical document.** This is the original MVP plan. Parts of it (for
+> example phone-OTP sign-in) no longer match the code. For the current system
+> see [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) and the rest of
+> [docs/README.md](README.md).
+
 A privacy-first **vehicle contact profile**. The QR sticker is only the physical entry point. The product is owner-controlled public information + anonymous messaging.
 
 This document is the source of truth for Phases 1–14. Flutter (Phase 15) is out of scope until the web MVP is stable.

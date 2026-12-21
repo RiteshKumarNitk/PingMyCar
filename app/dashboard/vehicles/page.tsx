@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { latestMessageByVehicle } from "@/lib/conversations/latest";
 import { Car, ExternalLink, MessageSquare, Pencil, Plus, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -18,13 +19,11 @@ export default async function VehiclesPage() {
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { conversations: true } },
-      conversations: {
-        orderBy: { updatedAt: "desc" },
-        take: 1,
-        include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } },
-      },
     },
   });
+  // PF-03: one row per vehicle (the nested include loaded every conversation
+  // and every message of every vehicle, then trimmed in memory).
+  const lastMessages = await latestMessageByVehicle(vehicles.map((v) => v.id));
 
   return (
     <div className="space-y-6">
@@ -52,7 +51,7 @@ export default async function VehiclesPage() {
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {vehicles.map((vehicle) => {
-            const lastMessage = vehicle.conversations[0]?.messages[0];
+            const lastMessage = lastMessages.get(vehicle.id);
             const count = vehicle._count.conversations;
             return (
               <li key={vehicle.id} className="surface flex flex-col overflow-hidden">

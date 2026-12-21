@@ -54,3 +54,15 @@ export function variantScanCounts(
     STICKER_VARIANTS.map((v) => [v.id, typeof obj[v.id] === "number" ? (obj[v.id] as number) : 0])
   ) as Record<StickerVariant, number>;
 }
+
+/**
+ * Crawlers, link unfurlers (chat apps previewing a shared link) and
+ * headless tools — their visits are not scans. A missing user agent is also
+ * treated as non-human. Pure, for unit tests.
+ */
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|slack|headless|curl|wget|python-requests|httpclient|monitor|lighthouse/i;
+
+export function isLikelyBot(userAgent: string | null | undefined): boolean {
+  if (!userAgent) return true;
+  return BOT_UA.test(userAgent);
+}

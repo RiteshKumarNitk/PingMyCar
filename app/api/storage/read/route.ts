@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/api/http";
 import { isStorageConfigured, presignDownload } from "@/lib/storage/s3";
 
 /**
@@ -7,8 +7,9 @@ import { isStorageConfigured, presignDownload } from "@/lib/storage/s3";
  * caller's own namespace — users can never mint URLs for other users' files.
  */
 export async function GET(request: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   if (!isStorageConfigured()) {
     return NextResponse.json({ error: "Object storage is not configured." }, { status: 503 });

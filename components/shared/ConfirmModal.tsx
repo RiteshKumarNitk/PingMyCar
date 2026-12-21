@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { AlertTriangle } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 
+/**
+ * Confirmation dialog for destructive or important owner actions.
+ *
+ * Built on Radix Dialog (already a dependency via `radix-ui`) so focus is
+ * trapped inside, page scroll is locked, Escape/overlay close, and focus
+ * returns to the triggering control on close (U-01). The public props are
+ * unchanged from the previous hand-rolled version.
+ */
 export function ConfirmModal({
   open,
   title,
@@ -27,56 +36,48 @@ export function ConfirmModal({
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    cancelRef.current?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 p-4 backdrop-blur-[2px] sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
-      aria-describedby="confirm-modal-description"
-      onClick={onClose}
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        // Don't let Escape/overlay dismiss the dialog mid-request.
+        if (!next && !busy) onClose();
+      }}
     >
-      <div
-        className="animate-enter w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-raised sm:p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-warning">
-            <AlertTriangle className="h-5 w-5" aria-hidden />
-        </span>
-          <div>
-            <h2 id="confirm-modal-title" className="section-title">{title}</h2>
-            <p id="confirm-modal-description" className="supporting mt-1">{description}</p>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-navy/50 backdrop-blur-[2px]" />
+        <Dialog.Content
+          className="animate-enter fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm rounded-2xl border border-border bg-card p-5 shadow-raised focus:outline-none sm:inset-x-0 sm:top-1/2 sm:bottom-auto sm:w-full sm:-translate-y-1/2 sm:p-6"
+          onOpenAutoFocus={(e) => {
+            // Safest default for a destructive prompt: focus Cancel, not Confirm.
+            e.preventDefault();
+            cancelRef.current?.focus();
+          }}
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-warning">
+              <AlertTriangle className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <Dialog.Title className="section-title">{title}</Dialog.Title>
+              <Dialog.Description className="supporting mt-1">{description}</Dialog.Description>
+            </div>
           </div>
-        </div>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant={destructive ? "destructive" : "default"}
-            loading={busy}
-            onClick={onConfirm}
-          >
-            {busy ? (pendingLabel ?? "Working…") : confirmLabel}
-          </Button>
-        </div>
-        {/* Escape focus management: the cancel button receives initial focus above */}
-        <span className="sr-only">Press Escape to cancel.</span>
-      </div>
-    </div>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button ref={cancelRef} type="button" variant="outline" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={destructive ? "destructive" : "default"}
+              loading={busy}
+              onClick={onConfirm}
+            >
+              {busy ? (pendingLabel ?? "Working…") : confirmLabel}
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

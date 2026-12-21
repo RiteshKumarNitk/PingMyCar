@@ -1,3 +1,4 @@
+import { hasRealName } from "@/lib/auth/identity";
 import type { Vehicle, VehicleProfile, User } from "@prisma/client";
 import type { PublicVehicleView } from "@/types";
 
@@ -14,12 +15,13 @@ export function buildPublicVehicleView(
 ): PublicVehicleView {
   // A name that still equals the login phone number was never actually set
   // by the owner — never publish it, regardless of the toggle state.
-  const hasRealName = Boolean(owner.name) && owner.name !== owner.phoneNumber;
+  // A-04: same rule as onboarding (blank/whitespace names don't count).
+  const realName = hasRealName(owner.name, owner.phoneNumber);
 
   const ownerName =
     profile.showPreferredName && owner.preferredName
       ? owner.preferredName
-      : profile.showOwnerName && hasRealName
+      : profile.showOwnerName && realName
         ? owner.name
         : null;
 

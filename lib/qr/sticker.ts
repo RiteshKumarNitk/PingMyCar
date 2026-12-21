@@ -1,7 +1,6 @@
-import { create } from "qrcode";
 import type { VehicleType } from "@prisma/client";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
-import { qrModuleRects } from "@/lib/qr/matrix";
+import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
 
 /**
  * Print-ready OwnerPing vinyl sticker SVGs.
@@ -91,7 +90,7 @@ function styleFor(variant: Exclude<StickerVariant, "round" | "plate" | "arrow">)
  */
 function qrPanelMarkup(qrUrl: string, panel: number, pad: number): string {
   const inner = panel - pad * 2;
-  const size = create(qrUrl, { errorCorrectionLevel: "M" }).modules.size;
+  const size = qrMatrix(qrUrl).size;
   // Modules must be SHARP: rounded corners (esp. on the finder patterns)
   // measurably break camera/decoder detection of the printed QR. The white
   // panel provides the quiet zone; styling lives in the frame around it.

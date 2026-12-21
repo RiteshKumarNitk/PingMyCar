@@ -44,7 +44,7 @@ export function VehiclePublicCard({
         <div className="flex items-center gap-4 border-b border-border p-5">
           {vehiclePhotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={vehiclePhotoUrl} alt={vehicleName ?? "Vehicle"} className="size-16 shrink-0 rounded-xl object-cover" />
+            <img src={vehiclePhotoUrl} alt={vehicleName ?? "Vehicle"} width={64} height={64} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-xl object-cover" />
           ) : (
             <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
               <Car className="size-8" strokeWidth={1.5} aria-hidden />
@@ -62,7 +62,7 @@ export function VehiclePublicCard({
               <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                 {ownerPhotoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={ownerPhotoUrl} alt="" className="size-5 rounded-full object-cover" />
+                  <img src={ownerPhotoUrl} alt="" width={20} height={20} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-5 rounded-full object-cover" />
                 )}
                 <span className="truncate">Owner: {ownerDisplayName}</span>
               </div>

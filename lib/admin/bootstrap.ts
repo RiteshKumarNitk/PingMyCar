@@ -20,25 +20,23 @@ import type { AdminRole } from "@prisma/client";
 const BOOTSTRAP_ACTION = "ADMIN_ROLE_CHANGED";
 
 /**
- * @param user identity of the authenticated user (id + email only — the
- *   current role is always read from the database here so the audit row
- *   records the user's true current role, never a caller-supplied guess).
+ * @param user identity of the authenticated user. For the bootstrap account
+ *   the current role is always re-read from the database here, so the audit
+ *   row records the true pre-grant role — `adminRole` is only used to skip a
+ *   query for everyone else.
  */
 export async function bootstrapSuperAdmin(user: {
   id: string;
   email: string;
+  /** The caller's freshly read DB role, when it has one — saves a query (PF-01). */
+  adminRole?: AdminRole;
 }): Promise<{ elevated: boolean; role: AdminRole }> {
   const email = process.env.INITIAL_SUPER_ADMIN_EMAIL?.trim().toLowerCase();
-  if (!email) {
-    const current = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { adminRole: true },
-    });
-    return { elevated: false, role: current?.adminRole ?? "USER" };
-  }
-
   const normalized = user.email.trim().toLowerCase();
-  if (normalized !== email) {
+
+  // Not the bootstrap account (the common case): nothing to grant.
+  if (!email || normalized !== email) {
+    if (user.adminRole) return { elevated: false, role: user.adminRole };
     const current = await prisma.user.findUnique({
       where: { id: user.id },
       select: { adminRole: true },

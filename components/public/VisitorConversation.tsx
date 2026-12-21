@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Bookmark, CheckCircle2, Lock } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bookmark, Check, CheckCircle2, Copy, Lock } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +12,7 @@ import { ReportConversationLink } from "@/components/public/ReportConversationLi
 type ConversationData = {
   vehicleName: string | null;
   status: string;
-  messages: { senderType: "VISITOR" | "OWNER"; body: string; createdAt: string }[];
+  messages: { senderType: "VISITOR" | "OWNER"; body: string; createdAt: string; seen?: boolean }[];
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -29,6 +29,47 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {children}
     </div>
+  );
+}
+
+/**
+ * U-02: one-tap way to keep the conversation link. Copies the current URL;
+ * falls back to the share sheet where the clipboard API is unavailable
+ * (e.g. some in-app browsers opened from a QR scanner).
+ */
+function CopyLinkButton() {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  async function handleClick() {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setState("copied");
+      } else if (navigator.share) {
+        await navigator.share({ title: "My OwnerPing conversation", url });
+        setState("idle");
+        return;
+      } else {
+        setState("failed");
+      }
+    } catch {
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 2500);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {state === "copied" ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      <span aria-live="polite">
+        {state === "copied" ? "Copied" : state === "failed" ? "Copy the address bar" : "Copy link"}
+      </span>
+    </button>
   );
 }
 
@@ -55,35 +96,67 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
     }
   }, [visitorToken]);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Polling (PF-05): every 10 s while the tab is visible, paused while it is
+  // hidden (resumes with an immediate refresh), and backing off up to 60 s
+  // while requests fail so a flaky connection isn't hammered.
+  const mounted = useRef(true);
+  const failures = useRef(0);
 
-    async function load() {
-      try {
-        const res = await fetch(`/api/public/conversations/${visitorToken}`);
-        if (cancelled) return;
-        if (res.status === 404) {
-          setNotFound(true);
-          return;
-        }
-        if (!res.ok) {
-          setError("Couldn't load new messages. We'll keep trying.");
-          return;
-        }
-        setData(await res.json());
-        setError(null);
-      } catch {
-        if (!cancelled) setError("You appear to be offline. We'll reconnect automatically.");
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/public/conversations/${visitorToken}`, { cache: "no-store" });
+      if (!mounted.current) return;
+      if (res.status === 404) {
+        setNotFound(true);
+        return;
       }
+      if (!res.ok) {
+        failures.current += 1;
+        setError("Couldn't load new messages. We'll keep trying.");
+        return;
+      }
+      const next = (await res.json()) as ConversationData;
+      if (!mounted.current) return;
+      failures.current = 0;
+      setData(next);
+      setError(null);
+    } catch {
+      if (!mounted.current) return;
+      failures.current += 1;
+      setError("You appear to be offline. We'll reconnect automatically.");
     }
-
-    load();
-    const id = setInterval(load, 10000);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
   }, [visitorToken]);
+
+  useEffect(() => {
+    mounted.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const delay = Math.min(10_000 * 2 ** failures.current, 60_000);
+      timer = setTimeout(async () => {
+        await load();
+        schedule();
+      }, delay);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+      } else {
+        void load().then(schedule);
+      }
+    };
+
+    void load().then(schedule);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      mounted.current = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load]);
 
   if (notFound) {
     return (
@@ -140,10 +213,11 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
           </div>
         )}
 
-        <p className="mt-4 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2.5 text-sm text-muted-foreground">
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2.5 text-sm text-muted-foreground">
           <Bookmark className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Bookmark this page — this link is the only way back to your conversation.
-        </p>
+          <p className="flex-1">Bookmark or save this link — it&apos;s the only way back to your conversation.</p>
+          <CopyLinkButton />
+        </div>
 
         <div className="mt-6">
           {error && (
@@ -157,6 +231,10 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
             messages={data.messages}
             closed={closed}
             maxChars={maxChars}
+            // This page fetches its own data: reload it right after a send
+            // instead of refreshing the server tree on a timer.
+            pollMs={0}
+            onSent={load}
           />
         </div>
 

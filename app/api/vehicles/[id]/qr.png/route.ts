@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { notFound, requireOwner } from "@/lib/api/http";
 import { prisma } from "@/lib/db";
 import { publicVehicleUrl } from "@/lib/qr";
 import { qrPngBuffer } from "@/lib/qr/png";
@@ -13,16 +13,17 @@ type RouteContext = { params: Promise<{ id: string }> };
  * same code the web dashboard renders; the mobile app never generates or
  * re-encodes QR data itself.
  */
-export async function GET(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   const { id } = await params;
   const vehicle = await prisma.vehicle.findFirst({
     where: { id, ownerId: session.user.id },
     select: { publicToken: true, name: true },
   });
-  if (!vehicle) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!vehicle) return notFound();
 
   const png = qrPngBuffer(publicVehicleUrl(vehicle.publicToken), 12);
   return new NextResponse(new Uint8Array(png), {

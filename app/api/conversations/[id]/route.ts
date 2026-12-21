@@ -1,23 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { apiError, notFound, requireOwner } from "@/lib/api/http";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
+import { OPEN_REPORT_STATUSES } from "@/lib/account/deletion";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
 
   const { id } = await params;
   const conversation = await prisma.conversation.findFirst({
-    where: { id, vehicle: { ownerId: session.user.id } },
+    where: { id, vehicle: { ownerId: auth.session.user.id } },
     include: {
       vehicle: { select: { id: true, name: true } },
       messages: { orderBy: { createdAt: "asc" } },
     },
   });
-  if (!conversation) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!conversation) return notFound();
 
   return NextResponse.json({
     id: conversation.id,
@@ -40,23 +41,24 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
  * conversation is still open it can't be deleted, so a reported party can't
  * erase the evidence before an admin reviews it.
  */
-export async function DELETE(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
 
   const { id } = await params;
   const conversation = await prisma.conversation.findFirst({
-    where: { id, vehicle: { ownerId: session.user.id } },
+    where: { id, vehicle: { ownerId: auth.session.user.id } },
     select: {
       id: true,
-      _count: { select: { messages: true, reports: { where: { status: { in: ["NEW", "INVESTIGATING"] } } } } },
+      _count: { select: { messages: true, reports: { where: { status: { in: [...OPEN_REPORT_STATUSES] } } } } },
     },
   });
-  if (!conversation) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!conversation) return notFound();
   if (conversation._count.reports > 0) {
-    return NextResponse.json(
-      { error: "This conversation has an open report and can't be deleted until it's reviewed." },
-      { status: 409 }
+    return apiError(
+      409,
+      "This conversation has an open report and can't be deleted until it's reviewed.",
+      "CONFLICT"
     );
   }
 
@@ -66,7 +68,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
     action: "CONVERSATION_DELETED_BY_OWNER",
     category: "MESSAGE",
     actorType: "USER",
-    actorId: session.user.id,
+    actorId: auth.session.user.id,
     resourceType: "CONVERSATION",
     resourceId: conversation.id,
     metadata: { count: conversation._count.messages },

@@ -1,27 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { registerDeviceSchema } from "@/lib/validation/device";
+import { apiError, requireOwner } from "@/lib/api/http";
+import { registerDeviceSchema, serializeWebPushSubscription } from "@/lib/validation/device";
 
+/** A PushSubscription is well under 1 KB; anything far larger is abuse. */
+const MAX_BODY_BYTES = 4096;
+
+/**
+ * POST /api/devices — register this browser's web-push subscription.
+ *
+ * S-04: only known browser push services are accepted (the server later
+ * POSTs to the endpoint), and the request body is size-capped.
+ * D-05: the stored value is the canonical {endpoint, expirationTime, keys}
+ * JSON, and any older row for the same endpoint is replaced, so one browser
+ * never holds duplicate rows.
+ */
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const userId = auth.session.user.id;
 
-  const body = await request.json().catch(() => null);
-  const parsed = registerDeviceSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid subscription" }, { status: 400 });
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) {
+    return apiError(413, "Subscription too large", "VALIDATION");
   }
 
-  // Store the full subscription JSON (not just the validated subset) — web-push
-  // needs the whole shape, including fields the schema doesn't require.
-  const fcmToken = JSON.stringify(body);
+  const raw = await request.text().catch(() => "");
+  if (raw.length > MAX_BODY_BYTES) {
+    return apiError(413, "Subscription too large", "VALIDATION");
+  }
+  let body: unknown = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = null;
+  }
+  const parsed = registerDeviceSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(400, "Invalid subscription", "VALIDATION");
+  }
 
-  await prisma.device.upsert({
-    where: { fcmToken },
-    update: { userId: session.user.id, platform: "WEB" },
-    create: { userId: session.user.id, fcmToken, platform: "WEB" },
-  });
+  const fcmToken = serializeWebPushSubscription(parsed.data);
+  const endpointFragment = `"endpoint":${JSON.stringify(parsed.data.endpoint)}`;
+
+  await prisma.$transaction([
+    // Rows stored before canonicalisation (or under another account) for the
+    // same endpoint — an endpoint belongs to exactly one browser profile.
+    prisma.device.deleteMany({
+      where: { platform: "WEB", fcmToken: { contains: endpointFragment, not: fcmToken } },
+    }),
+    prisma.device.upsert({
+      where: { fcmToken },
+      update: { userId, platform: "WEB" },
+      create: { userId, fcmToken, platform: "WEB" },
+    }),
+  ]);
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }

@@ -9,7 +9,13 @@ import { FormMessage } from "@/components/ui/field";
 import { friendlyError } from "@/lib/ui/errors";
 import { cn } from "@/lib/utils";
 
-type Message = { senderType: "VISITOR" | "OWNER"; body: string; createdAt: string | Date };
+type Message = {
+  senderType: "VISITOR" | "OWNER";
+  body: string;
+  createdAt: string | Date;
+  /** Visitor view only: whether the owner has opened this message (U-09). */
+  seen?: boolean;
+};
 
 function formatTime(value: string | Date) {
   const d = new Date(value);
@@ -27,6 +33,7 @@ export function MessageThread({
   closedLabel = "This conversation has ended.",
   maxChars,
   pollMs = 15000,
+  onSent,
 }: {
   /** Where a new reply is POSTed — the public visitor route or the owner route. */
   submitUrl: string;
@@ -38,12 +45,22 @@ export function MessageThread({
   maxChars: number;
   /** How often to refresh while the page is open (0 disables). */
   pollMs?: number;
+  /**
+   * Called after a reply is accepted. Client-fetched threads (the visitor
+   * page) pass their own reload here; otherwise the server page is refreshed.
+   */
+  onSent?: () => void;
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const otherLabel = viewerRole === "OWNER" ? "Visitor" : "Owner";
+  // "Seen" goes under the viewer's latest own message only, like most chat apps.
+  let lastOwnIndex = -1;
+  messages.forEach((m, i) => {
+    if (m.senderType === viewerRole) lastOwnIndex = i;
+  });
 
   // Light polling: picks up replies without any websocket machinery.
   // Paused while the tab is hidden — background polls are wasted requests.
@@ -83,7 +100,8 @@ export function MessageThread({
     }
 
     setBody("");
-    router.refresh();
+    if (onSent) onSent();
+    else router.refresh();
   }
 
   return (
@@ -109,6 +127,11 @@ export function MessageThread({
               <time dateTime={new Date(m.createdAt).toISOString()} className="meta mt-1 px-1">
                 {mine ? "You · " : ""}
                 {formatTime(m.createdAt)}
+                {i === lastOwnIndex && m.seen !== undefined && (
+                  <span className={cn(m.seen && "font-medium text-success")}>
+                    {m.seen ? " · Seen" : " · Delivered"}
+                  </span>
+                )}
               </time>
             </li>
           );

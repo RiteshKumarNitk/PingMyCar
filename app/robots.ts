@@ -8,7 +8,18 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/api", "/v/", "/c/", "/vehicle/"],
+        // U-10: private and utility routes are never useful in search results.
+        disallow: [
+          "/dashboard",
+          "/admin",
+          "/api",
+          "/v/",
+          "/c/",
+          "/vehicle/",
+          "/print",
+          "/onboarding",
+          "/post-login",
+        ],
       },
     ],
     sitemap: `${base}/sitemap.xml`,

@@ -111,7 +111,6 @@ const DEAD_TOKEN_CODES = new Set([
 /** Sends a push notification to every Android/iOS device registered to the owner. */
 export async function sendFcmToUser(userId: string, payload: FcmPayload) {
   if (!fcmConfigured()) {
-    console.log("[FCM] skipped: GOOGLE_APPLICATION_CREDENTIALS_JSON is not set");
     return;
   }
 
@@ -121,7 +120,6 @@ export async function sendFcmToUser(userId: string, payload: FcmPayload) {
   const devices = await prisma.device.findMany({
     where: { userId, platform: { in: ["ANDROID", "IOS"] as const } },
   });
-  console.log(`[FCM] Device tokens found: ${devices.length}`);
   if (devices.length === 0) return;
 
   const appUrl = appBaseUrl();
@@ -144,5 +142,7 @@ export async function sendFcmToUser(userId: string, payload: FcmPayload) {
       }
     })
   );
-  console.log(`[FCM] Notification sent: ${sent}/${devices.length}`);
+  if (sent < devices.length) {
+    console.warn(`[FCM] delivered to ${sent}/${devices.length} devices`);
+  }
 }

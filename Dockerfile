@@ -15,7 +15,15 @@ FROM base AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV DOCKER_BUILD=1
+# A-08: NEXT_PUBLIC_* values are inlined into the client bundle at build
+# time, so they must be present here (runtime env alone is too late).
+ARG NEXT_PUBLIC_APP_URL=http://localhost:3100
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
+ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY=
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY \
+    DOCKER_BUILD=1
 RUN pnpm build
 
 FROM base AS runner

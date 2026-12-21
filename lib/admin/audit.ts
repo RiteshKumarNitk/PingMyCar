@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { clientIp } from "@/lib/security/ip";
 
 /**
  * Central audit write helper.
@@ -111,8 +112,8 @@ export async function auditContext(): Promise<AuditContext> {
   const requestId = randomUUID();
   try {
     const h = await headers();
-    const ip =
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+    // Same trusted-proxy rules as rate limiting (lib/security/ip.ts).
+    const ip = clientIp(h);
     return {
       ipAddressHash: auditIpHash(ip),
       userAgent: h.get("user-agent")?.slice(0, 300) ?? null,

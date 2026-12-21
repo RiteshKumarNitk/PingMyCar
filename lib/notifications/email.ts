@@ -9,7 +9,13 @@ export async function sendEmail({ to, subject, text }: { to: string; subject: st
   const from = process.env.ALERT_EMAIL_FROM ?? "OwnerPing <onboarding@resend.dev>";
 
   if (!apiKey) {
-    console.log(`[dev email] to=${to} subject="${subject}"\n${text}`);
+    // S-08: the body can contain a visitor's message and private links — it
+    // is printed only in development, never in production logs.
+    if (process.env.NODE_ENV === "production") {
+      console.warn("[email] skipped: RESEND_API_KEY is not configured");
+    } else {
+      console.log(`[dev email] to=${to} subject="${subject}"\n${text}`);
+    }
     return;
   }
 

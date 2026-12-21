@@ -4,10 +4,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: vehicle
-      POSTGRES_PASSWORD: vehicle
+      # S-09: override in .env for anything beyond local development.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vehicle}
       POSTGRES_DB: vehiclecontact
     ports:
-      - "5433:5432"
+      # Bound to loopback: the database is never exposed on the LAN.
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,14 +26,20 @@ services:
       context: .
       target: build
     environment:
-      DATABASE_URL: postgresql://vehicle:vehicle@postgres:5432/vehiclecontact?schema=public
+      DATABASE_URL: postgresql://vehicle:${POSTGRES_PASSWORD:-vehicle}@postgres:5432/vehiclecontact?schema=public
     depends_on:
       postgres:
         condition: service_healthy
     command: ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
   web:
-    build: .
+    build:
+      context: .
+      args:
+        # A-08: NEXT_PUBLIC_* values are inlined at build time.
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3100}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
     restart: unless-stopped
     ports:
       - "3100:3000"
@@ -41,7 +49,7 @@ services:
       # it to 0.0.0.0 or the server only accepts connections on the
       # container's own IP, not 127.0.0.1 (breaks the healthcheck below).
       HOSTNAME: "0.0.0.0"
-      DATABASE_URL: postgresql://vehicle:vehicle@postgres:5432/vehiclecontact?schema=public
+      DATABASE_URL: postgresql://vehicle:${POSTGRES_PASSWORD:-vehicle}@postgres:5432/vehiclecontact?schema=public
       AUTH_SECRET: ${AUTH_SECRET}
       BETTER_AUTH_SECRET: ${AUTH_SECRET}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3100}
@@ -55,8 +63,19 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+      # Behind the bundled nginx there is exactly one proxy hop.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      AUTH_TRUSTED_ORIGINS: ${AUTH_TRUSTED_ORIGINS:-}
+      RATE_LIMIT_VEHICLE_PER_HOUR: ${RATE_LIMIT_VEHICLE_PER_HOUR:-30}
+      RATE_LIMIT_CONVERSATION_PER_10_MIN: ${RATE_LIMIT_CONVERSATION_PER_10_MIN:-30}
+      INITIAL_SUPER_ADMIN_EMAIL: ${INITIAL_SUPER_ADMIN_EMAIL:-}
+      CRON_SECRET: ${CRON_SECRET:-}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      # B-11: deep check also verifies the database connection.
+      test: ["CMD-SHELL", "wget -qO- 'http://127.0.0.1:3000/api/health?deep=1' || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5

@@ -4,8 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vehicleFileName } from "@/lib/qr/download";
-import { buildA4StickerPackPdf } from "@/lib/qr/a4Pdf";
-import { STICKER_PRINT_MM, type StickerVariant } from "@/lib/qr/sticker";
+import type { StickerVariant } from "@/lib/qr/sticker";
 
 /**
  * A4 print-pack actions. Rasterizes each sticker SVG to a high-DPI PNG in
@@ -57,6 +56,12 @@ export function PrintPackActions({
     setError(null);
     setPending(true);
     try {
+      // PF-07: pdf-lib (and the sticker/QR modules) load only when the owner
+      // actually asks for a PDF, keeping them out of the page's first load.
+      const [{ buildA4StickerPackPdf }, { STICKER_PRINT_MM }] = await Promise.all([
+        import("@/lib/qr/a4Pdf"),
+        import("@/lib/qr/sticker"),
+      ]);
       // High DPI: 50 mm at ~600 px ≈ 300 DPI — crisp QR modules on paper.
       const stickerPngs = await Promise.all(
         stickerSvgs.map(async ({ variant, svg }) => ({

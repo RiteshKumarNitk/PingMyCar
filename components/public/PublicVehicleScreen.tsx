@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth/session";
+import { isLikelyBot } from "@/lib/qr/scanAnalytics";
 import { buildPublicVehicleView } from "@/lib/publicVehicleView";
 import { parseVariantScanParam, recordVariantScan } from "@/lib/qr/scanAnalytics";
 import { Lock, QrCode, TriangleAlert } from "lucide-react";
@@ -38,20 +41,34 @@ export async function PublicVehicleScreen({
 
   if (!vehicle.qrActive) return <InactiveQr />;
 
-  prisma.vehicle
-    .update({ where: { id: vehicle.id }, data: { scanCount: { increment: 1 }, lastScanAt: new Date() } })
-    .catch(() => {});
+  // B-07: count real scans only — not the owner previewing their own page,
+  // and not crawlers/link unfurlers. Best-effort, never blocks the visitor.
+  if (await shouldCountScan(vehicle.ownerId)) {
+    prisma.vehicle
+      .update({ where: { id: vehicle.id }, data: { scanCount: { increment: 1 }, lastScanAt: new Date() } })
+      .catch(() => {});
 
-  // Per-sticker analytics: only visits that arrived from a sticker's tagged
-  // QR (?s=<variant>) count here — bare scans stay anonymous.
-  const variant = parseVariantScanParam(Array.isArray(variantParam) ? variantParam[0] : variantParam);
-  if (variant) {
-    recordVariantScan(vehicle.id, variant).catch(() => {});
+    // Per-sticker analytics: only visits that arrived from a sticker's tagged
+    // QR (?s=<variant>) count here — bare scans stay anonymous.
+    const variant = parseVariantScanParam(Array.isArray(variantParam) ? variantParam[0] : variantParam);
+    if (variant) {
+      recordVariantScan(vehicle.id, variant).catch(() => {});
+    }
   }
 
   const view = buildPublicVehicleView(vehicle, vehicle.profile, vehicle.owner);
 
   return <VehicleContactPage view={view} token={token} />;
+}
+
+async function shouldCountScan(ownerId: string): Promise<boolean> {
+  const h = await headers();
+  if (isLikelyBot(h.get("user-agent"))) return false;
+  // Only look up a session when an auth cookie is present — anonymous
+  // visitors (almost every scan) skip the lookup entirely.
+  if (!h.get("cookie")?.includes("session_token")) return true;
+  const session = await getSession().catch(() => null);
+  return session?.user.id !== ownerId;
 }
 
 function InactiveQr() {

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { publicVehicleUrl } from "@/lib/qr";
 import { stickerSvgMarkup } from "@/lib/qr/sticker";
-import { isStorageConfigured, PRIVATE_BUCKET, s3Client, presignDownload } from "@/lib/storage/s3";
+import { isStorageConfigured, PRIVATE_BUCKET, privateObjectKey, s3Client, presignDownload } from "@/lib/storage/s3";
+import { notFound, requireOwner } from "@/lib/api/http";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -15,21 +15,26 @@ type RouteContext = { params: Promise<{ id: string }> };
  * the response hands over a short-lived signed download URL (credentials stay
  * server-side). Without storage, the SVG streams directly — same UX, no
  * storage dependency.
+ *
+ * B-04: the object lives under the owner's own prefix
+ * (`userprofile/<ownerId>/stickers/…`) so account deletion removes it, and
+ * its key is derived from the token, so repeat downloads overwrite one
+ * object instead of accumulating.
  */
-export async function GET(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
 
   const { id } = await params;
   const vehicle = await prisma.vehicle.findFirst({
-    where: { id, ownerId: session.user.id },
+    where: { id, ownerId: auth.session.user.id },
   });
-  if (!vehicle) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!vehicle) return notFound();
 
   const svg = stickerSvgMarkup(publicVehicleUrl(vehicle.publicToken), "square", vehicle.type);
 
   if (isStorageConfigured()) {
-    const key = `vehicles/${vehicle.id}/sticker-${vehicle.publicToken}.svg`;
+    const key = privateObjectKey(auth.session.user.id, `sticker-${vehicle.id}-${vehicle.publicToken}.svg`);
     await s3Client().send(
       new PutObjectCommand({
         Bucket: PRIVATE_BUCKET,
@@ -48,6 +53,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     headers: {
       "Content-Type": "image/svg+xml",
       "Content-Disposition": `attachment; filename="ownerping-sticker-${vehicle.publicToken}.svg"`,
+      "Cache-Control": "no-store",
     },
   });
 }

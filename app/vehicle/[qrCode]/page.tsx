@@ -8,11 +8,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+/** Legacy QR path — same screen as /v/<token>, including sticker-variant analytics (B-07). */
 export default async function VehicleQrCodePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ qrCode: string }>;
+  searchParams: Promise<{ s?: string | string[] }>;
 }) {
   const { qrCode } = await params;
-  return <PublicVehicleScreen token={qrCode} />;
+  const { s } = await searchParams;
+  return <PublicVehicleScreen token={qrCode} variantParam={s} />;
 }

@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createGuestSession, getGuestSession, revokeGuestSession } from "@/lib/guest/session";
+import { NextRequest, NextResponse, after } from "next/server";
+import { createGuestSession, getGuestSession, purgeExpiredGuestSessions, revokeGuestSession } from "@/lib/guest/session";
 import { GUEST_PROFILE } from "@/lib/guest/demo";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { hashedIp } from "@/lib/security/ip";
@@ -20,6 +20,8 @@ export async function POST(request: NextRequest) {
   if (!rl.ok) return NextResponse.json({ error: "Too many guest sessions. Try again later." }, { status: 429 });
 
   const { token, expiresAt } = await createGuestSession();
+  // S-14: sweep abandoned guest sessions off the request path.
+  after(() => purgeExpiredGuestSessions().catch(() => {}));
   return NextResponse.json({ token, expiresAt, user: GUEST_PROFILE }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
 

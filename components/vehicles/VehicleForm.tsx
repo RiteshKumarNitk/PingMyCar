@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
+import { friendlyError } from "@/lib/ui/errors";
 
 type VehicleFormValues = {
   name: string;
@@ -41,17 +42,29 @@ export function VehicleForm({
     const url = mode === "create" ? "/api/vehicles" : `/api/vehicles/${vehicleId}`;
     const method = mode === "create" ? "POST" : "PATCH";
 
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: values.name,
-        type: values.type || undefined,
-        registrationNumber: values.registrationNumber || undefined,
-        color: values.color?.trim() || undefined,
-        photoUrl: values.photoUrl?.trim() || undefined,
-      }),
-    });
+    // B-02: on edit, an emptied optional field is sent as null (= clear it);
+    // on create, empty fields are simply omitted.
+    const empty = mode === "edit" ? null : undefined;
+    const optional = (v: string | undefined) => v?.trim() || empty;
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          type: values.type || undefined,
+          registrationNumber: optional(values.registrationNumber),
+          color: optional(values.color),
+          ...(mode === "edit" ? { photoUrl: optional(values.photoUrl) } : {}),
+        }),
+      });
+    } catch {
+      setLoading(false);
+      setError(friendlyError("network"));
+      return;
+    }
 
     setLoading(false);
 
@@ -139,24 +152,32 @@ export function VehicleForm({
           onChange={(e) => setValues((v) => ({ ...v, color: e.target.value }))}
         />
         <p className="text-xs text-muted-foreground">
-          Helps visitors confirm they&apos;ve got the right vehicle — shown publicly only if you enable it.
+          Helps you tell your vehicles apart. It isn&apos;t shown on your public page.
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="photoUrl">
-          Photo URL <span className="font-normal text-muted-foreground">(optional)</span>
-        </Label>
-        <Input
-          id="photoUrl"
-          placeholder="https://…"
-          value={values.photoUrl ?? ""}
-          onChange={(e) => setValues((v) => ({ ...v, photoUrl: e.target.value }))}
-        />
-        <p className="text-xs text-muted-foreground">
-          Shown on your public page if you enable it in the contact profile.
-        </p>
-      </div>
+      {/* Photo is edit-only: the create API never stored it (it was silently dropped). */}
+      {mode === "edit" && (
+        <div className="space-y-2">
+          <Label htmlFor="photoUrl">
+            Photo link <span className="font-normal text-muted-foreground">(optional)</span>
+          </Label>
+          <Input
+            id="photoUrl"
+            type="url"
+            inputMode="url"
+            placeholder="https://…"
+            pattern="https://.*"
+            title="Use a full https:// link"
+            value={values.photoUrl ?? ""}
+            onChange={(e) => setValues((v) => ({ ...v, photoUrl: e.target.value }))}
+          />
+          <p className="text-xs text-muted-foreground">
+            A full https:// link. Shown on your public page only if you enable it in the contact profile.
+            Clear the field to remove it.
+          </p>
+        </div>
+      )}
 
       {error && <FormMessage tone="error">{error}</FormMessage>}
 

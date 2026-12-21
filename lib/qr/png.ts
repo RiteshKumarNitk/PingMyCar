@@ -1,5 +1,5 @@
 import { deflateSync } from "node:zlib";
-import { create } from "qrcode";
+import { qrMatrix } from "@/lib/qr/matrix";
 
 /**
  * Minimal PNG encoder for QR codes — pure Node, no native canvas dependency
@@ -40,7 +40,7 @@ function chunk(type: string, data: Buffer): Buffer {
 /** Renders `text` as a QR PNG. `scale` = pixels per QR module (min 4). */
 export function qrPngBuffer(text: string, scale = 12): Buffer {
   const s = Math.max(4, Math.round(scale));
-  const qr = create(text, { errorCorrectionLevel: "M" });
+  const qr = { modules: qrMatrix(text) };
   const size = qr.modules.size;
   const quiet = 4;
   const dim = (size + quiet * 2) * s;

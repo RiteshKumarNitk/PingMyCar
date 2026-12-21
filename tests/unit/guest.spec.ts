@@ -153,13 +153,29 @@ test.describe("guest isolation (structural)", () => {
   const routes = files("app/api", "route.ts");
 
   test("every owner/admin API authenticates with the Better Auth session only — never a guest token", () => {
-    const ownerRoutes = routes.filter((f) => !/[\\/](public|guest|auth|health)[\\/]/.test(f));
+    // cron is machine-to-machine (CRON_SECRET), covered by its own test below.
+    const ownerRoutes = routes.filter((f) => !/[\\/](public|guest|auth|health|cron)[\\/]/.test(f));
     expect(ownerRoutes.length).toBeGreaterThan(10);
+    // requireOwner (lib/api/http.ts) is the shared owner guard; it must itself
+    // resolve the Better Auth session and never a guest token.
+    const guard = readFileSync("lib/api/http.ts", "utf8");
+    expect(guard).toMatch(/getSession\(/);
+    expect(guard).not.toContain("@/lib/guest");
     for (const f of ownerRoutes) {
       const src = readFileSync(f, "utf8");
-      expect(src, f).toMatch(/getSession\(|requirePermissionApi\(|getAdminSession\(/);
+      expect(src, f).toMatch(/getSession\(|requireOwner\(|requirePermissionApi\(|getAdminSession\(/);
       expect(src, f).not.toContain("getGuestSession");
       expect(src, f).not.toContain("@/lib/guest");
+    }
+  });
+
+  test("the cron route is protected by CRON_SECRET with a constant-time compare", () => {
+    const cron = routes.filter((f) => /[\\/]cron[\\/]/.test(f));
+    expect(cron.length).toBeGreaterThan(0);
+    for (const f of cron) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).toContain("CRON_SECRET");
+      expect(src, f).toContain("timingSafeEqual");
     }
   });
 

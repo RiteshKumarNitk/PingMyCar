@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { FormMessage } from "@/components/ui/field";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
+import { friendlyError } from "@/lib/ui/errors";
 
 /**
  * QR status controls. A regenerate rotates publicToken on the server — we
@@ -18,7 +19,16 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
  * flight. Optimistic UI is limited to button labels and the pending spinner,
  * which resolve when the refreshed render replaces this component's output.
  */
-export function QrManagement({ vehicleId, qrActive }: { vehicleId: string; qrActive: boolean }) {
+export function QrManagement({
+  vehicleId,
+  qrActive,
+  adminHold = false,
+}: {
+  vehicleId: string;
+  qrActive: boolean;
+  /** S-03: OwnerPing support turned this QR off; only support can re-enable it. */
+  adminHold?: boolean;
+}) {
   const router = useRouter();
   const [togglePending, setTogglePending] = useState(false);
   const [confirmingToggle, setConfirmingToggle] = useState(false);
@@ -26,23 +36,30 @@ export function QrManagement({ vehicleId, qrActive }: { vehicleId: string; qrAct
   const [regenPending, setRegenPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function patch(body: object) {
-    const res = await fetch(`/api/vehicles/${vehicleId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return res.ok;
+  /** null on success, otherwise the message to show (server text when it has one). */
+  async function patch(body: object, fallback: string): Promise<string | null> {
+    try {
+      const res = await fetch(`/api/vehicles/${vehicleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return null;
+      const data = await res.json().catch(() => null);
+      return typeof data?.error === "string" ? data.error : fallback;
+    } catch {
+      return friendlyError("network");
+    }
   }
 
   async function toggleActive() {
     setTogglePending(true);
     setError(null);
-    const ok = await patch({ qrActive: !qrActive });
+    const failure = await patch({ qrActive: !qrActive }, "Couldn't update the QR status. Try again.");
     setTogglePending(false);
     setConfirmingToggle(false);
-    if (!ok) {
-      setError("Couldn't update the QR status. Try again.");
+    if (failure) {
+      setError(failure);
       return;
     }
     // No local flip: the refreshed server render carries the new state.
@@ -52,11 +69,11 @@ export function QrManagement({ vehicleId, qrActive }: { vehicleId: string; qrAct
   async function regenerate() {
     setRegenPending(true);
     setError(null);
-    const ok = await patch({ regenerateToken: true });
+    const failure = await patch({ regenerateToken: true }, "Couldn't regenerate the QR code. Try again.");
     setRegenPending(false);
     setConfirmingRegen(false);
-    if (!ok) {
-      setError("Couldn't regenerate the QR code. Try again.");
+    if (failure) {
+      setError(failure);
       return;
     }
     router.refresh();
@@ -69,7 +86,9 @@ export function QrManagement({ vehicleId, qrActive }: { vehicleId: string; qrAct
         <p className="text-sm text-muted-foreground">
           {qrActive
             ? "Anyone scanning this QR can contact you."
-            : "This QR no longer accepts new messages."}
+            : adminHold
+              ? "OwnerPing support turned this QR off. Contact support to have it reviewed."
+              : "This QR no longer accepts new messages."}
         </p>
       </div>
 
@@ -85,7 +104,7 @@ export function QrManagement({ vehicleId, qrActive }: { vehicleId: string; qrAct
           >
             {togglePending ? "Deactivating…" : "Deactivate QR"}
           </Button>
-        ) : (
+        ) : adminHold ? null : (
           <Button type="button" variant="success" loading={togglePending} onClick={toggleActive}>
             {togglePending ? "Activating…" : "Activate QR"}
           </Button>

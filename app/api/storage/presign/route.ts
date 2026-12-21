@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSession } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/api/http";
 import { isStorageConfigured, presignUpload, privateObjectKey } from "@/lib/storage/s3";
 
 const presignSchema = z.object({
@@ -14,8 +14,9 @@ const presignSchema = z.object({
  * receives (or needs) any credentials.
  */
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   if (!isStorageConfigured()) {
     return NextResponse.json(

@@ -1,37 +1,85 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import { prisma } from "../lib/db";
 import { generatePublicToken, generateVisitorToken, hashVisitorToken } from "../lib/security/tokens";
 
-const DEMO_EMAIL = "demo@pingmycar.test";
-const DEMO_PASSWORD = "demopass123";
-const ADMIN_EMAIL = "admin@pingmycar.test";
-const ADMIN_PASSWORD = "SuperAdmin!234";
+/**
+ * Local development seed.
+ *
+ * B-12: accounts are created directly (user + "credential" account hashed
+ * with Better Auth's own hasher). The previous `auth.api.signUpEmail` call
+ * always failed because public email sign-up is disabled.
+ *
+ * S-09: refuses to run against anything but a local database, and never
+ * uses a password committed to the repo — set SEED_ADMIN_PASSWORD /
+ * SEED_DEMO_PASSWORD, or a random one is generated and printed once.
+ */
 
-async function ensureAccount(email: string, password: string, name: string) {
-  const { auth } = await import("../lib/auth");
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    try {
-      await auth.api.signInEmail({ body: { email, password } });
-    } catch {
-      // Password may have been rotated; keep the existing user row.
-    }
-    return existing;
+const DEMO_EMAIL = "demo@pingmycar.test";
+const ADMIN_EMAIL = "admin@pingmycar.test";
+
+function assertLocalDatabase() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed with NODE_ENV=production.");
   }
-  const created = await auth.api.signUpEmail({
-    body: { email, password, name },
+  const url = process.env.DATABASE_URL ?? "";
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    throw new Error("DATABASE_URL is missing or not a valid URL.");
+  }
+  const local = ["localhost", "127.0.0.1", "::1", "[::1]", "postgres"];
+  if (!local.includes(host) && process.env.SEED_ALLOW_REMOTE !== "1") {
+    throw new Error(
+      `Refusing to seed non-local database host "${host}". ` +
+        "Set SEED_ALLOW_REMOTE=1 only for a disposable dev/branch database."
+    );
+  }
+}
+
+function seedPassword(envName: string): { password: string; generated: boolean } {
+  const fromEnv = process.env[envName];
+  if (fromEnv && fromEnv.length >= 8) return { password: fromEnv, generated: false };
+  return { password: randomBytes(12).toString("base64url"), generated: true };
+}
+
+/**
+ * Creates the user and its email/password account if missing. An existing
+ * user is left untouched (its password is never reset by re-seeding).
+ */
+async function ensureAccount(email: string, password: string, name: string) {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return { user: existing, created: false };
+
+  const passwordHash = await hashPassword(password);
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({ data: { email, name, emailVerified: true } });
+    // Same shape Better Auth's own sign-up writes: accountId = user id.
+    await tx.account.create({
+      data: { userId: created.id, providerId: "credential", accountId: created.id, password: passwordHash },
+    });
+    return created;
   });
-  return created.user;
+  return { user, created: true };
 }
 
 async function main() {
-  const adminUser = await ensureAccount(ADMIN_EMAIL, ADMIN_PASSWORD, "OwnerPing Super Admin");
+  assertLocalDatabase();
+
+  const adminPw = seedPassword("SEED_ADMIN_PASSWORD");
+  const demoPw = seedPassword("SEED_DEMO_PASSWORD");
+
+  const admin = await ensureAccount(ADMIN_EMAIL, adminPw.password, "OwnerPing Super Admin");
+  const adminUser = admin.user;
   await prisma.user.update({
     where: { id: adminUser.id },
     data: { adminRole: "SUPER_ADMIN", name: "OwnerPing Super Admin" },
   });
 
-  const user = await ensureAccount(DEMO_EMAIL, DEMO_PASSWORD, "Demo Owner");
+  const demo = await ensureAccount(DEMO_EMAIL, demoPw.password, "Demo Owner");
+  const user = demo.user;
 
   let vehicle = await prisma.vehicle.findFirst({
     where: { ownerId: user.id },
@@ -106,8 +154,14 @@ async function main() {
 
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3100";
   console.log(`QR page: ${base}/v/${vehicle.publicToken}`);
-  console.log(`Owner login:    ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
-  console.log(`Superadmin:     ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
+  const describe = (email: string, acct: { created: boolean }, pw: { password: string; generated: boolean }) =>
+    !acct.created
+      ? `${email} (already existed — password unchanged)`
+      : pw.generated
+        ? `${email} / ${pw.password}   (generated; shown once)`
+        : `${email} (password from env)`;
+  console.log(`Owner login:    ${describe(DEMO_EMAIL, demo, demoPw)}`);
+  console.log(`Superadmin:     ${describe(ADMIN_EMAIL, admin, adminPw)}  -> sign in at ${base}/login/staff`);
   console.log(`Admin console:  ${base}/admin`);
 }
 

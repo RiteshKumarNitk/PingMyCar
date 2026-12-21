@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { notFound, requireOwner } from "@/lib/api/http";
 import { prisma } from "@/lib/db";
 import { publicVehicleUrl } from "@/lib/qr";
 import { stickerPrintSheetPdf } from "@/lib/qr/print-sheet-pdf";
@@ -17,16 +17,17 @@ type RouteContext = { params: Promise<{ id: string }> };
  * Returns a vector PDF: the QR is drawn as vector rectangles (no
  * rasterization), so it prints crisp at any DPI.
  */
-export async function GET(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   const { id } = await params;
   const vehicle = await prisma.vehicle.findFirst({
     where: { id, ownerId: session.user.id },
     select: { publicToken: true, name: true },
   });
-  if (!vehicle) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!vehicle) return notFound();
 
   const pdfBytes = await stickerPrintSheetPdf(publicVehicleUrl(vehicle.publicToken), vehicle.name);
 

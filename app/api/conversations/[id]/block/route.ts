@@ -1,20 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { notFound, requireOwner } from "@/lib/api/http";
+import { auditContext, writeAudit } from "@/lib/admin/audit";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function POST(_request: NextRequest, { params }: RouteContext) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+/**
+ * POST /api/conversations/:id/block — the owner stops all further messages
+ * in this conversation. Permanent for the owner (only an admin can reopen,
+ * via moderateConversation). B-10: suspension-guarded like other owner
+ * actions, and audited.
+ */
+export async function POST(request: NextRequest, { params }: RouteContext) {
+  const auth = await requireOwner(request, { blockSuspended: true });
+  if ("response" in auth) return auth.response;
 
   const { id } = await params;
   const conversation = await prisma.conversation.findFirst({
-    where: { id, vehicle: { ownerId: session.user.id } },
+    where: { id, vehicle: { ownerId: auth.session.user.id } },
+    select: { id: true, status: true },
   });
-  if (!conversation) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!conversation) return notFound();
 
-  await prisma.conversation.update({ where: { id }, data: { status: "BLOCKED" } });
+  if (conversation.status !== "BLOCKED") {
+    await prisma.conversation.update({ where: { id }, data: { status: "BLOCKED" } });
+    await writeAudit({
+      action: "CONVERSATION_BLOCKED_BY_OWNER",
+      category: "MESSAGE",
+      actorType: "USER",
+      actorId: auth.session.user.id,
+      resourceType: "CONVERSATION",
+      resourceId: id,
+      metadata: { fromStatus: conversation.status, toStatus: "BLOCKED" },
+      context: await auditContext(),
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }

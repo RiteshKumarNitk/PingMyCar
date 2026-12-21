@@ -8,10 +8,14 @@ import { AdminActionDialog } from "@/components/admin/AdminActionDialog";
 import { updateReportStatus } from "@/lib/admin/actions";
 import { roleHasPermission } from "@/lib/admin/permissions";
 import { Flag } from "lucide-react";
+import { AdminPager } from "@/components/admin/AdminPager";
+import { parsePage } from "@/lib/api/pagination";
 
 export const metadata = { title: "Reports — Admin" };
 
-type SearchParams = Promise<{ status?: string }>;
+type SearchParams = Promise<{ status?: string; page?: string }>;
+
+const PAGE_SIZE = 50;
 
 const STATUSES = ["NEW", "INVESTIGATING", "RESOLVED", "DISMISSED"] as const;
 type Status = (typeof STATUSES)[number];
@@ -29,23 +33,31 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
   const statusFilter = STATUSES.includes(params.status as Status) ? (params.status as Status) : undefined;
   const canManage = roleHasPermission(admin.role, "REPORT_MANAGE");
 
-  const reports = await prisma.report.findMany({
-    where: statusFilter ? { status: statusFilter } : {},
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: {
-      conversation: {
-        select: {
-          id: true,
-          reason: true,
-          status: true,
-          vehicle: { select: { name: true, ownerId: true, owner: { select: { name: true } } } },
+  const page = parsePage(params.page);
+  const where = statusFilter ? { status: statusFilter } : {};
+
+  // PF-08: paginated (previously a silent cut-off at the 100 newest).
+  const [reports, total, openCount] = await Promise.all([
+    prisma.report.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: PAGE_SIZE,
+      skip: (page - 1) * PAGE_SIZE,
+      include: {
+        conversation: {
+          select: {
+            id: true,
+            reason: true,
+            status: true,
+            vehicle: { select: { name: true, ownerId: true, owner: { select: { name: true } } } },
+          },
         },
       },
-    },
-  });
-
-  const openCount = await prisma.report.count({ where: { status: "NEW" } });
+    }),
+    prisma.report.count({ where }),
+    prisma.report.count({ where: { status: "NEW" } }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="space-y-6">
@@ -70,7 +82,9 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
       {reports.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-12 text-center">
           <Flag className="h-8 w-8 text-muted-foreground" aria-hidden />
-          <p className="text-sm text-muted-foreground">No reports in this view.</p>
+          <p className="text-sm text-muted-foreground">
+            {statusFilter ? `No ${statusFilter.toLowerCase()} reports.` : "No reports yet — nothing to triage."}
+          </p>
         </div>
       ) : (
         <ul className="space-y-4">
@@ -136,6 +150,8 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
           ))}
         </ul>
       )}
+
+      <AdminPager basePath="/admin/reports" page={page} totalPages={totalPages} params={{ status: statusFilter }} />
     </div>
   );
 }

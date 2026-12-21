@@ -5,6 +5,8 @@ import { bearer } from "better-auth/plugins/bearer";
 import { prisma } from "../db";
 import { isTempEmail } from "./tempEmail";
 import { sendEmail } from "@/lib/notifications/email";
+import { APIError } from "better-auth/api";
+import { isHttpsUrl } from "@/lib/validation/vehicle";
 
 const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
@@ -15,6 +17,12 @@ const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERC
  * public QR/visitor-token flow and never get an account.
  */
 
+/**
+ * Auth base URL. S-07: no hard-coded production domain — it comes from env
+ * (BETTER_AUTH_URL, then the Vercel production/preview URL, then
+ * NEXT_PUBLIC_APP_URL). If none is set in production, Better Auth infers the
+ * origin from each request.
+ */
 const appUrl =
   process.env.BETTER_AUTH_URL ||
   (isProd && process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined) ||
@@ -22,21 +30,33 @@ const appUrl =
   (process.env.NEXT_PUBLIC_APP_URL && (!isProd || !process.env.NEXT_PUBLIC_APP_URL.includes("localhost"))
     ? process.env.NEXT_PUBLIC_APP_URL
     : undefined) ||
-  (isProd ? "https://ping-my-car.vercel.app" : "http://localhost:3100");
+  (isProd ? undefined : "http://localhost:3100");
+
+if (isProd && !appUrl) {
+  console.warn("[auth] No BETTER_AUTH_URL / NEXT_PUBLIC_APP_URL set — the auth base URL will be inferred per request.");
+}
 
 if (isProd && (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET)) {
   console.warn("[auth] Google OAuth is not fully configured for production. Social sign-in will fail until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.");
 }
 
+/**
+ * S-07: only origins this deployment is configured for. Extra domains (e.g.
+ * a custom domain alias) go in AUTH_TRUSTED_ORIGINS, comma-separated.
+ * Localhost origins are trusted only outside production.
+ */
+const extraOrigins = (process.env.AUTH_TRUSTED_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 const trustedOrigins = [
-  "http://localhost:3100",
-  "http://127.0.0.1:3100",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "https://rajweb-sage.vercel.app",
-  "https://ping-my-car.vercel.app",
-  ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL] : []),
-  ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+  ...(isProd
+    ? []
+    : ["http://localhost:3100", "http://127.0.0.1:3100", "http://localhost:3000", "http://127.0.0.1:3000"]),
+  ...extraOrigins,
+  ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")] : []),
+  ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL.replace(/\/+$/, "")] : []),
   ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
   ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : []),
 ];
@@ -49,6 +69,21 @@ export const auth = betterAuth({
   // Better Auth's bare /api/auth/error page.
   onAPIError: { errorURL: "/login" },
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  databaseHooks: {
+    user: {
+      update: {
+        // S-05: the owner photo can be shown to visitors, so only https links
+        // are accepted (no http:, data:, javascript: …). Google avatars are https.
+        before: async (data) => {
+          const image = (data as { image?: unknown }).image;
+          if (typeof image === "string" && image !== "" && !isHttpsUrl(image)) {
+            throw new APIError("BAD_REQUEST", { message: "Photo link must be a full https:// address." });
+          }
+          return { data };
+        },
+      },
+    },
+  },
   // Sign-in only, for pre-provisioned staff accounts on /login/staff. Public
   // sign-up is disabled: owners can only be created through Google.
   emailAndPassword: {
@@ -65,6 +100,15 @@ export const auth = betterAuth({
   },
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
+  },
+  // S-13: Better Auth's limiter is on in production; the staff password
+  // sign-in gets a much tighter budget than the default. Storage stays the
+  // default (per instance) — see docs/SECURITY_AUDIT.md S-13 for the shared
+  // storage follow-up.
+  rateLimit: {
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+    },
   },
   // changeEmail's "no verification needed for an unverified current email"
   // fast path still requires this base capability to be configured, even

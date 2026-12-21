@@ -1,4 +1,5 @@
 import type { Prisma, VehicleType } from "@prisma/client";
+import { VEHICLE_TYPES } from "@/lib/validation/vehicle";
 
 /**
  * Admin global vehicle list — filters.
@@ -10,7 +11,8 @@ import type { Prisma, VehicleType } from "@prisma/client";
  * the session's database role (requirePermission("VEHICLE_READ")).
  */
 
-export const VEHICLE_TYPES: readonly VehicleType[] = ["CAR", "BIKE", "SCOOTER", "TRUCK", "VAN", "OTHER"];
+// A-04: single source of truth lives with the validation schema.
+export { VEHICLE_TYPES };
 
 export type AdminVehicleFilters = {
   page: number;

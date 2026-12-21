@@ -1,0 +1,259 @@
+# API Documentation
+
+All endpoints are Next.js route handlers under `app/api`. Every response is JSON unless noted otherwise. The base path is the app origin (`NEXT_PUBLIC_APP_URL`). The API is **not versioned**.
+
+**Consumers:** the web client components (`components/**`) and the Flutter app (`mobile/lib/repositories/repositories.dart`). Endpoints used by the mobile app are marked 📱. Do not break their contracts; released app builds cannot be updated in place.
+
+## Conventions (as implemented)
+
+| Aspect | Current behaviour |
+|---|---|
+| Owner auth | Better Auth session cookie (web) **or** `Authorization: Bearer <session token>` (mobile, via the `bearer` plugin). Missing or invalid → `401 {"error":"Unauthorized","code":"UNAUTHORIZED"}`. Shared guard: `requireOwner()` in `lib/api/http.ts` |
+| CSRF (S-12) | Cookie-authenticated POST/PATCH/DELETE whose `Origin` host differs from the request host → `403 {"code":"CROSS_ORIGIN"}`. Requests without `Origin` and Bearer (mobile) requests are not affected |
+| Ownership | Resources are looked up with `ownerId = session.user.id`. Another owner's ID → `404 {"error":"Not found","code":"NOT_FOUND"}` |
+| Suspension | Suspended owners get `403 {"error":"Account suspended. Contact support.","code":"SUSPENDED"}` on vehicle create/update/delete, profile update, reply and block |
+| Validation | Zod, with human-readable messages. Failure → `400 {"error":"<first message>","code":"VALIDATION","fieldErrors":{"field":["message"]}}` |
+| Error shape | `{ "error": string, "code": string, ...extra }`. `error` is unchanged human text; `code` (added 2026-12, additive) is one of `UNAUTHORIZED, FORBIDDEN, SUSPENDED, NOT_FOUND, VALIDATION, CONFLICT, CONVERSATION_CLOSED, RATE_LIMITED, CROSS_ORIGIN, UNAVAILABLE, INTERNAL`. **Status codes were deliberately left unchanged** because the Flutter app maps them (`mobile/lib/core/api_error.dart`) |
+| Rate limiting | Public and guest endpoints: per client-IP hash (trusted-proxy aware, S-02) **plus** keys a client can't rotate: per vehicle for new conversations (`RATE_LIMIT_VEHICLE_PER_HOUR`, default 30/h) and per conversation for visitor replies (`RATE_LIMIT_CONVERSATION_PER_10_MIN`, default 30). Owner reports: 10/h per user. → `429 {"code":"RATE_LIMITED"}` |
+| Dates | ISO-8601 strings (Prisma `Date` serialized by `NextResponse.json`) |
+| Pagination | Cursor-based on `/api/messages` only |
+
+---
+
+## 1. Auth
+
+### `GET|POST /api/auth/*` 📱
+Better Auth catch-all (`app/api/auth/[...all]/route.ts`). Relevant sub-routes used by this project:
+
+| Route | Use |
+|---|---|
+| `POST /api/auth/sign-in/social` | Google sign-in. Web: redirect flow. Mobile: sends the Google ID token, gets the session token in the `set-auth-token` header |
+| `POST /api/auth/sign-in/email` | Staff email+password sign-in (`/login/staff`). Sign-up is disabled |
+| `GET /api/auth/get-session` | Current session + user |
+| `POST /api/auth/sign-out` | End session |
+| `POST /api/auth/update-user`, `/change-email` | Used by settings forms (`IdentityForm`, `EmailForm`). Change-email applies immediately (`updateEmailWithoutVerification: true`) |
+
+Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin checks are handled by Better Auth against `trustedOrigins` (see S-07).
+
+---
+
+## 2. Owner: vehicles
+
+### `GET /api/vehicles` 📱
+- **Purpose:** list the caller's vehicles, newest first.
+- **Auth:** owner session.
+- **Response 200:** `{ "vehicles": Vehicle[] }`. Full `Vehicle` rows, including `publicToken`, `scanCount`, `variantScanCounts`, `ownerId`.
+- **DB:** `vehicle.findMany({ ownerId })`.
+
+### `POST /api/vehicles` 📱
+- **Purpose:** create a vehicle with a default `VehicleProfile`.
+- **Auth:** owner session + not suspended.
+- **Body:** `{ name: string(1–80), type?: CAR|BIKE|SCOOTER|TRUCK|VAN|OTHER, registrationNumber?: string(≤20), color?: string(≤30) }`
+- **Response 201:** `{ "vehicle": Vehicle }`
+- **Errors:** 400 validation, 401, 403 suspended.
+- **DB:** collision-checked 8-character `publicToken` (`lib/vehicles/publicToken.ts`, up to 10 attempts, never proceeds with a duplicate), then `vehicle.create` with nested `profile.create`. `color` is saved (B-01 fixed).
+
+### `GET /api/vehicles/:id` 📱
+- **Response 200:** `{ "vehicle": Vehicle }`. Errors: 401, 404.
+
+### `PATCH /api/vehicles/:id` 📱
+- **Auth:** owner + not suspended.
+- **Body (all optional):** `name`, `type`, `registrationNumber`, `color`, `photoUrl` (**https only**, ≤ 2048), `qrActive: boolean`, `regenerateToken: boolean` (rotates `publicToken`, so old stickers return 404).
+- **Clearing (B-02, changed 2026-12):** for `registrationNumber`, `color` and `photoUrl`: omitted → unchanged; `null` or `""` → cleared; text → set. The mobile app already sends `""` to mean "clear", which now works as its code intends. Web sends `null`.
+- **Response 200:** `{ "vehicle": Vehicle }`. Errors: 400, 401, 403, 404.
+- **Admin hold (S-03):** if support deactivated the QR (`qrDisabledByAdminAt` set), `qrActive: true` → `403 {"code":"FORBIDDEN","error":"This QR code was turned off by OwnerPing support and can't be re-activated here. Contact support."}`. `Vehicle` responses include the additive `qrDisabledByAdminAt` field.
+
+### `DELETE /api/vehicles/:id` 📱
+- Deletes the vehicle; profile, conversations, messages and reports cascade. **Response 200** `{ "ok": true }`. Errors: 401, 403, 404. Writes audit `VEHICLE_DELETED_BY_OWNER` (D-09).
+
+### `GET /api/vehicles/:id/profile`
+- **Response 200:** `{ "profile": VehicleProfile }`.
+
+### `PATCH /api/vehicles/:id/profile`
+- **Auth:** owner + not suspended.
+- **Body:** any subset of booleans: `showVehicleName, showVehicleType, showVehiclePhoto, showRegistrationNumber, showOwnerName, showOwnerPhoto, showPreferredName, allowMessages, allowParkingAlerts, allowVehicleIssues, allowDamageReports, allowEmergencyAlerts`.
+- **Response 200:** `{ "profile": VehicleProfile }`.
+
+### `GET /api/vehicles/:id/qr.png` 📱
+- **Response 200:** `image/png` attachment `ownerping-qr-<token>.png` (scale 12), `Cache-Control: no-store`.
+
+### `GET /api/vehicles/:id/sticker-a4` 📱
+- **Response 200:** `application/pdf`, inline, vector A4 sheet.
+
+### `GET /api/vehicles/:id/sticker-asset`
+- **Response:** if storage is configured, uploads an SVG to `userprofile/<ownerId>/sticker-<vehicleId>-<token>.svg` and returns `{ mode: "signed-url", url, expiresIn: 300 }`. Otherwise it streams `image/svg+xml` as an attachment. `Cache-Control: no-store`.
+- B-04 fixed: the object now lives under the owner's prefix, so account deletion removes it, and the key is deterministic per token (re-requests overwrite one object instead of piling up). It is still written on GET (PF-10, low impact).
+- **Consumers:** none found in `components/`, `app/` or `mobile/lib` (verified by search). Candidate for removal once external use is ruled out (A-05).
+
+---
+
+## 3. Owner: conversations
+
+### `GET /api/messages` 📱
+- **Purpose:** the inbox, one row per conversation, most recent activity first.
+- **Query:** `limit` (1–50), `cursor` (conversation id from `nextCursor`), `vehicle` (vehicle id filter, still owner-scoped).
+- **Response 200:**
+```json
+{
+  "conversations": [{
+    "id": "uuid", "vehicleId": "uuid", "vehicleName": "string",
+    "reason": "LIGHTS_ON", "status": "OPEN|CLOSED|BLOCKED",
+    "lastMessage": { "body": "…", "senderType": "VISITOR|OWNER", "createdAt": "ISO" } ,
+    "updatedAt": "ISO", "unread": true, "unreadCount": 2
+  }],
+  "nextCursor": "uuid | null"
+}
+```
+- `status` is reported as `CLOSED` when `expiresAt` has passed.
+- **DB:** `conversation.findMany` (include vehicle), one `DISTINCT ON` query for the latest message per conversation (PF-03, `lib/conversations/latest.ts`) and one `message.groupBy` for unread counts (skipped for an empty page).
+- Omitting `limit` gives the default page size of 20 (B-03 fixed).
+
+### `GET /api/conversations/:id` 📱
+- **Response 200:** `{ id, vehicleId, vehicleName, reason, status, messages: [{ senderType, body, createdAt }] }` (all messages, ascending).
+- Does **not** mark messages as read. The web thread page does that server-side; mobile calls `/read`.
+
+### `DELETE /api/conversations/:id` 📱
+- Permanently deletes the conversation (messages cascade). **409** while a report is `NEW` or `INVESTIGATING`. Writes audit `CONVERSATION_DELETED_BY_OWNER`.
+
+### `PATCH /api/conversations/:id/read` 📱
+- Marks unread VISITOR messages as read. **Response 200** `{ ok: true, markedRead: number }`.
+
+### `POST /api/conversations/:id/reply` 📱
+- **Auth:** owner + not suspended. **Body:** `{ body: string(1–MESSAGE_MAX_CHARS) }`.
+- **Response 201** `{ ok: true }`. **400** `{"error":"This conversation is closed","code":"CONVERSATION_CLOSED"}` when the conversation is not open or has expired (status kept at 400 for mobile compatibility; the `code` disambiguates).
+- **DB:** one nested write, `conversation.update({ updatedAt, messages: { create } })`, so the message and the inbox ordering commit together (B-06).
+
+### `POST /api/conversations/:id/block` 📱
+- Sets `status = BLOCKED` (idempotent). **Response 200** `{ ok: true }`. Suspended owners get 403. Writes audit `CONVERSATION_BLOCKED_BY_OWNER`. Owners cannot unblock (support can, via `moderateConversation`); the confirmation copy says so.
+
+### `POST /api/conversations/:id/report` 📱
+- **Body:** `{ reason?: string(≤500) }`. Rate limited to 10/hour per owner. Creates a `Report` (`NEW`) unless an open (`NEW`/`INVESTIGATING`) report already exists for the conversation.
+- **Response:** **201** `{ ok: true, alreadyReported: false }` when created, **200** `{ ok: true, alreadyReported: true }` for a duplicate (S-11). `alreadyReported` is additive; both are 2xx.
+
+### `GET /api/dashboard/summary` 📱
+- **Response 200:** `{ vehicleCount, activeQrCount, unreadMessageCount, totalMessageCount, recentConversations: [{ id, vehicleId, vehicleName, reason, reasonLabel, status, unread, lastMessageBody, lastMessageAt }] }` (4 most recent).
+- **DB:** 5 parallel queries, then one latest-message query and one unread `groupBy` for the 4 recent conversations (PF-02/PF-03; previously every message of those conversations was loaded).
+
+---
+
+## 4. Owner: devices, account, storage
+
+### `POST /api/devices`
+- **Purpose:** register a browser web-push subscription.
+- **Body:** a PushSubscription JSON `{ endpoint, expirationTime?, keys: { p256dh, auth } }`, at most **4096 bytes** (larger → `413`).
+- `endpoint` must be `https` on a known push service (FCM, Mozilla, Apple, Windows; S-04). Anything else → `400 VALIDATION` ("Unsupported push service").
+- Stored canonically (fixed key order, only `endpoint`/`expirationTime`/`keys`) as `Device.fcmToken` (`platform=WEB`). Older rows for the same endpoint are replaced in the same transaction (D-05).
+- **Response 201** `{ ok: true }`.
+
+### `POST /api/devices/mobile` 📱
+- **Body:** `{ token: string(32–4096), platform: "ANDROID"|"IOS", deviceId?: string(8–255) }` (`deviceId` is accepted but unused).
+- In a transaction: removes the token from other users, then upserts it for the caller. **201** `{ ok: true }`.
+
+### `DELETE /api/devices/mobile` 📱
+- **Body:** `{ token }`. Deletes only the caller's row for that token. **200** `{ ok: true }`.
+
+### `DELETE /api/account` 📱
+- Deletes the caller's account (see `lib/account/deletion.ts`). Staff accounts get **409**. Open reports keep an anonymized, suspended shell plus the reported conversations. Writes audit `ACCOUNT_DELETED_BY_OWNER` and clears auth cookies (both plain and `__Secure-` names).
+- **Response 200** `{ ok: true }`. 500 on failure, with the session preserved.
+
+### `POST /api/storage/presign`
+- **Body:** `{ filename: string(1–200), contentType: image/png|image/jpeg|image/webp }`.
+- **Response 201** `{ uploadUrl, key, expiresIn: 300 }`, with key `userprofile/<userId>/<ts>-<sanitized>`. **503** if storage is not configured.
+- Note: the content type is bound into the signature, but there is **no size limit**. A presigned PUT cannot enforce one; a presigned POST policy could. No client in this repo (web or mobile) calls `/api/storage/presign` or `/api/storage/read`. Photo fields currently take pasted URLs instead (S-05).
+
+### `GET /api/storage/read?key=…`
+- Returns `{ url, expiresIn: 60 }` only for keys under `userprofile/<callerId>/`. Otherwise **400**.
+
+---
+
+## 5. Public (visitor) — no authentication
+
+### `POST /api/public/messages`
+- **Rate limit:** `RATE_LIMIT_VISITOR_PER_MINUTE`/min per IP hash (default 5) and `RATE_LIMIT_VEHICLE_PER_HOUR` new conversations per vehicle (default 30).
+- **Body:** `{ publicToken: string, reason: ContactReason, body: string(1–MESSAGE_MAX_CHARS) }`.
+- **Response 201:** `{ "visitorToken": "<43-char base64url>" }`. This is the visitor's only credential for the conversation.
+- **Errors:** 400 validation or reason disabled, 403 owner suspended or messages disabled, 404 unknown or inactive token, 429.
+- **Side effects:** creates the conversation and first message; `notifyOwner` (email, web push, FCM) runs **after** the response via `after()` (PF-04), so a slow push provider no longer delays the visitor.
+
+### `GET /api/public/conversations/:visitorToken`
+- **Response 200:** `{ vehicleName: string|null (respects showVehicleName), status, messages: [{ senderType, body, createdAt, seen? }] }`. **404** for an unknown token. `Cache-Control: no-store`.
+- `seen` (additive, U-09) appears only on `VISITOR` messages: `true` once the owner has opened it. It is a boolean only; the read time is never exposed.
+- Not rate limited. Polled every 10 s while the tab is visible, paused while hidden, backing off to 60 s on errors (PF-05).
+
+### `POST /api/public/conversations/:visitorToken`
+- Visitor reply. Rate limited per IP hash and per conversation. **Body** `{ body }`. **201** `{ ok: true }`. **400** `CONVERSATION_CLOSED` if closed. Message and `updatedAt` are one nested write; the owner is notified after the response.
+
+### `POST /api/public/conversations/:visitorToken/report`
+- Rate limited. **Body** `{ reason?: string(≤500) }`. **201** `{ ok: true, alreadyReported: false }`, or **200** `{ ok: true, alreadyReported: true }` when an open report already exists.
+
+---
+
+## 6. Guest / reviewer demo 📱
+
+### `POST /api/guest/session`
+- Rate limited to 10/hour per IP hash. No input. **201** `{ token: "guest_…", expiresAt, user: GUEST_PROFILE }`.
+
+### `GET /api/guest/session` / `DELETE /api/guest/session`
+- Bearer `guest_…` token. GET → `{ expiresAt, user }` or 401. DELETE → revoke (idempotent) `{ ok: true }`.
+
+### `GET /api/guest/<path>`
+- Bearer guest token, rate limited to 300/10 min per session. Supported paths: `me`, `dashboard/summary`, `vehicles`, `vehicles/:id`, `vehicles/:id/qr.png`, `vehicles/:id/sticker-a4`, `messages[?vehicle=]`, `conversations/:id`. These are static demo data with the same shapes as the owner API. Anything else → 404. Only `GET` is implemented.
+
+---
+
+## 7. Health
+
+### `GET /api/health`
+- **200** `{ ok: true, service: "pingmycar" }`: liveness only (unchanged).
+- `GET /api/health?deep=1`: readiness. Also runs `SELECT 1` with a 2 s timeout; **503** if the database is unreachable (B-11). The docker-compose healthcheck uses the deep form.
+
+## 7a. Cron
+
+### `GET /api/cron/cleanup`
+- **Auth:** `Authorization: Bearer <CRON_SECRET>` (constant-time compare). **503** until `CRON_SECRET` is set; **401** on a wrong secret.
+- **Effect:** deletes expired guest sessions, expired `Verification` rows and expired `Session` rows, then writes audit `SYSTEM_CLEANUP` with the counts. Conversations are **not** purged (retention policy not decided, D-04).
+- **Schedule:** call it daily from Vercel Cron or any scheduler. `POST /api/guest/session` also purges expired guest sessions opportunistically.
+
+---
+
+## 8. Admin server actions (`lib/admin/actions.ts`)
+
+These are not REST endpoints. Next.js exposes them as POST server actions called from `/admin` pages. Each call re-checks the DB role, requires a `reason`/`notes` string of at least 4 characters, and writes an `AuditLog` row. Each returns `{ ok: true } | { ok: false, error }`.
+
+| Action | Permission | Effect | Audit action |
+|---|---|---|---|
+| `setUserSuspended(userId, suspend, reason)` | `USER_SUSPEND` | Set or clear `User.suspendedAt` | `USER_SUSPENDED` / `USER_REACTIVATED` |
+| `changeUserRole(userId, newRole, reason)` | `ADMIN_USER_MANAGE` (SUPER_ADMIN only) | Change `adminRole`; refuses to demote the last ADMIN/SUPER_ADMIN | `ADMIN_ROLE_CHANGED` |
+| `setQrActive(vehicleId, active, reason)` | `QR_MANAGE` | Toggle `qrActive`; deactivation sets `qrDisabledByAdminAt` (admin hold the owner can't undo), reactivation clears it | `QR_ACTIVATED` / `QR_DEACTIVATED` |
+| `updateReportStatus(reportId, status, notes)` | `REPORT_MANAGE` | Set status + notes + assignee | `MESSAGE_MODERATED` |
+| `readMessageContent(conversationId, reason)` | `MESSAGE_READ_CONTENT` | Return message bodies (audit is written first) | `ADMIN_VIEWED_MESSAGE_CONTENT` |
+| `moderateConversation(id, "BLOCKED"\|"OPEN", reason)` | `MESSAGE_MODERATE` | Block or reopen | `ADMIN_MODERATED_CONVERSATION` |
+| `deleteConversation(id, reason)` | `CONVERSATION_DELETE` | Hard delete | `ADMIN_DELETED_CONVERSATION` |
+
+All arguments are runtime-validated with Zod (S-10): ids, the reason/notes text, and enum values. Invalid input returns `{ ok: false, error }` instead of throwing a Prisma exception.
+
+---
+
+## 9. Assessment and recommendations
+
+Status after the 2026-12 implementation pass (see [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md)):
+
+| # | Finding | Outcome | Contract impact |
+|---|---|---|---|
+| A-01 | Each handler repeated session lookup, JSON parse, Zod mapping and 401/404 | **Done.** `lib/api/http.ts` (`requireOwner`, `parseJson`, `apiError`, `notFound`, `rateLimited`); all owner routes migrated | None |
+| A-01 | Closed conversation → 400 (409 would be more accurate) | **Kept at 400** with `code: "CONVERSATION_CLOSED"`. Changing the status would alter the mobile app's message mapping | None |
+| A-02 | Errors were free text only; raw Zod messages reached users | **Done.** Additive `code` + `fieldErrors`; custom messages in every schema | Additive |
+| A-03 | No versioning | Current shapes are v1. Add `/api/v2/...` only for a breaking change | None |
+| B-03 | Default `limit` bug | **Fixed** (`lib/api/pagination.ts`) | None (mobile always sends `limit`) |
+| PF-02/03/04 | Over-fetching and inline notifications | **Fixed.** See PERFORMANCE_AUDIT.md | None |
+| — | `GET /api/vehicles` returns full rows, including `ownerId` and analytics JSON | Unchanged (owner-only). If trimmed, keep every field the mobile `Vehicle.fromJson` reads | Breaking if fields used by mobile are removed |
+| — | No pagination on `/api/vehicles` | Unchanged; admin pages now paginate (U-03) | Additive when added |
+| S-02 | Rate limiting depended on a spoofable header | **Fixed.** See SECURITY_AUDIT.md | None |
+
+### Consumer impact of the 2026-12 changes
+
+Everything is additive except one intentional behaviour change, which matches what the mobile client already tries to do:
+- **Vehicle PATCH:** `""` and `null` now clear `registrationNumber` / `color` / `photoUrl`. The Flutter app sends `""` to clear, so clearing starts working there. No client relies on `""` meaning "keep".
+- **Vehicle PATCH:** `photoUrl` must be `https`. Neither client sends other schemes.
+- **New fields:** `code`, `fieldErrors`, `alreadyReported`, `seen`, `qrDisabledByAdminAt`. JSON consumers ignore unknown keys (the Flutter models read named fields only).
+- **Duplicate report:** returns 200 instead of 201. The Flutter client treats any 2xx as success.

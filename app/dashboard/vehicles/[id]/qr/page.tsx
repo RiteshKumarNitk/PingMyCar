@@ -69,7 +69,7 @@ export default async function VehicleQrPage({ params }: { params: Promise<{ id: 
               Created {vehicle.createdAt.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
             </p>
             <div className="mt-4">
-              <QrManagement vehicleId={vehicle.id} qrActive={vehicle.qrActive} />
+              <QrManagement vehicleId={vehicle.id} qrActive={vehicle.qrActive} adminHold={Boolean(vehicle.qrDisabledByAdminAt)} />
             </div>
             <p className="mt-4 break-all rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-xs text-muted-foreground">
               {publicUrl}

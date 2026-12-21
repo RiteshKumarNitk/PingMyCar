@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageCta } from "@/components/site/PageCta";
 
 export const metadata: Metadata = {
-  title: "Privacy",
+  title: "How privacy works",
   description:
     "How OwnerPing protects owner contact information: what visitors can do, what they never need, and what owners control.",
 };

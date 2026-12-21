@@ -1,25 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { withLatestMessage } from "@/lib/conversations/latest";
+import { requireOwner } from "@/lib/api/http";
+import { parseLimit } from "@/lib/api/pagination";
 
-export const GET = async (req: NextRequest) => {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(req: NextRequest) {
+  const auth = await requireOwner(req);
+  if ("response" in auth) return auth.response;
 
   const cursor = req.nextUrl.searchParams.get("cursor");
   const vehicleFilter = req.nextUrl.searchParams.get("vehicle");
-  const limitRaw = Number(req.nextUrl.searchParams.get("limit"));
-  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 50) : 20;
+  const limit = parseLimit(req.nextUrl.searchParams.get("limit"));
 
   const conversations = await prisma.conversation.findMany({
     // ownerId stays in the filter, so a foreign vehicle id just yields nothing.
     where: {
-      vehicle: { ownerId: session.user.id },
+      vehicle: { ownerId: auth.session.user.id },
       ...(vehicleFilter ? { vehicleId: vehicleFilter } : {}),
     },
     include: {
       vehicle: { select: { id: true, name: true } },
-      messages: { orderBy: { createdAt: "desc" }, take: 1 },
+      // PF-03: latest message is attached below (one row per conversation).
     },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: limit + 1,
@@ -27,23 +28,26 @@ export const GET = async (req: NextRequest) => {
   });
 
   const hasMore = conversations.length > limit;
-  const page = hasMore ? conversations.slice(0, limit) : conversations;
+  const page = await withLatestMessage(hasMore ? conversations.slice(0, limit) : conversations);
 
   // One aggregate query for per-conversation unread counts (unseen VISITOR messages).
-  const unreadGroups = await prisma.message.groupBy({
-    by: ["conversationId"],
-    where: { conversationId: { in: page.map((c) => c.id) }, senderType: "VISITOR", readAt: null },
-    _count: { _all: true },
-  });
+  const unreadGroups = page.length
+    ? await prisma.message.groupBy({
+        by: ["conversationId"],
+        where: { conversationId: { in: page.map((c) => c.id) }, senderType: "VISITOR", readAt: null },
+        _count: { _all: true },
+      })
+    : [];
   const unreadByConversation = new Map(unreadGroups.map((g) => [g.conversationId, g._count._all]));
 
+  const now = new Date();
   return NextResponse.json({
     conversations: page.map((c) => ({
       id: c.id,
       vehicleId: c.vehicle.id,
       vehicleName: c.vehicle.name,
       reason: c.reason,
-      status: c.expiresAt < new Date() ? "CLOSED" : c.status,
+      status: c.expiresAt < now ? "CLOSED" : c.status,
       lastMessage: c.messages[0]
         ? { body: c.messages[0].body, senderType: c.messages[0].senderType, createdAt: c.messages[0].createdAt }
         : null,
@@ -53,4 +57,4 @@ export const GET = async (req: NextRequest) => {
     })),
     nextCursor: hasMore ? page[page.length - 1].id : null,
   });
-};
+}

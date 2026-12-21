@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/api/http";
 import { registerFcmDeviceSchema } from "@/lib/validation/device";
 
 /**
@@ -21,8 +21,9 @@ import { registerFcmDeviceSchema } from "@/lib/validation/device";
  */
 
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   const body = await request.json().catch(() => null);
   const parsed = registerFcmDeviceSchema.safeParse(body);
@@ -47,8 +48,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
 
   const body = await request.json().catch(() => null);
   const parsed = registerFcmDeviceSchema.pick({ token: true }).safeParse(body);

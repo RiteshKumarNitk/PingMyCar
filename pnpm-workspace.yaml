@@ -19,3 +19,15 @@ allowBuilds:
   esbuild: true
   prisma: true
   protobufjs: true
+
+# Security patches for transitive dependencies (see docs/SECURITY_AUDIT.md S-01).
+# Each override stays within the dependency's compatible range or replaces a
+# code path the app does not use (websocket-driver: Firebase Realtime DB only).
+overrides:
+  postcss: ^8.5.18
+  source-map-js: ^1.2.2
+  cross-spawn: ^7.1.1
+  effect: ^3.22.1
+  websocket-driver: ^0.8.3
+  '@google-cloud/storage>fast-xml-parser': ^5.12.1
+  'jsonwebtoken>semver': ^7.8.6

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { withLatestMessage } from "@/lib/conversations/latest";
 import { reasonLabel } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,22 @@ export default async function VehicleMessagesPage({
   });
   if (!vehicle) notFound();
 
-  const conversations = await prisma.conversation.findMany({
-    where: { vehicleId: vehicle.id },
-    include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } },
-    orderBy: { updatedAt: "desc" },
-  });
+  // PF-03: one latest message per conversation, plus real unread state
+  // (previously only the newest message was checked).
+  const conversations = await withLatestMessage(
+    await prisma.conversation.findMany({
+      where: { vehicleId: vehicle.id },
+      orderBy: { updatedAt: "desc" },
+    })
+  );
+  const unreadGroups = conversations.length
+    ? await prisma.message.groupBy({
+        by: ["conversationId"],
+        where: { conversationId: { in: conversations.map((c) => c.id) }, senderType: "VISITOR", readAt: null },
+        _count: { _all: true },
+      })
+    : [];
+  const unreadIds = new Set(unreadGroups.map((g) => g.conversationId));
 
   return (
     <div className="space-y-6">
@@ -53,7 +65,7 @@ export default async function VehicleMessagesPage({
           {conversations.map((c) => {
             const status = c.expiresAt < new Date() ? "CLOSED" : c.status;
             const last = c.messages[0];
-            const unread = c.messages.some((m) => m.senderType === "VISITOR" && !m.readAt);
+            const unread = unreadIds.has(c.id);
             return (
               <li key={c.id}>
                 <Link

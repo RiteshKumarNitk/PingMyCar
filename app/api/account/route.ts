@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/api/http";
 import { AccountDeletionRefused, deleteOwnerAccount } from "@/lib/account/deletion";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
 
@@ -16,9 +16,10 @@ import { auditContext, writeAudit } from "@/lib/admin/audit";
 // better-auth's default cookie names (no custom prefix is configured).
 const SESSION_COOKIES = ["better-auth.session_token", "better-auth.session_data", "better-auth.dont_remember"];
 
-export async function DELETE() {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function DELETE(request: Request) {
+  const auth = await requireOwner(request);
+  if ("response" in auth) return auth.response;
+  const { session } = auth;
   const userId = session.user.id;
   const context = await auditContext();
 

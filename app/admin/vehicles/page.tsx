@@ -44,6 +44,7 @@ export default async function AdminVehiclesPage({ searchParams }: { searchParams
         photoUrl: true,
         publicToken: true,
         qrActive: true,
+        qrDisabledByAdminAt: true,
         scanCount: true,
         lastScanAt: true,
         createdAt: true,
@@ -165,6 +166,7 @@ export default async function AdminVehiclesPage({ searchParams }: { searchParams
                     <div className="flex flex-wrap gap-1">
                       <Badge variant={v.qrActive ? "success" : "outline"}>{v.qrActive ? "Active" : "Off"}</Badge>
                       {v.profile && !v.profile.allowMessages && <Badge variant="warning">Messages off</Badge>}
+                      {v.qrDisabledByAdminAt && <Badge variant="danger">Admin hold</Badge>}
                     </div>
                     <p className="mt-1 font-mono text-xs text-muted-foreground">{v.publicToken}</p>
                     <p className="text-xs text-muted-foreground">{publicVehicleUrl(v.publicToken)}</p>

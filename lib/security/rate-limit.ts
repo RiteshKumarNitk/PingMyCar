@@ -121,3 +121,22 @@ export function visitorMessageLimit() {
   const maxChars = Number(process.env.MESSAGE_MAX_CHARS ?? 500);
   return { limit, windowMs: 60_000, maxChars };
 }
+
+function envInt(name: string, fallback: number): number {
+  const n = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * S-02: keys a visitor can't spoof. IP limits depend on proxy headers; these
+ * cap the damage per target no matter how many IPs an abuser rotates.
+ *  - new conversations per vehicle (protects one owner from floods)
+ *  - visitor replies per conversation
+ */
+export function vehicleConversationLimit() {
+  return { limit: envInt("RATE_LIMIT_VEHICLE_PER_HOUR", 30), windowMs: 60 * 60_000 };
+}
+
+export function conversationReplyLimit() {
+  return { limit: envInt("RATE_LIMIT_CONVERSATION_PER_10_MIN", 30), windowMs: 10 * 60_000 };
+}

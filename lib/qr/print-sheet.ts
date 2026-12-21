@@ -1,5 +1,4 @@
-import { create } from "qrcode";
-import { qrModuleRects } from "@/lib/qr/matrix";
+import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
 
 /**
  * A4 print sheet (210 × 297 mm) for one OwnerPing sticker at its real
@@ -59,12 +58,13 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
   const qrX = STICKER_X_MM + MM(26 + 12);
   const qrY = STICKER_Y_MM + MM(66 + 12);
 
-  const cell = qrInner / create(publicUrl, { errorCorrectionLevel: "M" }).modules.size;
-  const size = create(publicUrl, { errorCorrectionLevel: "M" }).modules.size;
+  // PF-06: encode once (this previously re-encoded inside the module loop).
+  const { size, data } = qrMatrix(publicUrl);
+  const cell = qrInner / size;
   const modules: SheetLayout["modules"] = [];
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (!create(publicUrl, { errorCorrectionLevel: "M" }).modules.data[r * size + c]) continue;
+      if (!data[r * size + c]) continue;
       modules.push({ xMm: qrX + c * cell, yMm: qrY + r * cell, sizeMm: cell });
     }
   }

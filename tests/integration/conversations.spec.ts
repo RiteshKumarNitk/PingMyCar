@@ -99,7 +99,13 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect(Object.keys(own).sort()).toEqual(["messages", "status", "vehicleName"]);
     expect(own.messages.map((m: { body: string }) => m.body)).toEqual([SECRET_A]);
     expect(JSON.stringify(own)).not.toContain(SECRET_B);
-    for (const m of own.messages) expect(Object.keys(m).sort()).toEqual(["body", "createdAt", "senderType"]);
+    // U-09: visitor messages may carry a boolean `seen` (never the read time);
+    // nothing else is exposed.
+    for (const m of own.messages as { senderType: string; seen?: unknown }[]) {
+      const allowed = m.senderType === "VISITOR" ? ["body", "createdAt", "seen", "senderType"] : ["body", "createdAt", "senderType"];
+      expect(Object.keys(m).sort()).toEqual(allowed);
+      if (m.senderType === "VISITOR") expect(typeof m.seen).toBe("boolean");
+    }
     const raw = JSON.stringify(own);
     expect(raw).not.toContain(ownerA.email);
     expect(raw).not.toContain(ownerA.userId);
@@ -236,8 +242,14 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect(JSON.stringify(audit)).not.toContain(SECRET_A);
   });
 
-  test("9. No cron endpoint exists; conversations work without it", async ({ playwright }) => {
+  test("9. No conversation-purge cron exists; the cleanup cron refuses anonymous callers", async ({ playwright }) => {
     const anon = await playwright.request.newContext({ baseURL: ORIGIN });
     expect((await anon.get("/api/cron/purge-conversations")).status()).toBe(404);
+    // /api/cron/cleanup (2026-12) purges only expired guest sessions,
+    // verifications and sessions — never conversations — and needs CRON_SECRET.
+    const cleanup = await anon.get("/api/cron/cleanup");
+    expect([401, 503]).toContain(cleanup.status());
+    const forged = await anon.get("/api/cron/cleanup", { headers: { Authorization: "Bearer not-the-secret" } });
+    expect([401, 503]).toContain(forged.status());
   });
 });

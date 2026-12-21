@@ -44,8 +44,9 @@ export function Footer() {
           <h3 className="text-sm font-semibold text-white">Privacy</h3>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
+              {/* U-07: the explainer, distinct from the legal policy below. */}
               <Link href="/privacy" className="hover:text-white">
-                Privacy
+                How privacy works
               </Link>
             </li>
             <li>

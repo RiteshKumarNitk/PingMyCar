@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { withLatestMessage } from "@/lib/conversations/latest";
 import { reasonLabel } from "@/types";
 import { Car, MessageSquare, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
@@ -45,7 +46,7 @@ export default async function MessagesPage({
     },
     include: {
       vehicle: { select: { id: true, name: true } },
-      messages: { orderBy: { createdAt: "desc" }, take: 1 },
+      // PF-03: latest message is attached below (one row per conversation).
       // Report indicator only (open reports) — no report content is loaded.
       _count: { select: { reports: { where: { status: { in: ["NEW", "INVESTIGATING"] } } } } },
     },
@@ -55,7 +56,7 @@ export default async function MessagesPage({
   });
 
   const hasMore = conversations.length > PAGE_SIZE;
-  const page = hasMore ? conversations.slice(0, PAGE_SIZE) : conversations;
+  const page = await withLatestMessage(hasMore ? conversations.slice(0, PAGE_SIZE) : conversations);
   const nextCursor = hasMore ? page[page.length - 1].id : null;
 
   // One aggregate query for unread counts of the conversations on this page.

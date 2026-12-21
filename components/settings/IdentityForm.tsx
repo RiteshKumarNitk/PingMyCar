@@ -34,8 +34,11 @@ export function IdentityForm({
 
     const { error: updateError } = await authClient.updateUser({
       name: name.trim(),
-      preferredName: preferredName.trim() || undefined,
-      image: photoUrl.trim() || undefined,
+      // B-13: an emptied field is sent as "" so it is actually cleared
+      // (undefined meant "leave unchanged", so it could never be removed).
+      // Empty strings are treated as absent everywhere they're displayed.
+      preferredName: preferredName.trim(),
+      image: photoUrl.trim(),
     });
 
     setSaving(false);
@@ -68,9 +71,13 @@ export function IdentityForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="settingsPhotoUrl">Photo URL (optional)</Label>
+        <Label htmlFor="settingsPhotoUrl">Photo link (optional)</Label>
         <Input
           id="settingsPhotoUrl"
+          type="url"
+          inputMode="url"
+          pattern="https://.*"
+          title="Use a full https:// link"
           placeholder="https://…"
           value={photoUrl}
           onChange={(e) => setPhotoUrl(e.target.value)}

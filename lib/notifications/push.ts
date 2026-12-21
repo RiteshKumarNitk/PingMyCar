@@ -4,8 +4,12 @@ import { prisma } from "@/lib/db";
 const vapidPublicKey = process.env.VAPID_PUBLIC_KEY;
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
 
+// VAPID "subject" identifies the sender to push services (A-06): configurable
+// instead of a hard-coded third-party address.
+const vapidSubject = process.env.VAPID_SUBJECT || "mailto:support@ownerping.invalid";
+
 if (vapidPublicKey && vapidPrivateKey) {
-  webpush.setVapidDetails("mailto:info@innovatex-technology.com", vapidPublicKey, vapidPrivateKey);
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 }
 
 function statusCodeOf(err: unknown): number | undefined {
@@ -18,7 +22,9 @@ function statusCodeOf(err: unknown): number | undefined {
 /** Sends a web push notification to every browser the owner has enabled notifications on. */
 export async function sendPushToUser(userId: string, payload: { title: string; body: string; url?: string }) {
   if (!vapidPublicKey || !vapidPrivateKey) {
-    console.log(`[dev push] user=${userId} title="${payload.title}" (no VAPID keys configured, skipping)`);
+    if (process.env.NODE_ENV !== "production") {
+      console.log(`[dev push] title="${payload.title}" (no VAPID keys configured, skipping)`);
+    }
     return;
   }
 

@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/admin/auth";
 import { permissionsForRole } from "@/lib/admin/permissions";
 import { bootstrapSuperAdmin } from "@/lib/admin/bootstrap";
 import { Logo } from "@/components/shared/Logo";
+import { SkipLink } from "@/components/shared/SkipLink";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AdminMobileNav, AdminSidebarNav } from "@/components/admin/AdminNav";
 import { ShieldCheck } from "lucide-react";
@@ -22,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-dvh bg-background">
+      <SkipLink />
       {/* Admin chrome is midnight navy so it is never mistaken for the owner app. */}
       <header className="sticky top-0 z-40 bg-navy text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -54,7 +56,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </p>
           <AdminSidebarNav permissions={permissions} />
         </aside>
-        <main className="min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
+        <main id="main" tabIndex={-1} className="focus:outline-none min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
       </div>
     </div>
   );

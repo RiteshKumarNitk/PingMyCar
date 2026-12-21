@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { withLatestMessage } from "@/lib/conversations/latest";
 import { ArrowRight, Car, MessageSquare, Plus, QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -27,29 +28,45 @@ export default async function DashboardPage() {
   const session = await requireSession();
   const ownerId = session.user.id;
 
-  const vehicles = await prisma.vehicle.findMany({
-    where: { ownerId },
-    orderBy: { createdAt: "desc" },
-    include: { _count: { select: { conversations: true } } },
-  });
+  // PF-02: independent queries run in parallel; recent conversations load
+  // only their latest message and unread flags come from one groupBy.
+  const [vehicles, recentRows, unreadCount] = await Promise.all([
+    prisma.vehicle.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: "desc" },
+      include: { _count: { select: { conversations: true } } },
+    }),
+    prisma.conversation.findMany({
+      where: { vehicle: { ownerId } },
+      include: {
+        vehicle: { select: { name: true } },
+        // PF-03: latest message is attached below (one row per conversation).
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 5,
+    }),
+    prisma.message.count({
+      where: {
+        conversation: { vehicle: { ownerId } },
+        senderType: "VISITOR",
+        readAt: null,
+      },
+    }),
+  ]);
 
-  const recentConversations = await prisma.conversation.findMany({
-    where: { vehicle: { ownerId } },
-    include: {
-      vehicle: { select: { name: true } },
-      messages: { orderBy: { createdAt: "asc" } },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 5,
-  });
-
-  const unreadCount = await prisma.message.count({
-    where: {
-      conversation: { vehicle: { ownerId } },
-      senderType: "VISITOR",
-      readAt: null,
-    },
-  });
+  const recentConversations = await withLatestMessage(recentRows);
+  const unreadGroups = recentConversations.length
+    ? await prisma.message.groupBy({
+        by: ["conversationId"],
+        where: {
+          conversationId: { in: recentConversations.map((c) => c.id) },
+          senderType: "VISITOR",
+          readAt: null,
+        },
+        _count: { _all: true },
+      })
+    : [];
+  const unreadIds = new Set(unreadGroups.map((g) => g.conversationId));
   const activeQrCount = vehicles.filter((v) => v.qrActive).length;
   const firstName = session.user.name?.trim().split(/\s+/)[0];
 
@@ -137,8 +154,8 @@ export default async function DashboardPage() {
           ) : (
             <ul className="surface mt-3 divide-y divide-border overflow-hidden">
               {recentConversations.map((c) => {
-                const last = c.messages[c.messages.length - 1];
-                const unread = c.messages.some((m) => m.senderType === "VISITOR" && !m.readAt);
+                const last = c.messages[0];
+                const unread = unreadIds.has(c.id);
                 return (
                   <li key={c.id}>
                     <Link

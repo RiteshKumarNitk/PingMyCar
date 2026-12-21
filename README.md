@@ -10,7 +10,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind CSS v4 · shadcn/ui · Prisma 
 
 ## Phase status
 
-Phases 1–13 are done: landing page, phone-OTP auth, vehicle management, contact-profile builder with live preview, QR generate/download/activate, the public vehicle page, anonymous visitor messaging, the owner inbox, email/browser-push notifications, and report/block. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full phase table. Flutter (Phase 15) is out of scope until the web MVP is stable.
+Phases 1–13 are done: landing page, Google sign-in for owners (plus email/password for pre-provisioned staff), vehicle management, contact-profile builder with live preview, QR generate/download/activate, the public vehicle page, anonymous visitor messaging, the owner inbox, email/browser-push notifications, and report/block. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the historical phase table and [docs/README.md](docs/README.md) for the current documentation set. Flutter (Phase 15) is out of scope until the web MVP is stable.
 
 ## Local development
 
@@ -30,14 +30,18 @@ Copy `.env.example` to `.env` and set `AUTH_SECRET` (and matching `BETTER_AUTH_S
 
 ### Seeded logins (`pnpm db:seed`)
 
-Open `/login` → **Staff / email sign-in**.
+The seed only runs against a local database (`localhost`, `127.0.0.1` or the
+Compose `postgres` host) and never uses a password stored in this repo. It
+creates two accounts if they don't exist:
 
 | Role | Email | Password |
 |---|---|---|
-| Super admin | `admin@pingmycar.test` | `SuperAdmin!234` |
-| Demo owner | `demo@pingmycar.test` | `demopass123` |
+| Super admin | `admin@pingmycar.test` | `SEED_ADMIN_PASSWORD`, or generated and printed once |
+| Demo owner | `demo@pingmycar.test` | `SEED_DEMO_PASSWORD`, or generated and printed once |
 
-Super admin lands on `/admin` and can open Users, Vehicles, Messages, and Stickers to inspect owner activity. Change this password before any public deploy.
+Sign in at `/login/staff`. The super admin lands on `/admin` (Users,
+Vehicles, Messages, Reports, Stickers). Re-running the seed never resets an
+existing account's password.
 
 ## Testing
 

@@ -154,28 +154,32 @@ enum DevicePlatform {
 }
 
 model Vehicle {
-  id                 String       @id @default(uuid())
-  ownerId            String
-  type               VehicleType?
-  name               String
+  id                  String       @id @default(uuid())
+  ownerId             String
+  type                VehicleType?
+  name                String
   /// Private unless VehicleProfile.showRegistrationNumber is true.
-  registrationNumber String?
-  photoUrl           String?
+  registrationNumber  String?
+  photoUrl            String?
   /// QR encodes NEXT_PUBLIC_APP_URL/v/<publicToken> only.
-  publicToken        String       @unique
-  qrActive           Boolean      @default(true)
+  publicToken         String       @unique
+  qrActive            Boolean      @default(true)
+  /// Set when an admin deactivates the QR for moderation. While set, the
+  /// owner cannot re-activate it (only an admin can clear it). Null = no
+  /// admin hold.
+  qrDisabledByAdminAt DateTime?
   /// Vehicle color — shown on the vehicle's public page only if the owner
   /// enables showVehicleColor. Not collected anywhere else.
-  color              String?
+  color               String?
   /// Incremented when a visitor opens the public vehicle page.
-  scanCount          Int          @default(0)
+  scanCount           Int          @default(0)
   /// Per-sticker-variant scans, keyed "square"|"wide"|"plate"|"round"|"arrow".
   /// Bare /v/<token> visits without a sticker tag are NOT counted here.
-  variantScanCounts  Json?
+  variantScanCounts   Json?
   /// Last time any visitor opened this vehicle's public page.
-  lastScanAt         DateTime?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @default(now()) @updatedAt
+  lastScanAt          DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @default(now()) @updatedAt
 
   owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   profile       VehicleProfile?
@@ -255,6 +259,7 @@ model Report {
 
   @@index([conversationId])
   @@index([status, createdAt])
+  @@index([assignedAdminId])
 }
 
 model Message {

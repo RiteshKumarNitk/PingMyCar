@@ -1,11 +1,12 @@
 import { requireSession } from "@/lib/auth/session";
-import { needsOnboarding, isStaffRole } from "@/lib/onboarding";
+import { onboardingRequired, isStaffRole } from "@/lib/onboarding";
 import { bootstrapSuperAdmin } from "@/lib/admin/bootstrap";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
+import { SkipLink } from "@/components/shared/SkipLink";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import {
   DashboardSidebarNav,
@@ -15,24 +16,41 @@ import {
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
 
-  await bootstrapSuperAdmin({ id: session.user.id, email: session.user.email });
-
+  // PF-01: one user query carries role + vehicle count (previously ~6
+  // sequential lookups on every navigation and every thread poll).
   const me = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { adminRole: true },
+    select: { adminRole: true, name: true, phoneNumber: true, _count: { select: { vehicles: true } } },
   });
 
-  if (await needsOnboarding(session.user)) redirect("/onboarding");
+  // Only queries again for the INITIAL_SUPER_ADMIN_EMAIL account.
+  const { role } = await bootstrapSuperAdmin({
+    id: session.user.id,
+    email: session.user.email,
+    adminRole: me?.adminRole ?? "USER",
+  });
+
+  if (
+    onboardingRequired({
+      adminRole: role,
+      name: me?.name ?? session.user.name,
+      phoneNumber: me?.phoneNumber,
+      vehicleCount: me?._count.vehicles ?? 0,
+    })
+  ) {
+    redirect("/onboarding");
+  }
 
   // Unread badge for the nav — the same indexed count the inbox uses.
   const unreadCount = await prisma.message.count({
     where: { conversation: { vehicle: { ownerId: session.user.id } }, senderType: "VISITOR", readAt: null },
   });
-  const isStaff = isStaffRole(me?.adminRole);
+  const isStaff = isStaffRole(role);
   const initial = (session.user.name?.trim()?.[0] ?? "?").toUpperCase();
 
   return (
     <div className="min-h-dvh bg-background">
+      <SkipLink />
       <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <Logo href="/dashboard" />
@@ -72,7 +90,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <DashboardSidebarNav unreadCount={unreadCount} />
         </aside>
 
-        <main className="animate-enter min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-6 sm:pt-8 md:pb-12 lg:px-10">
+        <main id="main" tabIndex={-1} className="animate-enter focus:outline-none min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-6 sm:pt-8 md:pb-12 lg:px-10">
           <div className="mx-auto max-w-5xl">{children}</div>
         </main>
       </div>

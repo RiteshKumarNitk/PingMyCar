@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin/auth";
 import { roleHasPermission, type Permission } from "@/lib/admin/permissions";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
+import { z } from "zod";
 
 /**
  * Audited admin mutations. Every action: server-side session → fresh DB role
@@ -13,6 +14,21 @@ import { auditContext, writeAudit } from "@/lib/admin/audit";
  */
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/*
+ * S-10: server actions are public POST endpoints — TypeScript types don't
+ * exist at runtime. Every argument is parsed here before use, so malformed
+ * calls get a clean error instead of a thrown exception.
+ */
+const id = z.string().min(1).max(64);
+const reasonText = z.string().trim().min(4, "A reason is required.").max(1000);
+const notesText = z.string().trim().min(4, "Notes are required.").max(2000);
+const roleEnum = z.enum(["USER", "SUPPORT", "MODERATOR", "OPERATIONS", "ANALYST", "ADMIN", "SUPER_ADMIN"]);
+const reportStatus = z.enum(["NEW", "INVESTIGATING", "RESOLVED", "DISMISSED"]);
+
+function invalid(error: z.ZodError): { ok: false; error: string } {
+  return { ok: false, error: error.issues[0]?.message ?? "Invalid request." };
+}
 
 async function guard(permission: Permission): Promise<{ admin: NonNullable<Awaited<ReturnType<typeof getAdminSession>>> } | { error: string }> {
   const admin = await getAdminSession();
@@ -56,7 +72,8 @@ export async function setUserSuspended(
   suspend: boolean,
   reason: string
 ): Promise<ActionResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, z.boolean(), reasonText]).safeParse([userId, suspend, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("USER_SUSPEND");
   if ("error" in g) return { ok: false, error: g.error };
 
@@ -88,7 +105,8 @@ export async function changeUserRole(
   newRole: "USER" | "SUPPORT" | "MODERATOR" | "OPERATIONS" | "ANALYST" | "ADMIN" | "SUPER_ADMIN",
   reason: string
 ): Promise<ActionResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, roleEnum, reasonText]).safeParse([userId, newRole, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("ADMIN_USER_MANAGE"); // SUPER_ADMIN-only by design
   if ("error" in g) return { ok: false, error: g.error };
 
@@ -131,14 +149,20 @@ export async function setQrActive(
   active: boolean,
   reason: string
 ): Promise<ActionResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, z.boolean(), reasonText]).safeParse([vehicleId, active, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("QR_MANAGE");
   if ("error" in g) return { ok: false, error: g.error };
 
   const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
   if (!vehicle) return { ok: false, error: "Vehicle not found." };
 
-  await prisma.vehicle.update({ where: { id: vehicleId }, data: { qrActive: active } });
+  // S-03: deactivation places a moderation hold the owner can't lift;
+  // re-activation by an admin clears it.
+  await prisma.vehicle.update({
+    where: { id: vehicleId },
+    data: { qrActive: active, qrDisabledByAdminAt: active ? null : new Date() },
+  });
 
   await audit({
     adminId: g.admin.user.id,
@@ -162,7 +186,8 @@ export async function updateReportStatus(
   status: "NEW" | "INVESTIGATING" | "RESOLVED" | "DISMISSED",
   notes: string
 ): Promise<ActionResult> {
-  if (notes.trim().length < 4) return { ok: false, error: "Notes are required." };
+  const args = z.tuple([id, reportStatus, notesText]).safeParse([reportId, status, notes]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("REPORT_MANAGE");
   if ("error" in g) return { ok: false, error: g.error };
 
@@ -200,7 +225,8 @@ export type ContentResult = { ok: true; messages: RevealedMessage[] } | { ok: fa
  * the audit row — only the count.
  */
 export async function readMessageContent(conversationId: string, reason: string): Promise<ContentResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, reasonText]).safeParse([conversationId, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("MESSAGE_READ_CONTENT");
   if ("error" in g) return { ok: false, error: g.error };
 
@@ -242,7 +268,8 @@ export async function moderateConversation(
   toStatus: "BLOCKED" | "OPEN",
   reason: string
 ): Promise<ActionResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, z.enum(["BLOCKED", "OPEN"]), reasonText]).safeParse([conversationId, toStatus, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("MESSAGE_MODERATE");
   if ("error" in g) return { ok: false, error: g.error };
 
@@ -276,7 +303,8 @@ export async function moderateConversation(
  * never the content.
  */
 export async function deleteConversation(conversationId: string, reason: string): Promise<ActionResult> {
-  if (reason.trim().length < 4) return { ok: false, error: "A reason is required." };
+  const args = z.tuple([id, reasonText]).safeParse([conversationId, reason]);
+  if (!args.success) return invalid(args.error);
   const g = await guard("CONVERSATION_DELETE");
   if ("error" in g) return { ok: false, error: g.error };
 
