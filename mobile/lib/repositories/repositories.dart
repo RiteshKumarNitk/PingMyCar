@@ -112,6 +112,17 @@ class AuthRepository {
     await _store.clearSessionToken();
   }
 
+  /// Updates the owner's name, preferred name and photo link (Better Auth's
+  /// update-user endpoint, same as the web Settings page). Empty strings
+  /// clear the optional fields. The server only accepts https photo links.
+  Future<void> updateIdentity({required String name, required String preferredName, required String image}) async {
+    await _client.post('/api/auth/update-user', body: {
+      'name': name,
+      'preferredName': preferredName,
+      'image': image,
+    });
+  }
+
   /// Permanently deletes the signed-in owner's account (the server derives
   /// the account from the session — no id is sent). Throws [ApiException]
   /// on failure and leaves the local session untouched so the owner can
@@ -180,6 +191,18 @@ class VehicleRepository {
 
   Future<void> delete(String id) async {
     await _client.delete('/api/vehicles/$id');
+  }
+
+  /// What visitors see on this vehicle's page.
+  Future<VehicleContactProfile> getProfile(String id) async {
+    final data = await _client.get('/api/vehicles/$id/profile');
+    return VehicleContactProfile.fromMap(((data as Map)['profile'] as Map).cast<String, dynamic>());
+  }
+
+  /// Saves one or more contact-profile switches; returns the stored profile.
+  Future<VehicleContactProfile> updateProfile(String id, Map<String, bool> changes) async {
+    final data = await _client.patch('/api/vehicles/$id/profile', body: changes);
+    return VehicleContactProfile.fromMap(((data as Map)['profile'] as Map).cast<String, dynamic>());
   }
 
   /// Downloads the vehicle's real QR PNG (same token/URL as web).

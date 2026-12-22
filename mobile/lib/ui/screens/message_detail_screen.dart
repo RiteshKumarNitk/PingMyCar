@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,16 @@ import '../../core/api_error.dart';
 import '../../models/models.dart';
 import '../../providers.dart';
 import '../components/components.dart';
+
+/// One-tap replies (fill the box; the owner can edit before sending). Mirrors
+/// QUICK_REPLIES in lib/messages/quick-replies.ts on the web.
+const kQuickReplies = [
+  'On my way, 2 minutes.',
+  'Moving it now.',
+  'Thanks for letting me know!',
+  'Sorry about that, coming now.',
+  "I'll check it soon.",
+];
 
 /// Message thread. The id comes from a deep link or the list, but it is
 /// never trusted: the backend only returns conversations owned by the
@@ -26,38 +38,81 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   bool _sending = false;
   bool _busy = false;
   final _replyController = TextEditingController();
+  final _replyFocus = FocusNode();
   final _scroll = ScrollController();
+  late final UnreadCountSignal _signal;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _poll;
+  bool _refreshing = false;
+
+  /// While the thread is open it stays current without pull-to-refresh: a
+  /// push for any conversation, a return to the app, and a light 20 s poll
+  /// (which also picks up "Seen" on the owner's replies).
+  static const _pollEvery = Duration(seconds: 20);
 
   @override
   void initState() {
     super.initState();
     _replyController.addListener(() => setState(() {}));
+    // Keep the signal itself: ref must not be touched in dispose().
+    _signal = ref.read(unreadCountSignalProvider)
+      ..addListener(_refreshSilently)
+      ..activeConversationId = widget.conversationId;
+    _lifecycle = AppLifecycleListener(onResume: _refreshSilently);
+    _poll = Timer.periodic(_pollEvery, (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) _refreshSilently();
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
+    _lifecycle.dispose();
+    _signal.removeListener(_refreshSilently);
+    if (_signal.activeConversationId == widget.conversationId) _signal.activeConversationId = null;
     _replyController.dispose();
+    _replyFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _refreshSilently() => _load(silent: true);
+
+  /// [silent]: a background refresh — errors keep the current thread on
+  /// screen, and visitor messages are only re-marked read when new ones came.
+  Future<void> _load({bool silent = false}) async {
+    if (silent && (_refreshing || _conversation == null)) return;
+    _refreshing = true;
     try {
       final repo = ref.read(conversationRepositoryProvider);
       final c = await repo.get(widget.conversationId);
+      final before = _conversation?.messages.length ?? 0;
+      int visitorCount(ConversationDetail? d) => d?.messages.where((m) => m.senderType == 'VISITOR').length ?? 0;
       // Server-side read state (same rule as the web thread page).
-      await repo.markRead(widget.conversationId);
+      if (!silent || visitorCount(c) > visitorCount(_conversation)) {
+        await repo.markRead(widget.conversationId);
+      }
       if (!mounted) return;
       setState(() {
         _conversation = c;
         _error = null;
       });
-      _scrollToEnd();
+      if (!silent || c.messages.length > before) _scrollToEnd();
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() => _error = e);
+    } finally {
+      _refreshing = false;
     }
+  }
+
+  void _useQuickReply(String text) {
+    _replyController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _replyFocus.requestFocus();
   }
 
   void _scrollToEnd() {
@@ -221,11 +276,22 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                         message: c.messages[i],
                         showSender: i == 0 || c.messages[i - 1].senderType != c.messages[i].senderType,
                         showDate: i == 0 || !_sameDay(c.messages[i - 1].createdAt, c.messages[i].createdAt),
+                        // "Seen"/"Delivered" under the owner's latest reply only.
+                        showReceipt: i == c.messages.lastIndexWhere((m) => m.senderType == 'OWNER'),
                       ),
                     ),
                   ),
                 ),
-                if (open) _Composer(controller: _replyController, sending: _sending, onSend: _reply) else _ClosedBar(status: c.status),
+                if (open)
+                  _Composer(
+                    controller: _replyController,
+                    focusNode: _replyFocus,
+                    sending: _sending,
+                    onSend: _reply,
+                    onQuickReply: _useQuickReply,
+                  )
+                else
+                  _ClosedBar(status: c.status),
               ],
             ),
     );
@@ -292,11 +358,12 @@ class _ThreadHeader extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.showSender, required this.showDate});
+  const _Bubble({required this.message, required this.showSender, required this.showDate, this.showReceipt = false});
 
   final ConversationMessage message;
   final bool showSender;
   final bool showDate;
+  final bool showReceipt;
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +410,19 @@ class _Bubble extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: Space.sm, left: 4, right: 4),
-          child: Text('${mine ? 'You · ' : ''}${messageTime(message.createdAt)}', style: t.bodySmall?.copyWith(fontSize: 11)),
+          child: Text.rich(
+            TextSpan(
+              text: '${mine ? 'You · ' : ''}${messageTime(message.createdAt)}',
+              children: [
+                if (mine && showReceipt && message.seen != null)
+                  TextSpan(
+                    text: message.seen! ? ' · Seen' : ' · Delivered',
+                    style: message.seen! ? TextStyle(color: c.success, fontWeight: FontWeight.w600) : null,
+                  ),
+              ],
+            ),
+            style: t.bodySmall?.copyWith(fontSize: 11),
+          ),
         ),
       ],
     );
@@ -351,11 +430,19 @@ class _Bubble extends StatelessWidget {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.sending, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.focusNode,
+    required this.sending,
+    required this.onSend,
+    required this.onQuickReply,
+  });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool sending;
   final VoidCallback onSend;
+  final ValueChanged<String> onQuickReply;
 
   @override
   Widget build(BuildContext context) {
@@ -366,11 +453,44 @@ class _Composer extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Space.md, Space.xs + 2, Space.xs, Space.xs + 2),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Quick replies while the box is empty; hidden once typing starts.
+            if (controller.text.isEmpty && !sending)
+              Semantics(
+                container: true,
+                label: 'Quick replies',
+                child: SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(right: Space.sm, bottom: 6),
+                    itemCount: kQuickReplies.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
+                    itemBuilder: (context, i) => ActionChip(
+                      label: Text(kQuickReplies[i]),
+                      onPressed: () => onQuickReply(kQuickReplies[i]),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ),
+            _input(context, c, canSend),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _input(BuildContext context, AppColors c, bool canSend) {
+    return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: TextField(
+                focusNode: focusNode,
                 controller: controller,
                 minLines: 1,
                 maxLines: 5,
@@ -411,9 +531,7 @@ class _Composer extends StatelessWidget {
                     ),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 }
 

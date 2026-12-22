@@ -61,6 +61,15 @@ GuestRoute routeGuestRequest(String method, String path) {
   return const GuestBlocked();
 }
 
+/// Origin header for an authenticated Better Auth call (`/api/auth/...`),
+/// else null. The scheme + host (+ port) of [apiBaseUrl], no trailing slash.
+String? authOriginFor(String path, String apiBaseUrl) {
+  if (!path.startsWith('/api/auth/')) return null;
+  final uri = Uri.tryParse(apiBaseUrl);
+  if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+  return uri.origin;
+}
+
 /// The single HTTP gateway for the whole app. Screens never call Dio
 /// directly — they go through repositories that use this client.
 ///
@@ -84,6 +93,14 @@ class ApiClient {
         final token = await _tokens.readSessionToken();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
+          // Better Auth turns the bearer token into a session cookie and then
+          // requires a trusted Origin on its own endpoints (update-user,
+          // sign-out…). A native app has no browser origin, so it names the
+          // API it talks to, which the server trusts. Sign-in carries no
+          // token, so it is unaffected.
+          // Reads (get-session) don't need it, so they never send one.
+          final origin = options.method.toUpperCase() == 'GET' ? null : authOriginFor(options.path, AppConfig.apiBaseUrl);
+          if (origin != null) options.headers['Origin'] = origin;
         }
         if (token != null && token.startsWith(guestTokenPrefix)) {
           switch (routeGuestRequest(options.method, options.path)) {
@@ -168,6 +185,8 @@ class ApiClient {
 
   String? _extractError(dynamic data) {
     if (data is Map && data['error'] is String) return data['error'] as String;
+    // Better Auth endpoints (e.g. update-user) report `{message, code}`.
+    if (data is Map && data['message'] is String) return data['message'] as String;
     return null;
   }
 }

@@ -81,7 +81,7 @@ const WINANSI_EXTRA: Record<string, string> = {
   "\u201C": '"', "\u201D": '"', "…": "...", "€": "EUR",
 };
 
-function toWinAnsi(text: string): string {
+export function toWinAnsi(text: string): string {
   let out = "";
   for (const ch of text) {
     if (WINANSI_EXTRA[ch]) {

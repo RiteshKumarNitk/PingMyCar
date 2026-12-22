@@ -97,18 +97,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: ErrorState(error: _error!, title: 'Unable to load your dashboard', onRetry: _load),
           )
         else if (!hasVehicles)
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: EmptyState(
-              icon: Icons.qr_code_2_outlined,
-              title: 'Set up your first vehicle',
-              message: 'Add your vehicle to create your first private contact QR.',
-              actionLabel: 'Add Vehicle',
-              actionIcon: Icons.add,
-              onAction: () => context.push('/vehicles/new'),
-            ),
-          )
-        else
+          const _GettingStarted(hasVehicle: false, hasScans: false)
+        else ...[
+          // Until the first scan, keep the next step in view.
+          if (s != null && s.totalMessageCount == 0 && vehicles.isNotEmpty && vehicles.every((v) => v.scanCount == 0)) ...[
+            _GettingStarted(hasVehicle: true, hasScans: false, firstVehicleId: vehicles.first.id),
+            const SizedBox(height: Space.md),
+          ],
           Row(
             children: [
               Expanded(
@@ -126,6 +121,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ],
           ),
+        ],
         if (!failed) ..._sections(context, s, vehicles, hasVehicles),
         const SizedBox(height: Space.lg),
         const PrivacyLabel('Visitors never see your phone number or email.', center: true),
@@ -456,6 +452,114 @@ class _SectionSkeleton extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// First-run guide: three steps from sign-in to a working sticker. Shown
+/// until the owner's first scan or message; each step links to where it is
+/// done.
+class _GettingStarted extends StatelessWidget {
+  const _GettingStarted({required this.hasVehicle, required this.hasScans, this.firstVehicleId});
+
+  final bool hasVehicle;
+  final bool hasScans;
+  final String? firstVehicleId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Get started', style: t.titleMedium),
+          const SizedBox(height: 2),
+          Text('Three steps and passers-by can reach you, without your number.', style: t.bodySmall),
+          const SizedBox(height: Space.sm),
+          _Step(
+            number: 1,
+            done: hasVehicle,
+            title: 'Add your vehicle',
+            subtitle: 'Creates its private QR code',
+            onTap: hasVehicle ? null : () => context.push('/vehicles/new'),
+          ),
+          _Step(
+            number: 2,
+            done: hasScans,
+            title: 'Put the sticker on it',
+            subtitle: 'Pick a design, then print or download',
+            onTap: firstVehicleId == null ? null : () => context.push('/stickers/$firstVehicleId'),
+          ),
+          _Step(
+            number: 3,
+            done: false,
+            title: 'Turn on notifications',
+            subtitle: 'So you hear about messages right away',
+            onTap: () => context.push('/settings/notifications'),
+          ),
+          if (!hasVehicle) ...[
+            const SizedBox(height: Space.sm),
+            AppButton(label: 'Add Vehicle', icon: Icons.add, onPressed: () => context.push('/vehicles/new')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.done, required this.title, required this.subtitle, this.onTap});
+
+  final int number;
+  final bool done;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Semantics(
+      button: onTap != null,
+      label: 'Step $number: $title${done ? ', done' : ''}. $subtitle',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.xs),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: done ? c.success : c.primarySoft,
+                child: done
+                    ? Icon(Icons.check, size: 16, color: c.onPrimary)
+                    : Text('$number', style: t.labelLarge?.copyWith(color: c.primaryInk)),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: t.titleSmall?.copyWith(
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        color: done ? c.slate : null,
+                      ),
+                    ),
+                    Text(subtitle, style: t.bodySmall),
+                  ],
+                ),
+              ),
+              if (onTap != null) Icon(Icons.chevron_right, color: c.slate),
+            ],
+          ),
         ),
       ),
     );

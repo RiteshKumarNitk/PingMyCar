@@ -202,9 +202,10 @@ void main() {
   testWidgets('Continue as Guest → demo Home; no owner endpoint, no FCM registration', (tester) async {
     final (container, backend, store, _) = await pumpApp(tester);
     expect(find.text('Continue with Google'), findsOneWidget); // owner sign-in unchanged
-    expect(find.text('Explore OwnerPing with demo data. No account required.'), findsOneWidget);
+    // The demo is a secondary text link under the Google button.
+    expect(find.text('Just looking? Explore the demo'), findsOneWidget);
 
-    await tester.tap(find.text('Continue as Guest'));
+    await tester.tap(find.text('Just looking? Explore the demo'));
     await frames(tester, 20);
 
     expect(container.read(authControllerProvider).status, AuthStatus.guest);

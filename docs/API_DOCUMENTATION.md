@@ -31,9 +31,11 @@ Better Auth catch-all (`app/api/auth/[...all]/route.ts`). Relevant sub-routes us
 | `POST /api/auth/sign-in/email` | Staff email+password sign-in (`/login/staff`). Sign-up is disabled |
 | `GET /api/auth/get-session` | Current session + user |
 | `POST /api/auth/sign-out` | End session |
-| `POST /api/auth/update-user`, `/change-email` | Used by settings forms (`IdentityForm`, `EmailForm`). Change-email applies immediately (`updateEmailWithoutVerification: true`) |
+| `POST /api/auth/update-user`, `/change-email` | Used by settings forms (`IdentityForm`, `EmailForm`) and, for `update-user`, the app's Name & photo screen 📱. Change-email applies immediately (`updateEmailWithoutVerification: true`) |
 
 Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin checks are handled by Better Auth against `trustedOrigins` (see S-07).
+
+**Bearer clients (the app):** Better Auth turns a bearer token into a session cookie and then requires a trusted `Origin` on its own write endpoints; without one it answers `403 {"code":"MISSING_OR_NULL_ORIGIN"}`. The app therefore sends its API base URL as `Origin` on authenticated, non-GET `/api/auth/*` calls (`update-user`, `sign-out`). The project's own `/api/*` routes don't need it. Covered by `tests/integration/mobile-api.spec.ts`.
 
 ---
 
@@ -66,10 +68,10 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 ### `DELETE /api/vehicles/:id` 📱
 - Deletes the vehicle; profile, conversations, messages and reports cascade. **Response 200** `{ "ok": true }`. Errors: 401, 403, 404. Writes audit `VEHICLE_DELETED_BY_OWNER` (D-09).
 
-### `GET /api/vehicles/:id/profile`
-- **Response 200:** `{ "profile": VehicleProfile }`.
+### `GET /api/vehicles/:id/profile` 📱
+- **Response 200:** `{ "profile": VehicleProfile }`. Used by the app's "What visitors see" screen since 2026-12-22.
 
-### `PATCH /api/vehicles/:id/profile`
+### `PATCH /api/vehicles/:id/profile` 📱
 - **Auth:** owner + not suspended.
 - **Body:** any subset of booleans: `showVehicleName, showVehicleType, showVehiclePhoto, showRegistrationNumber, showOwnerName, showOwnerPhoto, showPreferredName, allowMessages, allowParkingAlerts, allowVehicleIssues, allowDamageReports, allowEmergencyAlerts`.
 - **Response 200:** `{ "profile": VehicleProfile }`.
@@ -109,7 +111,8 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Omitting `limit` gives the default page size of 20 (B-03 fixed).
 
 ### `GET /api/conversations/:id` 📱
-- **Response 200:** `{ id, vehicleId, vehicleName, reason, status, messages: [{ senderType, body, createdAt }] }` (all messages, ascending).
+- **Response 200:** `{ id, vehicleId, vehicleName, reason, status, messages: [{ senderType, body, createdAt, seen? }] }` (all messages, ascending).
+- `seen` (additive, 2026-12-22) appears only on `OWNER` messages: `true` once the visitor has loaded their thread after the reply. Boolean only.
 - Does **not** mark messages as read. The web thread page does that server-side; mobile calls `/read`.
 
 ### `DELETE /api/conversations/:id` 📱
@@ -179,6 +182,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - **Response 200:** `{ vehicleName: string|null (respects showVehicleName), status, messages: [{ senderType, body, createdAt, seen? }] }`. **404** for an unknown token. `Cache-Control: no-store`.
 - `seen` (additive, U-09) appears only on `VISITOR` messages: `true` once the owner has opened it. It is a boolean only; the read time is never exposed.
 - Not rate limited. Polled every 10 s while the tab is visible, paused while hidden, backing off to 60 s on errors (PF-05).
+- Side effect (2026-12-22): marks the owner's unseen replies as read (`readAt`), which is what the owner's "Seen" shows. Written only when there is an unseen owner reply, so polling doesn't write every time.
 
 ### `POST /api/public/conversations/:visitorToken`
 - Visitor reply. Rate limited per IP hash and per conversation. **Body** `{ body }`. **201** `{ ok: true }`. **400** `CONVERSATION_CLOSED` if closed. Message and `updatedAt` are one nested write; the owner is notified after the response.
@@ -197,7 +201,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Bearer `guest_…` token. GET → `{ expiresAt, user }` or 401. DELETE → revoke (idempotent) `{ ok: true }`.
 
 ### `GET /api/guest/<path>`
-- Bearer guest token, rate limited to 300/10 min per session. Supported paths: `me`, `dashboard/summary`, `vehicles`, `vehicles/:id`, `vehicles/:id/qr.png`, `vehicles/:id/sticker-a4`, `messages[?vehicle=]`, `conversations/:id`. These are static demo data with the same shapes as the owner API. Anything else → 404. Only `GET` is implemented.
+- Bearer guest token, rate limited to 300/10 min per session. Supported paths: `me`, `dashboard/summary`, `vehicles`, `vehicles/:id`, `vehicles/:id/profile`, `vehicles/:id/qr.png`, `vehicles/:id/sticker-a4`, `messages[?vehicle=]`, `conversations/:id`. These are static demo data with the same shapes as the owner API. Anything else → 404. Only `GET` is implemented.
 
 ---
 

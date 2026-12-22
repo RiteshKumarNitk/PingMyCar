@@ -28,17 +28,23 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// never stack a second dialog or exit by accident.
   bool _confirmingExit = false;
   late final UnreadCountSignal _signal;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     // Keep the signal itself: ref must not be touched in dispose().
     _signal = ref.read(unreadCountSignalProvider)..addListener(_refreshUnread);
+    // Back in the foreground: refresh every listening screen (badge, Home,
+    // Messages). Pushes can be late or switched off, so the app never shows
+    // what it knew before it was put away.
+    _lifecycle = AppLifecycleListener(onResume: _signal.bump);
     _refreshUnread();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _signal.removeListener(_refreshUnread);
     super.dispose();
   }

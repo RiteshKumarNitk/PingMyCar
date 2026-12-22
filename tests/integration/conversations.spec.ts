@@ -116,6 +116,31 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect((await visitor.get(`/api/public/conversations/${convA.conversationId}`)).status()).toBe(404);
   });
 
+  test("2b. Owner reply is 'Delivered' until the visitor opens the thread, then 'Seen'", async ({ playwright }) => {
+    // Its own vehicle and conversation, so later tests' message counts on
+    // convA/convB are unaffected.
+    const visitor = await playwright.request.newContext({ baseURL: ORIGIN });
+    const token = await createVehicle(ownerB, "Car B seen");
+    const conv = await visitorMessage(visitor, token, `seen-check-${run}`);
+    const reply = await ownerB.req.post(`/api/conversations/${conv.conversationId}/reply`, {
+      headers: { Origin: ORIGIN },
+      data: { body: "Moving it now." },
+    });
+    expect(reply.status(), await reply.text()).toBeLessThan(300);
+
+    type OwnerMsg = { senderType: string; seen?: boolean };
+    const ownerView = async () =>
+      ((await (await ownerB.req.get(`/api/conversations/${conv.conversationId}`)).json()).messages as OwnerMsg[]).filter(
+        (m) => m.senderType === "OWNER"
+      );
+    expect((await ownerView()).map((m) => m.seen)).toEqual([false]);
+
+    const visitorView = await (await visitor.get(`/api/public/conversations/${conv.visitorToken}`)).json();
+    expect(visitorView.messages.map((m: { body: string }) => m.body)).toContain("Moving it now.");
+
+    expect((await ownerView()).map((m) => m.seen)).toEqual([true]);
+  });
+
   test("3. SUPPORT (metadata only) cannot view message content — UI or server action", async ({ browser }) => {
     const page = await support.ctx.newPage();
     await page.goto(`/admin/messages/${convA.conversationId}`);

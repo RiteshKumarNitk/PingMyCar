@@ -1,6 +1,6 @@
 # Known Issues
 
-Updated 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
+Updated 2026-12-22 (sticker wording, A4 print fix, mobile app update); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
 
 ## Open bugs
 
@@ -9,7 +9,6 @@ None of the bugs found in the audit remain open in code. Two have caveats:
 | ID | Summary | Remaining caveat |
 |---|---|---|
 | B-04 / PF-10 | `GET /api/vehicles/:id/sticker-asset` writes to object storage on every call | The object now lives under the owner's prefix (deleted with the account) and is overwritten per token rather than accumulating. It is still a write on GET. No client calls this route (A-05) |
-| U-15 | Sticker headline wording is inconsistent | `097ebc6` renamed "Need to contact" to "Connect with" in the app and the downloadable stickers (web and Flutter), but the **A4 print sheet** (`lib/qr/print-sheet.ts`) and the sticker preview on the marketing `/stickers` page still say "NEED TO CONTACT THIS VEHICLE?". Owner to pick one wording; not changed because it alters printed output |
 | B-10 | Owners can't unblock a conversation | Intentional for now, and the confirmation copy says so. Support can reopen it (`moderateConversation`). Owner unblock is a product decision |
 
 ## Security-related limitations
@@ -20,7 +19,8 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 - **Third-party images (S-05):** vehicle and owner photos are still external https URLs, so the image host can see a visitor's IP address. Referrers are not sent. Uploads (U-08) are the full fix.
 - **CSP is Report-Only (S-06):** violations are reported by the browser, not blocked. Enforce it once reports are clean.
 - **Admin holds before this change (S-03):** QRs that support deactivated *before* migration `20261221090000_admin_qr_hold` have no hold flag. An admin can re-apply the hold by toggling the QR.
-- **Removed trusted origins (S-07):** if `rajweb-sage.vercel.app` or `ping-my-car.vercel.app` is still one of your deployments, add it to `AUTH_TRUSTED_ORIGINS`, or auth calls from it will be refused.
+- **Removed trusted origins (S-07):** if `rajweb-sage.vercel.app` is still one of your deployments, add it to `AUTH_TRUSTED_ORIGINS`, or auth calls from it will be refused. `ping-my-car.vercel.app` (the live site) is trusted through Vercel's production-URL variable: checked live on 2026-12-22 (a sign-in with that Origin reached the password check; a foreign Origin got `INVALID_ORIGIN`).
+- **Mobile dev builds and Better Auth writes:** the app sends its API base URL as `Origin` on authenticated `/api/auth/*` writes (name/photo, sign-out). A dev build pointed at an address the server doesn't trust (e.g. `http://10.0.2.2:3100` from the Android emulator) needs that address in `AUTH_TRUSTED_ORIGINS`.
 
 ## Functional limitations (by design or not yet built)
 
@@ -36,7 +36,9 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 
 ## Technical debt
 
-- No ESLint configuration yet. CI runs typecheck, unit tests, migrations, build and audit only (A-07).
+- No ESLint configuration yet (A-07). CI runs typecheck, unit, E2E and integration tests, migrations, build and audit.
+- **Flutter tests are not in CI.** `flutter analyze` and `flutter test` pass on Flutter 3.47.9, but `pubspec.lock` was resolved with a different SDK, so `pub get` on 3.47.9 rewrites the lockfile (SDK-pinned packages such as `vector_math`). Pin one Flutter version for the team, commit the lockfile it produces, then add a CI job.
+- **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording.
 - Legacy phone-login code paths remain: `lib/auth/tempEmail.ts` and `User.phoneNumber*` (A-04). The admin users list no longer shows a Phone column.
 - Unused files and permissions; see A-05 (removal needs owner confirmation).
 - Two divergent `NEON_SETUP.md` copies (root and `docs/`).
@@ -61,11 +63,21 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 | B-15 | Better Auth startup warning: `nextCookies()` must be the last plugin. Moved after `bearer()`. | E2E auth suite and integration suite (includes Bearer sign-in) passed |
 | U-14 | Next.js warning about `scroll-behavior: smooth`; added `data-scroll-behavior="smooth"` to `<html>` | Warning gone in walkthrough |
 
+## Fixed on 2026-12-22
+
+| ID | Fix | Verification |
+|---|---|---|
+| U-15 | One sticker wording everywhere ("NEED THE OWNER?" / "SCAN TO MESSAGE"), from `lib/qr/sticker-copy.ts` and Flutter `StickerCopy` | Unit + E2E assertions; all five stickers and the A4 sheet rendered and inspected |
+| B-16 | A4 sheet PDF: text 2.8× too large and QR panel misplaced, so the printed sticker overlapped and overflowed. Pre-existing and live | PDF rendered with PyMuPDF; QR decodes at 72–600 DPI |
+| B-17 | A4 sheet PDF crashed for Hindi/emoji vehicle names | New unit test |
+| B-18 | Mobile Better Auth writes (sign-out, update-user) refused for missing Origin; sign-out never ended the server session | New `tests/integration/mobile-api.spec.ts` (bearer token: 403 without Origin, 200 with it; sign-out then 401) |
+| B-19 | Mobile `theme.dart` failed to compile on Flutter 3.47+ | `flutter analyze` clean, `flutter test` 171/171 |
+
 ## Test failures that pre-date this work
 
 | Test | Failure | Notes |
 |---|---|---|
 | ~~`tests/e2e/artifacts.spec.ts:75`~~ | ~~Expected the sticker text "NEED TO CONTACT"~~ | **Resolved:** assertion updated to "CONNECT WITH", the wording `097ebc6` deliberately introduced. E2E is now 23/23 |
-| `tests/scan/sticker-scannable.spec.ts` (square) | Square sticker QR doesn't decode with jsQR at print resolution | Same failure on `2776ba8`. The other 4 variants and the A4 sheet decode. Worth checking on a real phone before printing square stickers |
+| `tests/scan/sticker-scannable.spec.ts` (square) | Square sticker QR didn't decode with jsQR at print resolution | Failed on `2776ba8`; passed (6/6) on 2026-12-22 after the wording change, which doesn't touch the QR. Treat as possibly flaky and check on a real phone before printing square stickers |
 
 Full results of the e2e and integration runs are in [CHANGELOG.md](CHANGELOG.md).

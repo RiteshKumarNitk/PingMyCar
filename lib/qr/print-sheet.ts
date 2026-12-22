@@ -1,4 +1,5 @@
 import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
+import { STICKER_COPY } from "@/lib/qr/sticker-copy";
 
 /**
  * A4 print sheet (210 × 297 mm) for one OwnerPing sticker at its real
@@ -23,6 +24,9 @@ const STICKER_Y_MM = 34;
 // Square-sticker design px → mm (design canvas is 360×560).
 const DESIGN_PX_MM = STICKER_W_MM / 360;
 const MM = (px: number) => px * DESIGN_PX_MM;
+/** QR panel position in the 360×560 square design (px). */
+const QR_PANEL_X = (360 - 240) / 2;
+const QR_PANEL_Y = 26 + 66;
 
 export type SheetText = {
   text: string;
@@ -55,8 +59,10 @@ const BLUE: [number, number, number] = [0x25 / 255, 0x63 / 255, 0xeb / 255];
 export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetLayout {
   const qrOuter = MM(240);
   const qrInner = MM(240 - 24);
-  const qrX = STICKER_X_MM + MM(26 + 12);
-  const qrY = STICKER_Y_MM + MM(66 + 12);
+  // Same geometry as the square sticker (lib/qr/sticker.ts): 240px panel
+  // centred at x=60, top at pad 26 + 66 = 92, 12px white inset.
+  const qrX = STICKER_X_MM + MM(QR_PANEL_X + 12);
+  const qrY = STICKER_Y_MM + MM(QR_PANEL_Y + 12);
 
   // PF-06: encode once (this previously re-encoded inside the module loop).
   const { size, data } = qrMatrix(publicUrl);
@@ -88,24 +94,25 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
 
   const cx = SHEET_WIDTH_MM / 2;
   const texts: SheetText[] = [
-    { text: "OWNERPING STICKER - A4 PRINT SHEET", xMm: cx, yMm: 16, sizeMm: 2.5, bold: true, trackingEm: 0.06, color: NAVY, opacity: 1, align: "center" },
-    { text: `Print at 100% / Actual size - Disable "Fit to page" / "Shrink to fit" - ${vehicleName}`, xMm: cx, yMm: 23, sizeMm: 2, bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
+    { text: "OWNERPING STICKER - A4 PRINT SHEET", xMm: cx, yMm: 16, sizeMm: 5, bold: true, trackingEm: 0.06, color: NAVY, opacity: 1, align: "center" },
+    { text: `Print at 100% / Actual size - Disable "Fit to page" / "Shrink to fit" - ${vehicleName}`, xMm: cx, yMm: 23, sizeMm: 3.3, bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
 
-    { text: "NEED TO CONTACT", xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
-    { text: "THIS VEHICLE?", xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24 + 32), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
+    { text: STICKER_COPY.headline1, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
+    { text: STICKER_COPY.headline2, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24 + 32), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
 
-    { text: "SCAN HERE", xMm: cx, yMm: STICKER_Y_MM + MM(66) + qrOuter + MM(42), sizeMm: MM(22), bold: true, trackingEm: 0.35, color: BLUE, opacity: 1, align: "center" },
-    { text: "OwnerPing", xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(66) + MM(4), sizeMm: MM(20), bold: true, trackingEm: 0.02, color: NAVY, opacity: 1, align: "center" },
-    { text: "Your contact info stays private", xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(66) + MM(20) + MM(4), sizeMm: MM(10), bold: false, trackingEm: 0, color: NAVY, opacity: 0.5, align: "center" },
+    { text: STICKER_COPY.cta, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(42), sizeMm: MM(22), bold: true, trackingEm: 0.12, color: BLUE, opacity: 1, align: "center" },
+    { text: STICKER_COPY.trust, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(76), sizeMm: MM(12), bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
+    { text: "OwnerPing", xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(36), sizeMm: MM(20), bold: true, trackingEm: 0.02, color: NAVY, opacity: 1, align: "center" },
+    { text: STICKER_COPY.privacy, xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(16), sizeMm: MM(10), bold: false, trackingEm: 0, color: NAVY, opacity: 0.5, align: "center" },
 
-    { text: `Recommended size: ${STICKER_W_MM} x ${STICKER_H_MM} mm (print at 100% - the QR must stay at this size to scan reliably)`, xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM + 22, sizeMm: 1.9, bold: false, trackingEm: 0, color: NAVY, opacity: 0.75, align: "center" },
+    { text: `Recommended size: ${STICKER_W_MM} x ${STICKER_H_MM} mm (print at 100% - the QR must stay at this size to scan reliably)`, xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM + 22, sizeMm: 3.1, bold: false, trackingEm: 0, color: NAVY, opacity: 0.75, align: "center" },
 
-    { text: "PLACEMENT GUIDE", xMm: 24, yMm: SHEET_HEIGHT_MM - 52, sizeMm: 2, bold: true, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
-    { text: "+ Rear windshield (corner, passenger side)", xMm: 24, yMm: SHEET_HEIGHT_MM - 42, sizeMm: 1.85, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
-    { text: "+ Rear side window", xMm: 24, yMm: SHEET_HEIGHT_MM - 35, sizeMm: 1.85, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
-    { text: "+ Visible bumper area", xMm: 24, yMm: SHEET_HEIGHT_MM - 28, sizeMm: 1.85, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
-    { text: "+ Motorcycle / scooter - visible, not blocking plate", xMm: 24, yMm: SHEET_HEIGHT_MM - 21, sizeMm: 1.85, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
-    { text: "The QR points to a private contact page - it never exposes your phone number or email.", xMm: 24, yMm: SHEET_HEIGHT_MM - 11, sizeMm: 1.7, bold: false, trackingEm: 0, color: NAVY, opacity: 0.6, align: "left" },
+    { text: "PLACEMENT GUIDE", xMm: 24, yMm: SHEET_HEIGHT_MM - 52, sizeMm: 4.2, bold: true, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
+    { text: "+ Rear windshield (corner, passenger side)", xMm: 24, yMm: SHEET_HEIGHT_MM - 42, sizeMm: 3.5, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
+    { text: "+ Rear side window", xMm: 24, yMm: SHEET_HEIGHT_MM - 35, sizeMm: 3.5, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
+    { text: "+ Visible bumper area", xMm: 24, yMm: SHEET_HEIGHT_MM - 28, sizeMm: 3.5, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
+    { text: "+ Motorcycle / scooter - visible, not blocking plate", xMm: 24, yMm: SHEET_HEIGHT_MM - 21, sizeMm: 3.5, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
+    { text: "The QR points to a private contact page - it never exposes your phone number or email.", xMm: 24, yMm: SHEET_HEIGHT_MM - 11, sizeMm: 3, bold: false, trackingEm: 0, color: NAVY, opacity: 0.6, align: "left" },
   ];
 
   // Sticker inner frame.
@@ -115,7 +122,7 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
     { from: [STICKER_X_MM + STICKER_W_MM - 1.4, STICKER_Y_MM + 1.4], to: [STICKER_X_MM + STICKER_W_MM - 1.4, STICKER_Y_MM + STICKER_H_MM - 1.4] },
     { from: [STICKER_X_MM + 1.4, STICKER_Y_MM + STICKER_H_MM - 1.4], to: [STICKER_X_MM + STICKER_W_MM - 1.4, STICKER_Y_MM + STICKER_H_MM - 1.4] },
     // Blue rule above the brand line.
-    { from: [cx - MM(56) / 2, STICKER_Y_MM + STICKER_H_MM - MM(66) - MM(3)], to: [cx + MM(56) / 2, STICKER_Y_MM + STICKER_H_MM - MM(66) - MM(3)] },
+    { from: [cx - MM(56) / 2, STICKER_Y_MM + STICKER_H_MM - MM(64.5)], to: [cx + MM(56) / 2, STICKER_Y_MM + STICKER_H_MM - MM(64.5)] },
   ];
 
   return {
@@ -157,8 +164,8 @@ export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string): st
     })
     .join("\n  ");
 
-  const lightBlueBoxX = STICKER_X_MM + MM(26);
-  const lightBlueBoxY = STICKER_Y_MM + MM(66);
+  const lightBlueBoxX = STICKER_X_MM + MM(QR_PANEL_X);
+  const lightBlueBoxY = STICKER_Y_MM + MM(QR_PANEL_Y);
   const lightBlueBoxW = MM(240);
   const lightBlueBoxH = MM(240);
 

@@ -37,6 +37,8 @@ function vehicles(now: Date) {
       publicToken: DEMO_PUBLIC_TOKEN,
       qrActive: true,
       scanCount: 12,
+      variantScanCounts: { square: 7, round: 3 },
+      lastScanAt: minutesAgo(now, 60 * 5),
       createdAt: minutesAgo(now, 60 * 24 * 30),
       updatedAt: minutesAgo(now, 60 * 24 * 2),
     },
@@ -50,6 +52,8 @@ function vehicles(now: Date) {
       publicToken: DEMO_INACTIVE_TOKEN,
       qrActive: false,
       scanCount: 3,
+      variantScanCounts: { plate: 2 },
+      lastScanAt: minutesAgo(now, 60 * 24 * 6),
       createdAt: minutesAgo(now, 60 * 24 * 12),
       updatedAt: minutesAgo(now, 60 * 24 * 5),
     },
@@ -194,6 +198,9 @@ export function resolveGuestDemo(path: string[], query: URLSearchParams, now = n
     if (path.length === 3 && path[2] === "qr.png") {
       return { kind: "qr-png", url: publicVehicleUrl(v.publicToken), name: v.name, publicToken: v.publicToken };
     }
+    if (path.length === 3 && path[2] === "profile") {
+      return { kind: "json", body: { profile: demoProfile(v.id) } };
+    }
     if (path.length === 3 && path[2] === "sticker-a4") {
       return { kind: "sticker-a4", url: publicVehicleUrl(v.publicToken), name: v.name, publicToken: v.publicToken };
     }
@@ -205,6 +212,26 @@ export function resolveGuestDemo(path: string[], query: URLSearchParams, now = n
     return c ? { kind: "json", body: c } : { kind: "not-found" };
   }
   return { kind: "not-found" };
+}
+
+/** Contact-profile settings ("what visitors see") for a demo vehicle. */
+function demoProfile(vehicleId: string) {
+  return {
+    id: `${vehicleId}-profile`,
+    vehicleId,
+    showVehicleName: true,
+    showVehicleType: true,
+    showVehiclePhoto: false,
+    showRegistrationNumber: vehicleId === CAR,
+    showOwnerName: false,
+    showOwnerPhoto: false,
+    showPreferredName: false,
+    allowMessages: true,
+    allowParkingAlerts: true,
+    allowVehicleIssues: true,
+    allowDamageReports: true,
+    allowEmergencyAlerts: true,
+  };
 }
 
 /** Demo vehicle as shown on the public /v/<demo token> page. */

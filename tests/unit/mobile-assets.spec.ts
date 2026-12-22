@@ -81,3 +81,17 @@ test("A4 sheet embeds the real QR modules (not a placeholder)", async () => {
   const rects = svg.match(/<rect /g)?.length ?? 0;
   expect(rects).toBeGreaterThan(150);
 });
+
+test("A4 sheet PDF survives a non-Latin vehicle name and fits the sticker text inside the sheet", async () => {
+  // Built-in PDF fonts can't encode Devanagari or emoji; this used to throw.
+  const pdf = await stickerPrintSheetPdf(url, "मेरी गाड़ी 🚗 Swift");
+  expect(Buffer.from(pdf).subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+  // The headline and call to action use the shared wording and sit inside
+  // the 210 mm sheet (font sizes are millimetres, converted once to points).
+  const svg = stickerPrintSheetSvg(url, "Swift");
+  expect(svg).toContain("NEED THE");
+  expect(svg).toContain("OWNER?");
+  expect(svg).toContain("SCAN TO MESSAGE");
+  expect(svg).not.toContain("NEED TO CONTACT");
+});

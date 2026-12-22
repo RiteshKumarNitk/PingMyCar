@@ -37,6 +37,9 @@ class Vehicle {
     required this.qrActive,
     this.photoUrl,
     this.conversationCount = 0,
+    this.scanCount = 0,
+    this.variantScanCounts = const {},
+    this.lastScanAt,
   });
 
   final String id;
@@ -48,6 +51,12 @@ class Vehicle {
   final bool qrActive;
   final String? photoUrl;
   final int conversationCount;
+  /// Times a visitor opened the vehicle's page (any sticker or link).
+  final int scanCount;
+  /// Scans per sticker design ("square", "wide", "plate", "round", "arrow").
+  /// Only stickers printed with a design tag are counted here.
+  final Map<String, int> variantScanCounts;
+  final DateTime? lastScanAt;
 
   static const typeLabels = {
     'CAR': 'Car',
@@ -70,7 +79,97 @@ class Vehicle {
         qrActive: (j['qrActive'] as bool?) ?? true,
         photoUrl: j['photoUrl'] as String?,
         conversationCount: (j['_count']?['conversations'] as num?)?.toInt() ?? 0,
+        scanCount: (j['scanCount'] as num?)?.toInt() ?? 0,
+        variantScanCounts: {
+          if (j['variantScanCounts'] is Map)
+            for (final e in (j['variantScanCounts'] as Map).entries)
+              if (e.value is num && (e.value as num) > 0) '${e.key}': (e.value as num).toInt(),
+        },
+        lastScanAt: j['lastScanAt'] is String ? DateTime.tryParse(j['lastScanAt'] as String)?.toLocal() : null,
       );
+}
+
+/// What visitors see on the vehicle's public page, and which message types
+/// they may send. Mirrors the web's contact profile (VehicleProfile).
+class VehicleContactProfile {
+  const VehicleContactProfile({
+    this.showVehicleName = true,
+    this.showVehicleType = true,
+    this.showVehiclePhoto = false,
+    this.showRegistrationNumber = false,
+    this.showOwnerName = false,
+    this.showOwnerPhoto = false,
+    this.showPreferredName = false,
+    this.allowMessages = true,
+    this.allowParkingAlerts = true,
+    this.allowVehicleIssues = true,
+    this.allowDamageReports = true,
+    this.allowEmergencyAlerts = true,
+  });
+
+  final bool showVehicleName;
+  final bool showVehicleType;
+  final bool showVehiclePhoto;
+  final bool showRegistrationNumber;
+  final bool showOwnerName;
+  final bool showOwnerPhoto;
+  final bool showPreferredName;
+  final bool allowMessages;
+  final bool allowParkingAlerts;
+  final bool allowVehicleIssues;
+  final bool allowDamageReports;
+  final bool allowEmergencyAlerts;
+
+  static const keys = [
+    'showVehicleName',
+    'showVehicleType',
+    'showVehiclePhoto',
+    'showRegistrationNumber',
+    'showOwnerName',
+    'showOwnerPhoto',
+    'showPreferredName',
+    'allowMessages',
+    'allowParkingAlerts',
+    'allowVehicleIssues',
+    'allowDamageReports',
+    'allowEmergencyAlerts',
+  ];
+
+  Map<String, bool> toMap() => {
+        'showVehicleName': showVehicleName,
+        'showVehicleType': showVehicleType,
+        'showVehiclePhoto': showVehiclePhoto,
+        'showRegistrationNumber': showRegistrationNumber,
+        'showOwnerName': showOwnerName,
+        'showOwnerPhoto': showOwnerPhoto,
+        'showPreferredName': showPreferredName,
+        'allowMessages': allowMessages,
+        'allowParkingAlerts': allowParkingAlerts,
+        'allowVehicleIssues': allowVehicleIssues,
+        'allowDamageReports': allowDamageReports,
+        'allowEmergencyAlerts': allowEmergencyAlerts,
+      };
+
+  factory VehicleContactProfile.fromMap(Map<String, dynamic> j) {
+    bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
+    return VehicleContactProfile(
+      showVehicleName: b('showVehicleName', true),
+      showVehicleType: b('showVehicleType', true),
+      showVehiclePhoto: b('showVehiclePhoto', false),
+      showRegistrationNumber: b('showRegistrationNumber', false),
+      showOwnerName: b('showOwnerName', false),
+      showOwnerPhoto: b('showOwnerPhoto', false),
+      showPreferredName: b('showPreferredName', false),
+      allowMessages: b('allowMessages', true),
+      allowParkingAlerts: b('allowParkingAlerts', true),
+      allowVehicleIssues: b('allowVehicleIssues', true),
+      allowDamageReports: b('allowDamageReports', true),
+      allowEmergencyAlerts: b('allowEmergencyAlerts', true),
+    );
+  }
+
+  VehicleContactProfile copyWithKey(String key, bool value) =>
+      VehicleContactProfile.fromMap({...toMap(), key: value});
 }
 
 class ConversationSummary {
@@ -138,16 +237,20 @@ class ConversationSummary {
 }
 
 class ConversationMessage {
-  ConversationMessage({required this.senderType, required this.body, required this.createdAt});
+  ConversationMessage({required this.senderType, required this.body, required this.createdAt, this.seen});
 
   final String senderType; // VISITOR | OWNER
   final String body;
   final DateTime createdAt;
+  /// Owner replies only: whether the visitor has opened it. Null when the
+  /// server doesn't say (older servers, or visitor messages).
+  final bool? seen;
 
   factory ConversationMessage.fromJson(Map<String, dynamic> j) => ConversationMessage(
         senderType: j['senderType'] as String,
         body: j['body'] as String,
         createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
+        seen: j['seen'] as bool?,
       );
 }
 

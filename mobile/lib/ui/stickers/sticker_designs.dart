@@ -68,6 +68,20 @@ String stickerQrUrl(String publicUrl, StickerVariant variant) {
 }
 
 // Website palette (sticker.ts).
+/// Sticker wording. Mirrors STICKER_COPY in lib/qr/sticker-copy.ts on the
+/// web: change both so printed stickers match whichever app made them.
+abstract final class StickerCopy {
+  static const headline1 = 'NEED THE';
+  static const headline2 = 'OWNER?';
+  static const headline = 'NEED THE OWNER?';
+  static const cta = 'SCAN TO MESSAGE';
+  static const trust = 'No app, no login, no payment.';
+  static const privacy = 'Your number stays private';
+  static const privacyShort = 'Number private · No payment';
+  static const plateTitle = 'SCAN ME';
+  static const plateSub = 'Need the owner? Scan to message.';
+}
+
 const _navy = Color(0xFF0D1926);
 const _blue = Color(0xFF2563EB);
 const _lightBlue = Color(0xFFE8EFFC);
@@ -230,19 +244,19 @@ class StickerPainter extends CustomPainter {
       const Offset(w - 12, 54),
       Paint()..color = _navy.withValues(alpha: 0.18)..strokeWidth = 1,
     );
-    _text(c, 'CONNECT WITH', cx, pad + 24, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
-    _text(c, 'VEHICLE OWNER', cx, pad + 24 + 32, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+    _text(c, StickerCopy.headline1, cx, pad + 24, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+    _text(c, StickerCopy.headline2, cx, pad + 24 + 32, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
     _qrPanel(c, (w - qrSize) / 2, pad + 66, qrSize, 12);
-    _text(c, 'SCAN HERE', cx, pad + 66 + qrSize + 42, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.32, anchor: TextAlign.center);
+    _text(c, StickerCopy.cta, cx, pad + 66 + qrSize + 42, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12, anchor: TextAlign.center);
     final type = _typeLine;
     if (type != null) {
       _text(c, type, cx, pad + 66 + qrSize + 66, size: body + 1, opacity: 0.8, anchor: TextAlign.center);
     }
-    _text(c, 'Scan to connect with the vehicle owner.', cx, pad + 66 + qrSize + (type != null ? 88 : 76),
+    _text(c, StickerCopy.trust, cx, pad + 66 + qrSize + (type != null ? 88 : 76),
         size: body, opacity: 0.65, anchor: TextAlign.center);
     _rect(c, (w - 56) / 2, h - 66, 56, 3, 1.5, _fill(_blue));
     _text(c, 'OwnerPing', cx, h - 36, size: brand, weight: FontWeight.w800, letterEm: 0.02, anchor: TextAlign.center);
-    _text(c, 'Your contact info stays private', cx, h - 16, size: 10, opacity: 0.6, anchor: TextAlign.center);
+    _text(c, StickerCopy.privacy, cx, h - 16, size: 10, opacity: 0.6, anchor: TextAlign.center);
   }
 
   void _wide(Canvas c) {
@@ -254,10 +268,10 @@ class StickerPainter extends CustomPainter {
     _rect(c, 4, 4, w - 8, h - 10, 16, _fill(_white));
     _dashed(c, _rrectPath(10, 10, w - 20, h - 22, 12), _navy, 0.28, 1.5, const [6, 4]);
     _qrPanel(c, pad, qrY, qrSize, 10);
-    _text(c, 'CONNECT WITH', textX, qrY + 34, size: title, weight: FontWeight.w800, letterEm: 0.12);
-    _text(c, 'VEHICLE OWNER', textX, qrY + 34 + 30, size: title, weight: FontWeight.w800, letterEm: 0.12);
-    _text(c, 'SCAN HERE', textX, qrY + 106, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.32);
-    _text(c, 'Scan to connect with the vehicle owner.', textX, qrY + 130, size: body, opacity: 0.65);
+    _text(c, StickerCopy.headline1, textX, qrY + 34, size: title, weight: FontWeight.w800, letterEm: 0.12);
+    _text(c, StickerCopy.headline2, textX, qrY + 34 + 30, size: title, weight: FontWeight.w800, letterEm: 0.12);
+    _text(c, StickerCopy.cta, textX, qrY + 106, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12);
+    _text(c, StickerCopy.trust, textX, qrY + 130, size: body, opacity: 0.65);
     final type = _typeLine;
     if (type != null) _text(c, type, textX, qrY + 150, size: body + 1, opacity: 0.8);
     _text(c, 'OwnerPing', textX, h - pad - 6, size: brand, weight: FontWeight.w800);
@@ -279,12 +293,12 @@ class StickerPainter extends CustomPainter {
     _text(c, 'PMC', 38, h / 2 + 6, size: 17, weight: FontWeight.w900, color: _white, anchor: TextAlign.center);
     c.restore();
     _qrPanel(c, 88, qrY, qrSize, 9);
-    _text(c, 'SCAN ME', 262, qrY + 62, size: 46, weight: FontWeight.w900, letterEm: 0.06);
-    _text(c, 'Point a camera — message the owner.', 262, qrY + 94, size: 13, opacity: 0.75);
+    _text(c, StickerCopy.plateTitle, 262, qrY + 62, size: 46, weight: FontWeight.w900, letterEm: 0.06);
+    _text(c, StickerCopy.plateSub, 262, qrY + 94, size: 13, opacity: 0.75);
     final type = _typeLine;
     if (type != null) _text(c, type, 262, qrY + 118, size: 12, weight: FontWeight.w700, color: _blue);
     _text(c, 'OwnerPing', 262, h - 26, size: 12, weight: FontWeight.w800);
-    _text(c, 'Your number stays private', w - 18, h - 26, size: 11, opacity: 0.6, anchor: TextAlign.right);
+    _text(c, StickerCopy.privacy, w - 18, h - 26, size: 11, opacity: 0.6, anchor: TextAlign.right);
   }
 
   void _roundLike(Canvas c, {required bool arrow}) {
@@ -294,7 +308,7 @@ class StickerPainter extends CustomPainter {
     c.drawCircle(const Offset(cx, cx), arrow ? 197 : 198, _fill(_white));
     _dashed(c, _circlePath(cx, cx, arrow ? 187 : 188), _navy, 0.28, 1.5, const [5, 4]);
     if (arrow) {
-      _text(c, 'CONNECT WITH VEHICLE OWNER', cx, 76, size: 13.5, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+      _text(c, StickerCopy.headline, cx, 76, size: 16, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
       c.drawPath(
         Path()..moveTo(58, 148)..lineTo(116, 191)..lineTo(58, 234),
         Paint()
@@ -306,15 +320,15 @@ class StickerPainter extends CustomPainter {
       );
       _qrPanel(c, 146, 102, qrSize, 10);
     } else {
-      _text(c, 'CONNECT WITH OWNER', cx, 72, size: 15, weight: FontWeight.w800, letterEm: 0.18, anchor: TextAlign.center);
+      _text(c, StickerCopy.headline, cx, 72, size: 15, weight: FontWeight.w800, letterEm: 0.14, anchor: TextAlign.center);
       _qrPanel(c, (s - qrSize) / 2, 88, qrSize, 10);
     }
     final y = arrow ? 328.0 : 318.0;
-    _text(c, 'SCAN HERE', cx, y, size: 16, weight: FontWeight.w700, color: _blue, letterEm: 0.3, anchor: TextAlign.center);
+    _text(c, StickerCopy.cta, cx, y, size: 16, weight: FontWeight.w700, color: _blue, letterEm: 0.14, anchor: TextAlign.center);
     final type = _typeLine;
     if (type != null) _text(c, type, cx, arrow ? 349 : 340, size: 12, opacity: 0.8, anchor: TextAlign.center);
     _text(c, 'OwnerPing', cx, arrow ? 370 : 362, size: 13, weight: FontWeight.w800, anchor: TextAlign.center);
-    _text(c, 'Number stays private', cx, arrow ? 388 : 380, size: 10, opacity: 0.6, anchor: TextAlign.center);
+    _text(c, StickerCopy.privacyShort, cx, arrow ? 388 : 380, size: 10, opacity: 0.6, anchor: TextAlign.center);
   }
 
   void _round(Canvas c) => _roundLike(c, arrow: false);

@@ -266,6 +266,11 @@ class FcmService {
   Future<void> _showForegroundBanner(RemoteMessage message) async {
     final notification = message.notification;
     if (notification == null) return;
+    if (isForActiveConversation(message.routeFromData, _deps.unreadSignal.activeConversationId)) {
+      // The owner is already reading this thread; it refreshes in place.
+      fcmLog('Notification suppressed (conversation already open)');
+      return;
+    }
     await _local.show(
       DateTime.now().millisecondsSinceEpoch % 0x7fffffff,
       notification.title ?? 'New OwnerPing message',
@@ -299,6 +304,10 @@ extension RemoteMessageRoute on RemoteMessage {
 }
 
 final _idPattern = RegExp(r'^[0-9a-fA-F-]{8,64}$');
+
+/// Whether a push's app route points at the conversation already on screen.
+bool isForActiveConversation(String? route, String? activeConversationId) =>
+    route != null && activeConversationId != null && route == '/messages/$activeConversationId';
 
 /// Maps a backend notification route to an app route (or null if unknown).
 String? appRouteForNotification(String? route) {

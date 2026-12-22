@@ -89,6 +89,8 @@ pnpm test:e2e
 
 `pgbouncer=true` is required: PGlite is a single backend session, so Prisma's named prepared statements would collide. Blank `RESEND_API_KEY` and the `AWS_*` variables in the shell first, so the test server can't reach real email or storage with your `.env` keys.
 
+If your own dev server already holds port 3100, set `E2E_BASE_URL=http://localhost:3200`: the test server starts on the port in that URL.
+
 ### E2E database (once)
 
 ```bash
@@ -125,6 +127,10 @@ flutter test
 ```
 
 See `mobile/README.md` for Google and Firebase setup.
+
+- `flutter analyze` and `flutter test` were last run on Flutter **3.47.9** (2026-12-22): clean, 171/171. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- Running `pub get` on an SDK other than the one that produced `pubspec.lock` rewrites the lockfile and `analysis_options.yaml`; don't commit those changes by accident.
+- The emulator address (`http://10.0.2.2:3100`) must be in `AUTH_TRUSTED_ORIGINS` for name/photo editing and sign-out: the app sends its API base URL as `Origin` on authenticated Better Auth writes.
 
 ## Development workflow
 

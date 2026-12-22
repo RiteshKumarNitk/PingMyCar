@@ -30,6 +30,9 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       senderType: m.senderType,
       body: m.body,
       createdAt: m.createdAt,
+      // Additive: whether the visitor has opened this owner reply. A boolean
+      // only, never the time.
+      ...(m.senderType === "OWNER" ? { seen: m.readAt !== null } : {}),
     })),
   });
 }

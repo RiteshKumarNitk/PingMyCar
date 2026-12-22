@@ -113,6 +113,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               children: [
                 _Row(
+                  icon: Icons.badge_outlined,
+                  title: 'Name & photo',
+                  subtitle: 'Your name, preferred name and photo',
+                  onTap: () => context.push('/settings/identity'),
+                ),
+                const Divider(indent: 56),
+                _Row(
                   icon: Icons.notifications_outlined,
                   title: 'Notifications',
                   subtitle: 'New message alerts on this device',

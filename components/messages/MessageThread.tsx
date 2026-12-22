@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,12 +8,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormMessage } from "@/components/ui/field";
 import { friendlyError } from "@/lib/ui/errors";
 import { cn } from "@/lib/utils";
+import { QUICK_REPLIES } from "@/lib/messages/quick-replies";
 
 type Message = {
   senderType: "VISITOR" | "OWNER";
   body: string;
   createdAt: string | Date;
-  /** Visitor view only: whether the owner has opened this message (U-09). */
+  /**
+   * Whether the other side has opened this message: on the visitor view for
+   * visitor messages (U-09), on the owner view for owner replies.
+   */
   seen?: boolean;
 };
 
@@ -55,6 +59,7 @@ export function MessageThread({
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const otherLabel = viewerRole === "OWNER" ? "Visitor" : "Owner";
   // "Seen" goes under the viewer's latest own message only, like most chat apps.
   let lastOwnIndex = -1;
@@ -148,7 +153,25 @@ export function MessageThread({
           <label htmlFor="replyBody" className="sr-only">
             Write a reply
           </label>
+          {viewerRole === "OWNER" && (
+            <div role="group" aria-label="Quick replies" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {QUICK_REPLIES.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  onClick={() => {
+                    setBody(text);
+                    textareaRef.current?.focus();
+                  }}
+                  className="shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-sm text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
           <Textarea
+            ref={textareaRef}
             id="replyBody"
             rows={2}
             className="min-h-20 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"

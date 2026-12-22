@@ -85,7 +85,7 @@ test.describe("dashboard artifacts", () => {
     const qrBody = qrPath ? await import("fs/promises").then((fs) => fs.readFile(qrPath, "utf8")) : "";
     // The QR asset is the bare code (square viewBox), not the 360x560 sticker sheet.
     expect(qrBody).toContain("<svg");
-    expect(qrBody).not.toContain("CONNECT WITH");
+    expect(qrBody).not.toContain("NEED THE");
 
     const stickerDownload = page.waitForEvent("download", { timeout: 30_000 });
     await page.click('button:has-text("Download Sticker")');
@@ -95,9 +95,10 @@ test.describe("dashboard artifacts", () => {
     const stickerBody = stickerPath
       ? await import("fs/promises").then((fs) => fs.readFile(stickerPath, "utf8"))
       : "";
-    // Headline wording since 097ebc6 ("Need to contact" -> "Connect with").
-    expect(stickerBody).toContain("CONNECT WITH");
-    expect(stickerBody).toContain("SCAN HERE");
+    // Wording lives in lib/qr/sticker-copy.ts.
+    expect(stickerBody).toContain("NEED THE");
+    expect(stickerBody).toContain("OWNER?");
+    expect(stickerBody).toContain("SCAN TO MESSAGE");
   });
 
   test("greeting derives from the client clock", async ({ page }) => {

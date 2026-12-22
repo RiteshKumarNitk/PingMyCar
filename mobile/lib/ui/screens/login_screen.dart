@@ -75,7 +75,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const Align(alignment: Alignment.centerLeft, child: BrandLogo(markSize: 36)),
                     const Spacer(),
                     Text(
-                      'Connect with your vehicle without sharing personal information.',
+                      'Get messages about your vehicle without sharing your number.',
                       style: t.headlineMedium,
                     ),
                     const SizedBox(height: Space.sm),
@@ -101,20 +101,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: Space.md),
                     ],
                     _GoogleButton(loading: _loading, onPressed: _guestLoading ? () {} : _signIn),
-                    const SizedBox(height: Space.sm),
-                    AppButton(
-                      label: 'Continue as Guest',
-                      semanticLabel: 'Continue as Guest — explore OwnerPing with demo data',
-                      icon: Icons.visibility_outlined,
-                      variant: AppButtonVariant.secondary,
-                      loading: _guestLoading,
-                      onPressed: _loading ? null : _continueAsGuest,
-                    ),
                     const SizedBox(height: Space.xs),
-                    Text(
-                      'Explore OwnerPing with demo data. No account required.',
-                      textAlign: TextAlign.center,
-                      style: t.bodySmall,
+                    // The demo is a quiet text link, not a second big button,
+                    // so owners don't land in demo mode by mistake.
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _loading || _guestLoading ? null : _continueAsGuest,
+                        icon: _guestLoading
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.visibility_outlined, size: 18),
+                        label: Text(
+                          'Just looking? Explore the demo',
+                          semanticsLabel: 'Continue as Guest: explore OwnerPing with demo data, no account needed',
+                        ),
+                      ),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: Space.sm),

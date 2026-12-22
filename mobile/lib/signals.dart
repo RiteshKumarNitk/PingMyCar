@@ -5,6 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class UnreadCountSignal {
   final _listeners = <void Function()>[];
 
+  /// The conversation currently open on screen, if any. A push for it skips
+  /// the "Tap to open" banner (the thread refreshes in place instead).
+  String? activeConversationId;
+
   void addListener(void Function() cb) => _listeners.add(cb);
   void removeListener(void Function() cb) => _listeners.remove(cb);
 

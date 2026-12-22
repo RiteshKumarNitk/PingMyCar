@@ -91,7 +91,13 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
         <MessageThread
           submitUrl={`/api/conversations/${conversation.id}/reply`}
           viewerRole="OWNER"
-          messages={conversation.messages}
+          messages={conversation.messages.map((m) => ({
+            senderType: m.senderType,
+            body: m.body,
+            createdAt: m.createdAt,
+            // Whether the visitor has opened this reply (boolean only).
+            ...(m.senderType === "OWNER" ? { seen: m.readAt !== null } : {}),
+          }))}
           closed={closed}
           closedLabel={
             conversation.status === "BLOCKED"

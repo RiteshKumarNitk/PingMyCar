@@ -10,6 +10,7 @@ import 'screens/vehicles_screen.dart';
 import 'screens/vehicle_detail_screen.dart';
 import 'screens/vehicle_form_screen.dart';
 import 'screens/vehicle_qr_screen.dart';
+import 'screens/contact_profile_screen.dart';
 import 'screens/stickers_screen.dart';
 import 'screens/sticker_designer_screen.dart';
 import 'screens/sticker_preview_screen.dart';
@@ -18,6 +19,7 @@ import 'screens/settings/settings_screen.dart';
 import 'screens/settings/notifications_screen.dart';
 import 'screens/settings/privacy_screen.dart';
 import 'screens/settings/delete_account_screen.dart';
+import 'screens/settings/identity_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 
@@ -88,7 +90,7 @@ class _DeepLinkBinding {
 }
 
 /// Screens a guest/demo session can't use (they act on a real account).
-const _ownerOnly = {'/settings/delete-account'};
+const _ownerOnly = {'/settings/delete-account', '/settings/identity'};
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -154,6 +156,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'qr',
             builder: (context, state) => VehicleQrScreen(vehicleId: state.pathParameters['id']!),
           ),
+          GoRoute(
+            // What visitors see on this vehicle's page (contact profile).
+            path: 'visitors',
+            builder: (context, state) => ContactProfileScreen(vehicleId: state.pathParameters['id']!),
+          ),
         ],
       ),
       GoRoute(
@@ -180,6 +187,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/settings/notifications', builder: (context, state) => const NotificationsScreen()),
       GoRoute(path: '/settings/privacy', builder: (context, state) => const PrivacyScreen()),
       GoRoute(path: '/settings/delete-account', builder: (context, state) => const DeleteAccountScreen()),
+      GoRoute(path: '/settings/identity', builder: (context, state) => const IdentityScreen()),
     ],
   );
 

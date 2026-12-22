@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { buildSheetLayout } from "@/lib/qr/print-sheet";
+import { toWinAnsi } from "@/lib/qr/a4Pdf";
 
 /**
  * Vector A4 PDF of the print sheet, built from the same layout the SVG
@@ -29,15 +30,32 @@ export async function stickerPrintSheetPdf(publicUrl: string, vehicleName: strin
     color: rgb(1, 1, 1),
   });
 
-  // QR modules (vector rects).
-  for (const m of s.modules) {
+  // QR modules (vector rects). Adjacent modules in a row are merged into one
+  // run, and every run overlaps the next row by a hair: separately drawn
+  // touching squares leave anti-aliased white seams in PDF viewers, which
+  // stopped high-DPI renders from decoding.
+  const SEAM_MM = 0.03;
+  const modules = [...s.modules].sort((a, b) => a.yMm - b.yMm || a.xMm - b.xMm);
+  for (let i = 0; i < modules.length; ) {
+    const start = modules[i];
+    let end = start;
+    let j = i + 1;
+    while (
+      j < modules.length &&
+      Math.abs(modules[j].yMm - start.yMm) < 1e-6 &&
+      Math.abs(modules[j].xMm - (end.xMm + end.sizeMm)) < 1e-6
+    ) {
+      end = modules[j];
+      j++;
+    }
     page.drawRectangle({
-      x: toX(m.xMm),
-      y: toY(m.yMm + m.sizeMm),
-      width: m.sizeMm * PT,
-      height: m.sizeMm * PT,
+      x: toX(start.xMm),
+      y: toY(start.yMm + start.sizeMm + SEAM_MM),
+      width: (end.xMm + end.sizeMm - start.xMm) * PT,
+      height: (start.sizeMm + SEAM_MM) * PT,
       color: rgb(0x0d / 255, 0x19 / 255, 0x26 / 255),
     });
+    i = j;
   }
 
   // Crop marks + rules.
@@ -52,12 +70,16 @@ export async function stickerPrintSheetPdf(publicUrl: string, vehicleName: strin
 
   // Text (baseline in layout space is already the y we want).
   for (const t of s.texts) {
-    const size = t.sizeMm * PT * 2.835; // mm font-size → pt
-    page.drawText(t.text, {
-      x: t.align === "center" ? toX(t.xMm) - (font.widthOfTextAtSize(t.text, size) / 2) : toX(t.xMm),
+    const size = t.sizeMm * PT; // mm font-size → pt
+    // Built-in fonts throw on characters outside WinAnsi (a Hindi or emoji
+    // vehicle name would fail the whole download), so drop those.
+    const text = toWinAnsi(t.text);
+    const f = t.bold ? bold : font;
+    page.drawText(text, {
+      x: t.align === "center" ? toX(t.xMm) - (f.widthOfTextAtSize(text, size) / 2) : toX(t.xMm),
       y: toY(t.yMm),
       size,
-      font: t.bold ? bold : font,
+      font: f,
       color: rgb(t.color[0], t.color[1], t.color[2]),
       opacity: t.opacity,
     });

@@ -90,10 +90,11 @@ export default function StickersPage() {
               you print-ready files instead. Each sticker uses the same consistent design:
               <span className="font-medium text-foreground">
                 {" "}
-                NEED TO CONTACT THIS VEHICLE?
+                NEED THE OWNER?
               </span>{" "}
-              above a large scannable QR, <span className="font-medium text-foreground">SCAN HERE</span>,
-              and the reassurance that the owner&apos;s contact info stays private.
+              above a large scannable QR, <span className="font-medium text-foreground">SCAN TO MESSAGE</span>,
+              and a promise that the owner&apos;s number stays private and scanning never
+              asks for an app, a login or a payment.
             </p>
             <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">

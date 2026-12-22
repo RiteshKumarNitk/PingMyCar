@@ -99,6 +99,15 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  /// Saves name / preferred name / photo, then reloads the session user so
+  /// every screen shows the new details.
+  Future<void> updateIdentity({required String name, required String preferredName, required String image}) async {
+    if (state.isGuest) throw const ApiException(ApiErrorKind.forbidden, guestModeMessage);
+    final repo = ref.read(authRepositoryProvider);
+    await repo.updateIdentity(name: name, preferredName: preferredName, image: image);
+    state = state.copyWith(user: await repo.me());
+  }
+
   /// Deletes the account server-side, then signs this device out. If the
   /// server call fails nothing changes locally (the error propagates).
   Future<void> deleteAccount() async {

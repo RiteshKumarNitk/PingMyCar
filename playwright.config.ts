@@ -34,7 +34,9 @@ export default defineConfig({
   webServer: {
     // process.execPath: the same Node running Playwright, even when `node`
     // isn't on the shell PATH (e.g. nvm-windows setups).
-    command: `"${process.execPath}" node_modules/next/dist/bin/next dev --turbopack -p 3100`,
+    // The port follows E2E_BASE_URL, so the suite can run beside a dev server
+    // that already holds 3100 (E2E_BASE_URL=http://localhost:3200).
+    command: `"${process.execPath}" node_modules/next/dist/bin/next dev --turbopack -p ${new URL(BASE_URL).port || "3100"}`,
     url: BASE_URL,
     // Only reuse an already-running server when explicitly asked to, so a dev
     // server connected to another database is never picked up by accident.

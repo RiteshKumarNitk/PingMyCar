@@ -112,6 +112,16 @@ test.describe("guest demo data", () => {
     expect(resolveGuestDemo(["admin", "users"], q).kind).toBe("not-found");
     expect(resolveGuestDemo(["devices", "mobile"], q).kind).toBe("not-found");
     expect(resolveGuestDemo(["account"], q).kind).toBe("not-found");
+    expect(resolveGuestDemo(["vehicles", "0b7c3f7e-1111-2222-3333-444455556666", "profile"], q).kind).toBe("not-found");
+  });
+
+  test("a demo vehicle's contact profile resolves (read-only demo data)", () => {
+    const r = resolveGuestDemo(["vehicles", "demo-vehicle-car", "profile"], q);
+    expect(r.kind).toBe("json");
+    const profile = (r as { body: { profile: Record<string, unknown> } }).body.profile;
+    expect(profile.vehicleId).toBe("demo-vehicle-car");
+    expect(profile.allowMessages).toBe(true);
+    expect(profile.showOwnerName).toBe(false);
   });
 
   test("the guest profile has no email or personal data", () => {

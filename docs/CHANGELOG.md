@@ -6,6 +6,43 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-22 — Sticker wording, A4 print fix, owner quick replies and "Seen", mobile app update
+
+**Changed: sticker wording (resolves U-15)**
+- One wording everywhere, defined once in `lib/qr/sticker-copy.ts` (web stickers, A4 sheet) and mirrored in `StickerCopy` (`mobile/lib/ui/stickers/sticker_designs.dart`): headline **"NEED THE OWNER?"**, call to action **"SCAN TO MESSAGE"**, trust line "No app, no login, no payment.", and "Your number stays private". Plate design: "SCAN ME" / "Need the owner? Scan to message." The marketing `/stickers` description matches. QR codes are unchanged, so printed stickers keep working.
+
+**Fixed**
+- **A4 print sheet PDF (`/api/vehicles/:id/sticker-a4`, used by the web and the app) printed a broken sticker.** Text was drawn about 2.8× too large (font size converted mm→pt twice), so the headline ran off the sticker and over the QR, and the QR panel was placed without the design's top padding and left offset. Geometry now matches the square sticker exactly, font sizes are converted once, and the sheet's instructions were resized to stay readable (5 / 3.3 / 3.5 mm).
+- A4 sheet PDF failed outright for a vehicle name with Hindi or emoji characters (the built-in PDF font can't encode them). Text is now passed through the same `toWinAnsi` filter the sticker-pack PDF uses.
+- A4 sheet QR modules are drawn as merged row runs with a hair of overlap, so PDF viewers no longer show white seams between modules. Before, a 300 DPI render didn't decode; it now decodes at 72, 150, 300 and 600 DPI.
+- **Mobile: Better Auth calls made with the app's bearer token were refused with "Missing or null Origin".** This affected the new name/photo editing and the existing sign-out (which fails silently, so the server session stayed alive after "Log out"). The app now sends its API base URL as `Origin` on authenticated, non-GET `/api/auth/*` calls (`authOriginFor` in `mobile/lib/core/api_client.dart`). Sign-in carries no token and is unchanged.
+- Mobile `theme.dart` didn't compile on current Flutter (3.47+), which no longer exports `CupertinoPageTransitionsBuilder` from `material.dart`. It is now imported from `cupertino.dart`, which works on older versions too.
+
+**Added: web**
+- Owner thread: one-tap quick replies ("On my way, 2 minutes.", "Moving it now.", …) fill the reply box (`lib/messages/quick-replies.ts`).
+- Owner replies show **Delivered / Seen**. The visitor loading their thread marks the owner's replies seen (only written when something is unseen). `GET /api/conversations/:id` gains an additive boolean `seen` on OWNER messages, never a time.
+- Guest demo: `GET /api/guest/vehicles/:id/profile` (read-only demo contact profile) and per-sticker scan counts on demo vehicles.
+
+**Added: mobile app**
+- Conversation updates in place: refreshes on any push, on return to the app and every 20 s while open; no "Tap to open" banner for the conversation already on screen.
+- Home, Messages and the unread badge refresh when the app returns to the foreground.
+- Quick-reply chips above the reply box, and Delivered / Seen under the owner's latest reply.
+- New **What visitors see** screen (`/vehicles/:id/visitors`): a live preview of the visitor page plus every contact-profile switch, each saved on its own.
+- New **Name & photo** screen (`/settings/identity`, owners only) for name, preferred name and photo link.
+- Vehicle screen redesigned: status card (accept-messages switch, scan count, last scan) on top, **Get stickers** as the main action, a scans-by-sticker breakdown, and Regenerate QR moved to a separate danger zone.
+- Home: a three-step **Get started** guide (add vehicle → put the sticker on → turn on notifications) until the first scan or message.
+- Sign-in: "Continue as Guest" is now a quiet "Just looking? Explore the demo" link; the headline says what the app does.
+
+**Testing**
+- `playwright.config.ts`: the dev server's port follows `E2E_BASE_URL`, so the suites can run while another server holds 3100.
+
+**Verification**
+- Web: typecheck; unit 98/98 (new: non-Latin vehicle name, sheet wording, demo profile); scan 6/6; E2E 23/23; integration 13/13 on PGlite (new: Delivered→Seen, and `mobile-api.spec.ts` covering update-user, contact profile, scan fields and sign-out with a bearer token). One E2E run had a single failure in the block test that did not reproduce in 3 isolated runs or a full re-run.
+- A4 PDF rendered with PyMuPDF and inspected; QR decoded with jsQR at 72–600 DPI. All five sticker SVGs rendered and inspected.
+- Mobile: `flutter analyze` clean and `flutter test` 171/171 on Flutter 3.47.9 (scratch install), including overflow checks of the two new screens at 360/390/412 px and new unit tests (`test/mobile_update_test.dart`). Screenshots of the vehicle screen, What visitors see, thread, empty Home and sign-in were inspected. Not run on a physical phone.
+
+---
+
 ## 2026-12-21 — Quick UX fixes and fuller CI
 
 **Changed**

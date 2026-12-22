@@ -38,6 +38,9 @@ class FakeBackend implements HttpClientAdapter {
       'color': 'Silver',
       'publicToken': 'ABCD1234',
       'qrActive': true,
+      'scanCount': 14,
+      'variantScanCounts': {'square': 9, 'round': 3},
+      'lastScanAt': _ago(const Duration(hours: 3)),
     },
     {'id': 'v2', 'name': 'Activa', 'type': 'SCOOTER', 'publicToken': 'EFGH5678', 'qrActive': false},
   ];
@@ -78,6 +81,21 @@ class FakeBackend implements HttpClientAdapter {
     },
   ];
 
+  static const _profile = <String, Object?>{
+    'showVehicleName': true,
+    'showVehicleType': true,
+    'showVehiclePhoto': false,
+    'showRegistrationNumber': true,
+    'showOwnerName': false,
+    'showOwnerPhoto': false,
+    'showPreferredName': false,
+    'allowMessages': true,
+    'allowParkingAlerts': true,
+    'allowVehicleIssues': true,
+    'allowDamageReports': false,
+    'allowEmergencyAlerts': true,
+  };
+
   Object? _route(RequestOptions o) {
     final p = o.path;
     if (p == '/api/me' || p.startsWith('/api/auth/get-session')) {
@@ -109,6 +127,16 @@ class FakeBackend implements HttpClientAdapter {
       };
     }
     if (p == '/api/vehicles') return {'vehicles': empty ? [] : _vehicles};
+    if (p.startsWith('/api/vehicles/') && p.endsWith('/profile')) {
+      final body = o.data is Map ? (o.data as Map).cast<String, Object?>() : const <String, Object?>{};
+      return {
+        'profile': {
+          ..._profile,
+          ...body,
+        },
+      };
+    }
+    if (p == '/api/auth/update-user') return {'status': true};
     if (p.startsWith('/api/vehicles/')) {
       final id = p.split('/')[3];
       return {'vehicle': _vehicles.firstWhere((v) => v['id'] == id, orElse: () => _vehicles.first)};
@@ -125,7 +153,7 @@ class FakeBackend implements HttpClientAdapter {
         'status': 'OPEN',
         'messages': [
           {'senderType': 'VISITOR', 'body': 'Hi, your headlights are still on. Parked near gate 2 by the pharmacy.', 'createdAt': _ago(const Duration(hours: 26))},
-          {'senderType': 'OWNER', 'body': 'Thank you so much! Coming down right now.', 'createdAt': _ago(const Duration(minutes: 30))},
+          {'senderType': 'OWNER', 'body': 'Thank you so much! Coming down right now.', 'createdAt': _ago(const Duration(minutes: 30)), 'seen': true},
           {'senderType': 'VISITOR', 'body': 'No problem 👍', 'createdAt': _ago(const Duration(minutes: 4))},
         ],
       };

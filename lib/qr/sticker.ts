@@ -1,6 +1,7 @@
 import type { VehicleType } from "@prisma/client";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
 import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
+import { STICKER_COPY as T } from "@/lib/qr/sticker-copy";
 
 /**
  * Print-ready OwnerPing vinyl sticker SVGs.
@@ -65,8 +66,8 @@ function styleFor(variant: Exclude<StickerVariant, "round" | "plate" | "arrow">)
       pad: 26,
       qr: 240,
       gap: 14,
-      line1: "CONNECT WITH",
-      line2: "VEHICLE OWNER",
+      line1: T.headline1,
+      line2: T.headline2,
     };
   }
   return {
@@ -78,8 +79,8 @@ function styleFor(variant: Exclude<StickerVariant, "round" | "plate" | "arrow">)
     pad: 24,
     qr: 190,
     gap: 12,
-    line1: "CONNECT WITH",
-    line2: "VEHICLE OWNER",
+    line1: T.headline1,
+    line2: T.headline2,
   };
 }
 
@@ -110,7 +111,7 @@ export function stickerSvgMarkup(
     t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const typeLine = vehicleType ? VEHICLE_TYPE_LABELS[vehicleType] : null;
   const titleWeight = "font-weight=\"800\" letter-spacing=\"0.12em\"";
-  const bodyLine = "Scan to connect with the vehicle owner.";
+  const bodyLine = T.trust;
 
   // Each sticker's QR encodes the visitor URL tagged with its own variant
   // (?s=plate) — that's how per-sticker scan analytics work. Old stickers
@@ -126,14 +127,14 @@ export function stickerSvgMarkup(
   <circle cx="${cx}" cy="${cx}" r="204" fill="#c5ccd6"/>
   <circle cx="${cx}" cy="${cx}" r="198" fill="#ffffff"/>
   <circle cx="${cx}" cy="${cx}" r="188" fill="none" stroke="${NAVY}" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 4"/>
-  <text x="${cx}" y="72" text-anchor="middle" font-family="${font}" font-size="15" font-weight="800" letter-spacing="0.18em" fill="${NAVY}">CONNECT WITH OWNER</text>
+  <text x="${cx}" y="72" text-anchor="middle" font-family="${font}" font-size="15" font-weight="800" letter-spacing="0.14em" fill="${NAVY}">${T.headline}</text>
   <g transform="translate(${(S - qr) / 2}, 88)">
     ${qrPanelMarkup(qrUrl, qr, 10)}
   </g>
-  <text x="${cx}" y="318" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.3em" fill="${BLUE}">SCAN HERE</text>
+  <text x="${cx}" y="318" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
   ${typeLine ? `<text x="${cx}" y="340" text-anchor="middle" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
   <text x="${cx}" y="362" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>
-  <text x="${cx}" y="380" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">Number stays private</text>
+  <text x="${cx}" y="380" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacyShort}</text>
 </svg>`;
   }
 
@@ -147,15 +148,15 @@ export function stickerSvgMarkup(
   <circle cx="${cx}" cy="${cx}" r="204" fill="${BLUE}"/>
   <circle cx="${cx}" cy="${cx}" r="197" fill="#ffffff"/>
   <circle cx="${cx}" cy="${cx}" r="187" fill="none" stroke="${NAVY}" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 4"/>
-  <text x="${cx}" y="76" text-anchor="middle" font-family="${font}" font-size="13.5" font-weight="800" letter-spacing="0.12em" fill="${NAVY}">CONNECT WITH VEHICLE OWNER</text>
+  <text x="${cx}" y="76" text-anchor="middle" font-family="${font}" font-size="16" font-weight="800" letter-spacing="0.12em" fill="${NAVY}">${T.headline}</text>
   <path d="M 58 148 L 116 191 L 58 234" fill="none" stroke="${BLUE}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
   <g transform="translate(146, 102)">
     ${qrPanelMarkup(qrUrl, qr, 10)}
   </g>
-  <text x="${cx}" y="328" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.3em" fill="${BLUE}">SCAN HERE</text>
+  <text x="${cx}" y="328" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
   ${typeLine ? `<text x="${cx}" y="349" text-anchor="middle" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
   <text x="${cx}" y="370" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>
-  <text x="${cx}" y="388" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">Number stays private</text>
+  <text x="${cx}" y="388" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacyShort}</text>
 </svg>`;
   }
 
@@ -177,11 +178,11 @@ export function stickerSvgMarkup(
   <g transform="translate(88, ${qrY})">
     ${qrPanelMarkup(qrUrl, qr, 9)}
   </g>
-  <text x="262" y="${qrY + 62}" font-family="${font}" font-size="46" font-weight="900" letter-spacing="0.06em" fill="${NAVY}">SCAN ME</text>
-  <text x="262" y="${qrY + 94}" font-family="${font}" font-size="13" fill="${NAVY}" fill-opacity="0.75">Point a camera — message the owner.</text>
+  <text x="262" y="${qrY + 62}" font-family="${font}" font-size="46" font-weight="900" letter-spacing="0.06em" fill="${NAVY}">${T.plateTitle}</text>
+  <text x="262" y="${qrY + 94}" font-family="${font}" font-size="13" fill="${NAVY}" fill-opacity="0.75">${T.plateSub}</text>
   ${typeLine ? `<text x="262" y="${qrY + 118}" font-family="${font}" font-size="12" font-weight="700" fill="${BLUE}">${esc(typeLine)}</text>` : ""}
   <text x="262" y="${H - 26}" font-family="${font}" font-size="12" font-weight="800" fill="${NAVY}">OwnerPing</text>
-  <text x="${W - 18}" y="${H - 26}" text-anchor="end" font-family="${font}" font-size="11" fill="${NAVY}" fill-opacity="0.6">Your number stays private</text>
+  <text x="${W - 18}" y="${H - 26}" text-anchor="end" font-family="${font}" font-size="11" fill="${NAVY}" fill-opacity="0.6">${T.privacy}</text>
 </svg>`;
   }
 
@@ -202,12 +203,12 @@ export function stickerSvgMarkup(
   <g transform="translate(${(W - s.qr) / 2}, ${s.pad + 66})">
     ${qrPanelMarkup(qrUrl, s.qr, 12)}
   </g>
-  <text x="${cx}" y="${s.pad + 66 + s.qr + 42}" text-anchor="middle" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.32em" fill="${BLUE}">SCAN HERE</text>
+  <text x="${cx}" y="${s.pad + 66 + s.qr + 42}" text-anchor="middle" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.12em" fill="${BLUE}">${T.cta}</text>
   ${typeLine ? `<text x="${cx}" y="${s.pad + 66 + s.qr + 66}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
   <text x="${cx}" y="${s.pad + 66 + s.qr + (typeLine ? 88 : 76)}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize}" fill="${NAVY}" fill-opacity="0.65">${bodyLine}</text>
   <rect x="${(W - 56) / 2}" y="${H - 66}" width="56" height="3" rx="1.5" fill="${BLUE}"/>
   <text x="${cx}" y="${H - 36}" text-anchor="middle" font-family="${s.font}" font-size="${s.brandSize}" font-weight="800" letter-spacing="0.02em" fill="${NAVY}">OwnerPing</text>
-  <text x="${cx}" y="${H - 16}" text-anchor="middle" font-family="${s.font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">Your contact info stays private</text>
+  <text x="${cx}" y="${H - 16}" text-anchor="middle" font-family="${s.font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacy}</text>
 </svg>`;
   }
 
@@ -224,7 +225,7 @@ export function stickerSvgMarkup(
   </g>
   <text x="${textX}" y="${qrY + 34}" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line1}</text>
   <text x="${textX}" y="${qrY + 34 + 30}" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line2}</text>
-  <text x="${textX}" y="${qrY + 106}" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.32em" fill="${BLUE}">SCAN HERE</text>
+  <text x="${textX}" y="${qrY + 106}" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.12em" fill="${BLUE}">${T.cta}</text>
   <text x="${textX}" y="${qrY + 130}" font-family="${s.font}" font-size="${s.bodySize}" fill="${NAVY}" fill-opacity="0.65">${bodyLine}</text>
   ${typeLine ? `<text x="${textX}" y="${qrY + 150}" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
   <text x="${textX}" y="${H - s.pad - 6}" font-family="${s.font}" font-size="${s.brandSize}" font-weight="800" fill="${NAVY}">OwnerPing</text>

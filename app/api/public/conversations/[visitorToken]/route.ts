@@ -22,6 +22,16 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 
   const expired = conversation.expiresAt < new Date();
 
+  // The visitor loading their thread marks the owner's replies as seen, so the
+  // owner gets "Seen" the same way the visitor does. Only written when there
+  // is something unseen, so polling doesn't write on every request.
+  if (conversation.messages.some((m) => m.senderType === "OWNER" && m.readAt === null)) {
+    await prisma.message.updateMany({
+      where: { conversationId: conversation.id, senderType: "OWNER", readAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
   return NextResponse.json(
     {
       // Same privacy toggle as the public QR page: a hidden vehicle name stays

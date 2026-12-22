@@ -118,6 +118,7 @@ void main() {
     'vehicle-qr': '/vehicles/v1/qr',
     'vehicle-new': '/vehicles/new',
     'vehicle-edit': '/vehicles/v1/edit',
+    'vehicle-visitors': '/vehicles/v1/visitors',
     'stickers': '/stickers',
     'sticker-designer': '/stickers/v1',
     'sticker-designer-round': '/stickers/v1?design=round',
@@ -125,6 +126,7 @@ void main() {
     'account': '/settings',
     'notifications': '/settings/notifications',
     'privacy': '/settings/privacy',
+    'identity': '/settings/identity',
   };
 
   for (final size in sizes.entries) {
