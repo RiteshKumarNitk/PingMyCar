@@ -38,7 +38,7 @@ void main() {
     }
   });
 
-  test('languages: English default, Hindi labelled for the switch', () {
+  test('languages: English default; Hindi stays in the painter (no switch in the UI)', () {
     expect(StickerLang.values.map((l) => l.name), ['en', 'hi']);
     expect(StickerLang.hi.label, contains('English'));
   });

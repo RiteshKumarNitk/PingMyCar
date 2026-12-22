@@ -5,4 +5,4 @@ export {
   hashVisitorToken,
   publicVehicleUrl,
 } from "@/lib/security/tokens";
-export { qrSvgMarkup } from "@/lib/qr/matrix";
+export { qrSvgMarkup } from "@/lib/qr/style";

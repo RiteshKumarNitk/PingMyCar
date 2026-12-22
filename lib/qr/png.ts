@@ -1,12 +1,13 @@
 import { deflateSync } from "node:zlib";
-import { qrMatrix } from "@/lib/qr/matrix";
+import { qrShapes, qrStyledHit } from "@/lib/qr/style";
 
 /**
  * Minimal PNG encoder for QR codes — pure Node, no native canvas dependency
  * (sharp/canvas don't install cleanly everywhere and are heavy for one image).
  *
- * Output: RGBA PNG, white background + quiet zone, dark modules. Scale is
- * pixels per module, so images stay crisp at any requested size.
+ * Output: RGBA PNG, white background + quiet zone, and the modern dot QR
+ * (lib/qr/style.ts) with dark-blue eye centres, anti-aliased with 4×4
+ * supersampling. Scale is pixels per module.
  *
  * The QR matrix comes from the same `qrcode` package the web dashboard and
  * sticker SVGs use — identical tokens, identical codes everywhere.
@@ -40,14 +41,14 @@ function chunk(type: string, data: Buffer): Buffer {
 /** Renders `text` as a QR PNG. `scale` = pixels per QR module (min 4). */
 export function qrPngBuffer(text: string, scale = 12): Buffer {
   const s = Math.max(4, Math.round(scale));
-  const qr = { modules: qrMatrix(text) };
-  const size = qr.modules.size;
+  const shapes = qrShapes(text);
+  const size = shapes.size;
   const quiet = 4;
   const dim = (size + quiet * 2) * s;
 
   // Row-major RGBA; every row starts with a filter byte 0 (None).
   const stride = 1 + dim * 4;
-  const raw = Buffer.alloc(stride * (dim + 1));
+  const raw = Buffer.alloc(stride * dim);
   // Background is already white (Buffer zero-init → alpha 0; set it once).
   for (let y = 0; y < dim; y++) {
     const rowStart = 1 + y * stride;
@@ -60,18 +61,27 @@ export function qrPngBuffer(text: string, scale = 12): Buffer {
     }
   }
 
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (!qr.modules.data[r * size + c]) continue;
-      for (let dy = 0; dy < s; dy++) {
-        const y = (r + quiet) * s + dy;
-        const rowStart = 1 + y * stride;
-        for (let dx = 0; dx < s; dx++) {
-          const i = rowStart + ((c + quiet) * s + dx) * 4;
-          raw[i] = 0x0d; // #0d1926 — the sticker QR ink color
-          raw[i + 1] = 0x19;
-          raw[i + 2] = 0x26;
+  // Ink #0d1926 and eye #1e3a8a, blended over white by coverage.
+  const INK = [0x0d, 0x19, 0x26];
+  const EYE = [0x1e, 0x3a, 0x8a];
+  const SS = 4;
+  for (let py = quiet * s; py < (quiet + size) * s; py++) {
+    const rowStart = 1 + py * stride;
+    for (let px = quiet * s; px < (quiet + size) * s; px++) {
+      let ink = 0;
+      let eye = 0;
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const hit = qrStyledHit(shapes, (px + (sx + 0.5) / SS) / s - quiet, (py + (sy + 0.5) / SS) / s - quiet);
+          if (hit === 1) ink++;
+          else if (hit === 2) eye++;
         }
+      }
+      if (!ink && !eye) continue;
+      const total = SS * SS;
+      const i = rowStart + px * 4;
+      for (let k = 0; k < 3; k++) {
+        raw[i + k] = Math.round(255 - (ink / total) * (255 - INK[k]!) - (eye / total) * (255 - EYE[k]!));
       }
     }
   }

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import '../../qr/qr_style.dart';
 import '../../qr/website_qr.dart';
 import 'hindi_glyphs.dart';
 
@@ -286,22 +287,18 @@ class StickerPainter extends CustomPainter {
   }
 
   /// qrPanelMarkup(): light-blue rounded frame, white panel (quiet zone),
-  /// sharp navy modules sized from the inner white area.
+  /// the modern QR (round dots, soft eyes; see qr_style.dart) sized from
+  /// the inner white area.
   void _qrPanel(Canvas c, double tx, double ty, double panel, double pad) {
     c.save();
     c.translate(tx, ty);
     _rect(c, 0, 0, panel, panel, 14, _fill(_lightBlue));
     final inner = panel - pad * 2;
     _rect(c, pad, pad, inner, inner, 9, _fill(_white));
-    final cell = inner / qr.size;
-    final modules = Path();
-    for (var r = 0; r < qr.size; r++) {
-      for (var col = 0; col < qr.size; col++) {
-        if (qr.isDark(r, col)) modules.addRect(Rect.fromLTWH(pad + col * cell, pad + r * cell, cell, cell));
-      }
-    }
-    // Sharp modules (no rounding) — same as the website, for reliable scans.
-    c.drawPath(modules, Paint()..color = _navy..isAntiAlias = false);
+    final paths = QrStyledPaths.of(qr, inner / qr.size);
+    c.translate(pad, pad);
+    c.drawPath(paths.ink, _fill(_navy));
+    c.drawPath(paths.eyes, _fill(kQrEyeColor));
     c.restore();
   }
 

@@ -80,7 +80,8 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - **Response 200:** `image/png` attachment `ownerping-qr-<token>.png` (scale 12), `Cache-Control: no-store`.
 
 ### `GET /api/vehicles/:id/sticker-a4` 📱
-- **Query (optional, added 2026-12-22):** `lang=hi` for the Hindi + English sticker. Any other value, or none, gives the English sheet, so existing callers are unaffected. The app sends `lang=hi` only when the owner picks Hindi; an older server ignores it and returns English.
+- **Consumers:** the app's print screen, only when opened without a design. Since 2026-12-22 the designer's Print builds a single-design PDF on the device instead, so current app builds normally don't call this; older builds do. Keep it backward compatible.
+- **Query (optional, added 2026-12-22):** `lang=hi` for the Hindi + English sticker. Any other value, or none, gives the English sheet, so existing callers are unaffected. Since the sticker UI went English-only (2026-12-22) neither the web nor the app sends it; it stays for compatibility. An older server ignores it and returns English.
 - **Response 200:** `application/pdf`, inline, vector A4 sheet. File name `ownerping-sticker-a4-<token>.pdf`, or `…-<token>-hi.pdf` for Hindi. Hindi lines are vector outlines (no embedded font).
 
 ### `GET /api/vehicles/:id/sticker-asset`

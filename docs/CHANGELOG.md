@@ -6,7 +6,41 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-22 — Modern QR, Print = only the chosen sticker, English-only sticker UI
+
+**Changed: modern QR style (web and app)**
+- Every QR (sticker designs, the plain QR SVG and PNG, the A4 sheet SVG and PDF, and the Flutter stickers) now uses round data dots, softly rounded finder "eyes" with a dark-blue (`#1e3a8a`) centre, and standard square alignment patterns. One definition: `lib/qr/style.ts`, ported to `mobile/lib/qr/qr_style.dart`. The encoded data, error correction (M) and URL are unchanged, so **stickers already printed keep working**.
+- The numbers were chosen by measurement, not taste. Every sticker design was rendered and decoded under 24 camera-like conditions (4 sizes × 3 blurs × tilt, plus noise) with OpenCV, OpenCV-Aruco and ZXing. Very round eyes, rounded alignment rings and a bright-blue eye centre each cost scans and were dropped. Final style vs the old square QR, out of 120 attempts per decoder: OpenCV 75 vs 69, Aruco 70 vs 67, ZXing 100 vs 99 (better or equal on every design).
+- `lib/qr/png.ts` draws the same style with 4×4 anti-aliasing. It also fixes the raw buffer size, which was one row too long (`stride × (dim + 1)`); zlib accepted it, but the PNG had trailing data.
+- `lib/qr/matrix.ts` keeps only `qrMatrix`; the square-module renderers moved to `lib/qr/style.ts` (`qrSvgMarkup` is still exported from `lib/qr`).
+
+**Changed: Print prints only the chosen sticker**
+- Web: each design on the Stickers page has its own **Print** button, which opens `/print/:id?design=<square|wide|plate|round|arrow>`. That sheet holds only that sticker at its real size, with crop marks, placement tips for that design and print-at-100% instructions. "Print this sticker" and "Download A4 PDF" (`…-sticker-<design>-a4.pdf`, 600 DPI artwork) both use it. The QR page's "Print this sticker" opens the square design.
+- The 5-design pack is still available: "Print all 5 (A4 sticker pack)" on the Stickers page, and an "All 5" chip on the print page. `/print/:id` with no or an unknown `design` is the pack, as before.
+- App: Print in the sticker designer opens `/stickers/:id/print?design=<design>`, which builds an A4 PDF of only that design on the device (`mobile/lib/ui/stickers/sticker_print_pdf.dart`, same layout as the web, artwork rendered at 600 DPI by the same painter as the preview) and offers system print and share. Previously it always printed the server sheet, whatever design was selected. `pdf` is now a direct dependency; it was already in `pubspec.lock` through `printing`, same version (3.12.0).
+
+**Changed: sticker UI is English only**
+- The "English / हिंदी + English" switch is removed from Stickers, the QR page, the print page and the app's sticker designer (`components/qr/StickerLangToggle.tsx` deleted).
+- Kept, because removing them would break the API contract and they cost nothing: the library `lang` option, the API `?lang=hi` on `sticker-a4` and `sticker-asset` (now only reachable by calling the API directly), the Hindi outlines and their tests. Say the word and they can be deleted too.
+
+**Fixed: Google sign-in errors said nothing useful (web)**
+- "Continue with Google" showed "Google sign-in failed. Please try again." for several different problems: an untrusted origin (`403 INVALID_ORIGIN`), rate limiting (429), and 5xx responses without a JSON body. It now says which one it is: the untrusted address and how to allow it, "too many attempts", "server problem (HTTP 5xx)", or the status and code for anything else (`components/auth/GoogleSignInSection.tsx`, `tests/unit/google-signin-errors.spec.ts`). Reproduced locally: from `127.0.0.1:3200` (not trusted) the button now shows the address; from the configured origin it goes to Google as before.
+
+**Testing**
+- New: `tests/unit/single-sticker-print.spec.ts`; scan tests for the single-sticker sheet (all five designs), the plain QR SVG at 3, 6 and 12 px per module, and the QR PNG; an E2E test that Print on one design prints only that sticker (one QR on the sheet, one image in the PDF) and the pack still has five; `mobile/test/sticker_print_test.dart` (QR style constants, alignment centres, dots match the matrix, single-sticker PDF).
+- Updated for round dots: `tests/unit/mobile-assets.spec.ts` (counts curves instead of module rectangles), `tests/unit/sticker-hindi.spec.ts`, `tests/e2e/csp.spec.ts` (English pages plus `?design=plate`).
+
+**Verification**
+- Web (PGlite, dev server): typecheck clean; unit 119/119; scan 19/19; E2E 28/28; integration 13/13.
+- Decoder comparison above on fresh renders of all five designs. The app's five stickers (exported by `test/sticker_design_test.dart` with `PMC_STICKERS`) decode with ZXing at 1×, 0.5× and 0.33×; OpenCV missed one (arrow at 0.5×, the weakest design on the web too).
+- App single-sticker PDFs (square, wide) rendered with PyMuPDF: one A4 page, the sticker at exactly 50 × 78 mm and 90 × 35 mm, decodes at 150 and 300 DPI.
+- Mobile: `flutter test` 186/186 and `flutter analyze` on the project's Flutter 3.35.7. Analyze reports 2 warnings in `lib/ui/theme.dart` (unused / unknown `cupertino.dart` import), which this change doesn't touch; they depend on the SDK version.
+
+---
+
 ## 2026-12-22 — Hindi + English stickers, cleanup without cron, zod 4, CSP enforced
+
+> The Hindi language switch described here was taken out of the UI later the same day (see the entry above); the library and API support remain.
 
 **Added: Hindi + English stickers**
 - Every sticker design, the A4 print sheet (SVG and PDF), the web sticker pack and the Flutter designer can print a **Hindi + English** version: "मालिक से बात करनी है?" over "NEED THE OWNER?", "स्कैन करके मैसेज करें" over "SCAN TO MESSAGE", and "न ऐप, न लॉगिन, न पेमेंट". The plate design adds "मालिक से बात करनी है? स्कैन करें". English stays the default; the QR is identical in both languages.

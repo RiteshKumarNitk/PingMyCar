@@ -59,11 +59,12 @@ test.describe("content security policy", () => {
       `/dashboard/vehicles/${v.id}`,
       `/dashboard/vehicles/${v.id}/qr`,
       `/dashboard/vehicles/${v.id}/profile`,
-      "/dashboard/stickers?lang=hi",
+      "/dashboard/stickers",
       "/dashboard/messages",
       "/dashboard/profile",
       "/dashboard/settings",
-      `/print/${v.id}?lang=hi`,
+      `/print/${v.id}`,
+      `/print/${v.id}?design=plate`,
       `/v/${v.publicToken}`,
     ]) {
       await page.goto(path);
@@ -72,10 +73,10 @@ test.describe("content security policy", () => {
 
     // The print pack rasterises the stickers in a canvas and builds the PDF
     // with a lazily loaded pdf-lib: blob: URLs and a dynamic chunk.
-    await page.goto(`/print/${v.id}?lang=hi`);
+    await page.goto(`/print/${v.id}`);
     const download = page.waitForEvent("download", { timeout: 60_000 });
     await page.getByRole("button", { name: /PDF/i }).first().click();
-    expect((await download).suggestedFilename()).toMatch(/a4-sticker-pack-hi\.pdf$/);
+    expect((await download).suggestedFilename()).toMatch(/a4-sticker-pack\.pdf$/);
 
     expect(violations).toEqual([]);
   });

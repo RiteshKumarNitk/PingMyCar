@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { buildSheetLayout } from "@/lib/qr/print-sheet";
+import { qrStyledPaths } from "@/lib/qr/style";
 import { toWinAnsi } from "@/lib/qr/a4Pdf";
 import type { StickerLang } from "@/lib/qr/sticker-copy";
 import { HINDI_GLYPHS, HINDI_UNITS_PER_EM } from "@/lib/qr/hindi-glyphs";
@@ -36,33 +37,13 @@ export async function stickerPrintSheetPdf(
     color: rgb(1, 1, 1),
   });
 
-  // QR modules (vector rects). Adjacent modules in a row are merged into one
-  // run, and every run overlaps the next row by a hair: separately drawn
-  // touching squares leave anti-aliased white seams in PDF viewers, which
-  // stopped high-DPI renders from decoding.
-  const SEAM_MM = 0.03;
-  const modules = [...s.modules].sort((a, b) => a.yMm - b.yMm || a.xMm - b.xMm);
-  for (let i = 0; i < modules.length; ) {
-    const start = modules[i];
-    let end = start;
-    let j = i + 1;
-    while (
-      j < modules.length &&
-      Math.abs(modules[j].yMm - start.yMm) < 1e-6 &&
-      Math.abs(modules[j].xMm - (end.xMm + end.sizeMm)) < 1e-6
-    ) {
-      end = modules[j];
-      j++;
-    }
-    page.drawRectangle({
-      x: toX(start.xMm),
-      y: toY(start.yMm + start.sizeMm + SEAM_MM),
-      width: (end.xMm + end.sizeMm - start.xMm) * PT,
-      height: (start.sizeMm + SEAM_MM) * PT,
-      color: rgb(0x0d / 255, 0x19 / 255, 0x26 / 255),
-    });
-    i = j;
-  }
+  // The QR in the modern dot style (lib/qr/style.ts), as two vector paths
+  // in module units scaled to millimetres. Dots and rounded eyes are
+  // separate shapes, so there are no touching edges to leave seams.
+  const qr = qrStyledPaths(s.qr.url, 1);
+  const qrOpts = { x: toX(s.qr.xMm), y: toY(s.qr.yMm), scale: s.qr.cellMm * PT, borderWidth: 0 };
+  page.drawSvgPath(qr.ink, { ...qrOpts, color: rgb(0x0d / 255, 0x19 / 255, 0x26 / 255) });
+  page.drawSvgPath(qr.eyes, { ...qrOpts, color: rgb(0x1e / 255, 0x3a / 255, 0x8a / 255) });
 
   // Crop marks + rules.
   for (const l of [...s.marks, ...s.lines]) {

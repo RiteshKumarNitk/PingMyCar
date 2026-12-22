@@ -4,8 +4,6 @@ import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { qrSvgMarkup, publicVehicleUrl } from "@/lib/qr";
 import { stickerSvgMarkup } from "@/lib/qr/sticker";
-import { parseStickerLang } from "@/lib/qr/sticker-copy";
-import { StickerLangToggle } from "@/components/qr/StickerLangToggle";
 import { ArrowRight, ChevronLeft, Lock, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VehicleQrActions } from "@/components/vehicles/VehicleQrActions";
@@ -15,16 +13,8 @@ import { QrSvg } from "@/components/qr/QrSvg";
 
 export const metadata = { title: "QR Code" };
 
-export default async function VehicleQrPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ lang?: string }>;
-}) {
+export default async function VehicleQrPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const lang = parseStickerLang((await searchParams).lang);
-  const langQuery = lang === "hi" ? "?lang=hi" : "";
   const session = await requireSession();
 
   const vehicle = await prisma.vehicle.findFirst({
@@ -34,7 +24,7 @@ export default async function VehicleQrPage({
 
   const publicUrl = publicVehicleUrl(vehicle.publicToken);
   const qrSvg = qrSvgMarkup(publicUrl, 8);
-  const stickerSvg = stickerSvgMarkup(publicUrl, "square", vehicle.type, lang);
+  const stickerSvg = stickerSvgMarkup(publicUrl, "square", vehicle.type);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -93,7 +83,7 @@ export default async function VehicleQrPage({
               <VehicleQrActions
                 vehicleName={vehicle.name}
                 qrSvg={qrSvg}
-                stickers={[{ suffix: lang === "hi" ? "sticker-hi" : "sticker", svg: stickerSvg, label: "Download Sticker" }]}
+                stickers={[{ suffix: "sticker", svg: stickerSvg, label: "Download Sticker" }]}
                 showPrint
               />
             </div>
@@ -102,20 +92,17 @@ export default async function VehicleQrPage({
           <section aria-labelledby="qr-sticker" className="surface p-5">
             <h2 id="qr-sticker" className="section-title">Sticker</h2>
             <p className="meta mt-0.5">The print-ready OwnerPing sticker with your QR embedded.</p>
-            <div className="mt-3">
-              <StickerLangToggle lang={lang} basePath={`/dashboard/vehicles/${vehicle.id}/qr`} />
-            </div>
             <div className="mt-4 flex flex-wrap items-start gap-5">
-              <StickerSvg publicUrl={publicUrl} vehicleType={vehicle.type} lang={lang} className="w-44 max-w-none shrink-0" />
+              <StickerSvg publicUrl={publicUrl} vehicleType={vehicle.type} className="w-44 max-w-none shrink-0" />
               <div className="flex flex-col gap-2">
                 <Button asChild variant="outline">
-                  <Link href={`/print/${vehicle.id}${langQuery}`}>
+                  <Link href={`/print/${vehicle.id}?design=square`}>
                     <Printer aria-hidden />
-                    A4 print sheet
+                    Print this sticker
                   </Link>
                 </Button>
                 <Button asChild variant="ghost">
-                  <Link href={`/dashboard/stickers${langQuery}`}>
+                  <Link href="/dashboard/stickers">
                     More sticker designs
                     <ArrowRight aria-hidden />
                   </Link>

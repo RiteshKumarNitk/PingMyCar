@@ -2,7 +2,9 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { stickerSvgMarkup, STICKER_VARIANTS, STICKER_PRINT_MM } from "@/lib/qr/sticker";
-import { a4StickerSheetSvg, A4_SHEET_LAYOUT } from "@/lib/qr/a4Sheet";
+import { a4StickerSheetSvg, A4_SHEET_LAYOUT, singleStickerSheetSvg, singleStickerPosition } from "@/lib/qr/a4Sheet";
+import { qrSvgMarkup, qrShapes } from "@/lib/qr/style";
+import { qrPngBuffer } from "@/lib/qr/png";
 
 /**
  * The printed-QR guarantee: whatever an owner prints must scan.
@@ -113,5 +115,33 @@ test.describe("printed sticker QR scannability", () => {
       );
       expect(decoded, `${variant} sticker region on the A4 sheet`).toBe(`${BASE}?s=${variant}`);
     }
+  });
+
+  for (const variant of STICKER_VARIANTS.map((v) => v.id)) {
+    test(`single-sticker A4 sheet (${variant}) decodes at print resolution`, async ({ page }) => {
+      const sheet = singleStickerSheetSvg(BASE, "QA Vehicle", variant, null);
+      const mm = STICKER_PRINT_MM[variant];
+      const { xMm, yMm } = singleStickerPosition(variant);
+      const decoded = await decodeRegion(page, sheet, 210 * 8, { x: xMm, y: yMm, w: mm.w, h: mm.h, pageWidthMm: 210 });
+      expect(decoded).toBe(`${BASE}?s=${variant}`);
+    });
+  }
+
+  test("plain QR SVG (round dots) decodes even at 3 px per module", async ({ page }) => {
+    const size = qrShapes(BASE).size;
+    // Add the quiet zone the containers normally provide.
+    const inner = qrSvgMarkup(BASE, 8).replace(/^<svg[^>]*>|<\/svg>$/g, "");
+    const px = size * 8;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 ${px + 64} ${px + 64}" width="${px + 64}" height="${px + 64}"><rect x="-32" y="-32" width="${px + 64}" height="${px + 64}" fill="#fff"/>${inner}</svg>`;
+    for (const perModule of [3, 6, 12]) {
+      expect(await decodeRegion(page, svg, (size + 8) * perModule), `${perModule} px/module`).toBe(BASE);
+    }
+  });
+
+  test("QR PNG (anti-aliased round dots, own quiet zone) decodes", async ({ page }) => {
+    const png = qrPngBuffer(BASE, 8).toString("base64");
+    const px = (qrShapes(BASE).size + 8) * 8; // the PNG carries a 4-module quiet zone
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}"><image width="${px}" height="${px}" href="data:image/png;base64,${png}"/></svg>`;
+    expect(await decodeRegion(page, svg, px)).toBe(BASE);
   });
 });

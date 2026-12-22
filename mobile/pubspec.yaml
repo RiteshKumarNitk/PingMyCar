@@ -35,6 +35,8 @@ dependencies:
   webview_flutter: ^4.10.0
   flutter_html: ^3.0.0-beta.2
   printing: ^5.13.4
+  # Already in the lockfile via printing; used directly for the single-sticker A4 PDF.
+  pdf: ^3.11.0
   qr: ^3.0.2
 
 dev_dependencies:

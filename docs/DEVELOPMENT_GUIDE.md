@@ -128,16 +128,26 @@ flutter test
 
 See `mobile/README.md` for Google and Firebase setup.
 
-- `flutter analyze` and `flutter test` were last run on Flutter **3.47.9** (2026-12-22): clean, 180/180. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- `flutter test` was last run on the project's Flutter **3.35.7** (2026-12-22): 186/186. `flutter analyze` there reports 2 SDK-dependent warnings in `lib/ui/theme.dart`; earlier it was clean on 3.47.9. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
 - **Release builds:** `flutter build apk --release` (or `appbundle` for Play) works with Flutter **3.35.x**, which produced `pubspec.lock`. Flutter 3.47 and newer refuse the project's Gradle 8.12 (they need 8.14+): bump `android/gradle/wrapper/gradle-wrapper.properties` before switching SDKs. Flutter's migrator may also add `android.newDsl=false` / `android.builtInKotlin=false` to `android/gradle.properties`.
 - **Signing:** without `android/key.properties` the release build is debug-signed: fine for sideloading, rejected by Google Play. See the comment in `android/app/build.gradle.kts`. Google sign-in on a given build also needs that build's signing SHA-1 registered on the Android OAuth client. Push needs `android/app/google-services.json`.
 - **Emulator:** `http://10.0.2.2:3100` is trusted automatically outside production (`lib/auth/index.ts`). Any other dev origin still goes in `AUTH_TRUSTED_ORIGINS`.
 - Running `pub get` on an SDK other than the one that produced `pubspec.lock` rewrites the lockfile and `analysis_options.yaml`; don't commit those changes by accident.
 - The app sends its API base URL as `Origin` on authenticated Better Auth writes (name/photo editing, sign-out), so that origin must be trusted by the server (see Emulator above).
 
+### QR style
+
+All QR rendering goes through `lib/qr/style.ts` (web: SVG, PDF, PNG) and its port `mobile/lib/qr/qr_style.dart`: round dots (radius 0.45 module), eyes with corner radii 0.35 / 0.2 / 0.2 and a `#1e3a8a` centre, square alignment patterns. These values were chosen with decoder tests on camera-like renders. Rounder eyes, rounded alignment patterns and a lighter eye colour all measurably hurt OpenCV. Before changing them:
+
+1. Change both files together.
+2. Run `pnpm test:scan` (jsQR at print resolution, all designs and sheets).
+3. Repeat the camera comparison (OpenCV, OpenCV-Aruco and ZXing over several sizes, blurs and a tilt) against the previous style, and keep the change only if it scores at least as well on every decoder.
+
+Keep a white quiet zone around the QR (the sticker panels already reserve it). Don't add a logo over the QR: with error correction M there is little headroom.
+
 ### Hindi sticker text
 
-Hindi on the stickers is drawn from pre-shaped outlines, not a font: pdf-lib can't shape Devanagari, and outlines render the same in browsers, print shops, the PDF and Flutter. To change a Hindi line:
+The sticker UI is English only (2026-12-22). The Hindi + English variant remains in the library and behind `?lang=hi` on the sticker API routes. Hindi on the stickers is drawn from pre-shaped outlines, not a font: pdf-lib can't shape Devanagari, and outlines render the same in browsers, print shops, the PDF and Flutter. To change a Hindi line:
 
 1. Edit `STICKER_COPY_HI` in `lib/qr/sticker-copy.ts`, the `LINES` table in `scripts/sticker-hindi/generate.mjs`, and `StickerCopy.hi*` in `mobile/lib/ui/stickers/sticker_designs.dart`.
 2. Regenerate both outline files. fontkit is not a project dependency, so install it in a scratch folder and run the script from there:
@@ -166,6 +176,9 @@ The font is Noto Sans Devanagari (SIL Open Font License 1.1, `scripts/sticker-hi
 | Build fails: `NEXT_PUBLIC_APP_URL must be set in production` | Set it (the real public origin for prod builds) |
 | `You are using the default secret` | Set `BETTER_AUTH_SECRET`/`AUTH_SECRET` |
 | "Continue with Google" missing | Google client env vars not set |
+| Web: "Sign-in isn't allowed from this address (…)" | The page was opened from an origin Better Auth doesn't trust (LAN IP, a Vercel branch alias, a custom domain, `next start` on localhost). Use the configured URL or add the origin to `AUTH_TRUSTED_ORIGINS`. Better Auth only checks the origin when the browser sends cookies, so it can work in a fresh incognito window and fail in a normal one |
+| Web: any other Google sign-in error | The browser console has `[auth] Google sign-in failed {errorCode, errorMessage, status}`; the on-screen message now includes the status and code |
+| App: "… (code 10)" | The build's signing SHA-1 isn't registered as an Android OAuth client (see Mobile app → Signing) |
 | `[rate-limit] DEGRADED` in logs | No Upstash configured; limits are per instance |
 | `prepared statement "s0" already exists` | Connecting to PGlite or PgBouncer without `pgbouncer=true` in the URL |
 | `pnpm db:seed` refuses to run | The database host isn't local. Use a local DB, or `SEED_ALLOW_REMOTE=1` only for a disposable branch database |

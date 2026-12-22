@@ -1,6 +1,6 @@
 import type { VehicleType } from "@prisma/client";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
-import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
+import { qrShapes, qrStyledSvg, QR_EYE } from "@/lib/qr/style";
 import { STICKER_COPY as T, type StickerLang } from "@/lib/qr/sticker-copy";
 import { hindiSvgPath } from "@/lib/qr/hindi-text";
 
@@ -91,20 +91,18 @@ function styleFor(variant: Exclude<StickerVariant, "round" | "plate" | "arrow">)
 }
 
 /**
- * QR block: light-blue rounded frame + white panel + navy modules.
- * The module cell is derived from the INNER white area so the grid always
- * fits its panel exactly, whatever the variant's panel size.
+ * QR block: light-blue rounded frame + white panel + the modern dot QR
+ * (lib/qr/style.ts) with dark-blue eye centres. The module cell is derived
+ * from the INNER white area so the grid always fits its panel exactly,
+ * whatever the variant's panel size. The white panel is the quiet zone.
  */
 function qrPanelMarkup(qrUrl: string, panel: number, pad: number): string {
   const inner = panel - pad * 2;
-  const size = qrMatrix(qrUrl).size;
-  // Modules must be SHARP: rounded corners (esp. on the finder patterns)
-  // measurably break camera/decoder detection of the printed QR. The white
-  // panel provides the quiet zone; styling lives in the frame around it.
-  const modules = qrModuleRects(qrUrl, inner / size, 0);
+  const size = qrShapes(qrUrl).size;
+  const qr = qrStyledSvg(qrUrl, inner / size, { ink: NAVY, eye: QR_EYE });
   return `<rect width="${panel}" height="${panel}" rx="14" fill="${LIGHT_BLUE}"/>
   <rect x="${pad}" y="${pad}" width="${inner}" height="${inner}" rx="9" fill="#ffffff"/>
-  <g transform="translate(${pad},${pad})" fill="${NAVY}">${modules}</g>`;
+  <g class="qr" transform="translate(${pad},${pad})">${qr}</g>`;
 }
 
 export function stickerSvgMarkup(

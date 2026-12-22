@@ -15,7 +15,8 @@ PingMyCar-1/
 │   ├── v/[publicToken]/      Public vehicle contact page (QR target)
 │   ├── vehicle/[qrCode]/     Alias of /v/ (legacy QR path; passes the ?s= variant tag)
 │   ├── c/[visitorToken]/     Visitor's private conversation page
-│   ├── print/[id]/           Owner-only A4 sticker pack print view
+│   ├── print/[id]/           Owner-only A4 print view: ?design=<variant> = that sticker only,
+│   │                         otherwise the 5-design pack
 │   ├── layout.tsx            Root layout, metadata, viewport
 │   ├── error.tsx, not-found.tsx, opengraph-image.tsx, robots.ts, sitemap.ts, icon/apple-icon
 │   └── globals.css           Design tokens + Tailwind v4 theme + utility classes
@@ -55,8 +56,10 @@ PingMyCar-1/
 │   ├── maintenance/          Expired-data cleanup triggered by traffic (no cron) + its throttle
 │   ├── messages/quick-replies.ts  Owner quick-reply presets
 │   ├── notifications/        notifyOwner fan-out: email (Resend), push (web-push), fcm (firebase-admin)
-│   ├── qr/                   matrix (memoized qrMatrix) → SVG, sticker variants + copy (English, Hindi
-│   │                         outlines in hindi-glyphs.ts/hindi-text.ts), A4 sheet SVG/PDF, PNG,
+│   ├── qr/                   matrix (memoized qrMatrix), style.ts (the modern QR look: dots, soft
+│   │                         eyes; every renderer uses it), sticker variants + copy (English, Hindi
+│   │                         outlines in hindi-glyphs.ts/hindi-text.ts), A4 pack and single-sticker
+│   │                         sheets (SVG/PDF), PNG,
 │   │                         scan analytics + bot detection,
 │   │                         client download helpers
 │   ├── security/             trusted-proxy client IP + hashing, rate limiter (IP, vehicle, conversation

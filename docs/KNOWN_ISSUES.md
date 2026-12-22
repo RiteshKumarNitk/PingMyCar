@@ -34,13 +34,16 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 - **Staff accounts** must be pre-provisioned (seed for local development, or Google with `INITIAL_SUPER_ADMIN_EMAIL`). There is no staff invite flow.
 - **Production build needs env:** `pnpm build` fails without `NEXT_PUBLIC_APP_URL`. This is intentional, so localhost is never printed into QR codes. Docker passes it as a build arg.
 
+- **Single-sticker print is raster artwork.** The web and app single-sticker PDFs embed the sticker as a PNG (web 24 px/mm, app 600 DPI), like the pack PDF. That is plenty for home and shop printers, but a print shop that wants vector artwork should use the sticker SVG download.
+- **QR style on a few low-end scanners.** Round-dot QRs decoded at least as well as the old square ones in our OpenCV/ZXing tests, but they were not tested on real phones. Try two or three phones (including an older Android camera app) before a large print run.
+
 ## Technical debt
 
 - No ESLint configuration yet (A-07). CI runs typecheck, unit, E2E and integration tests, migrations, build and audit.
 - **Still open (need your accounts or a decision):** shared rate limiting needs Upstash credentials in production (PF-09; today limits are per server instance); error tracking needs an account and DSN (e.g. Sentry), plus a decision to add its SDK; staff 2FA (S-13) needs a database migration (Better Auth `twoFactor`: a new table and a `user` column) and enrollment and recovery-code screens.
 - **Mobile release build is not production-ready yet:** no upload keystore (`android/key.properties`), so builds are debug-signed and Play rejects them; no `google-services.json`, so push is off in local builds. Gradle 8.12 blocks Flutter 3.47+ (needs 8.14).
 - **Flutter tests are not in CI.** `flutter analyze` and `flutter test` pass on Flutter 3.47.9, but `pubspec.lock` was resolved with a different SDK, so `pub get` on 3.47.9 rewrites the lockfile (SDK-pinned packages such as `vector_math`). Pin one Flutter version for the team, commit the lockfile it produces, then add a CI job.
-- **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording. Hindi lines additionally need their outlines regenerated (DEVELOPMENT_GUIDE, "Hindi sticker text"); unit and Flutter tests fail until they match.
+- **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording. The Hindi lines (library/API only; not offered in the UI) additionally need their outlines regenerated (DEVELOPMENT_GUIDE, "Hindi sticker text"); unit and Flutter tests fail until they match.
 - **Hindi vehicle names in the A4 PDF.** The sticker's own Hindi lines are fixed outlines, but a vehicle name typed in Hindi still can't be drawn by the PDF's built-in font, so it is left out of the sheet's instruction line (the download no longer fails). Showing arbitrary Hindi names would need a shaping engine on the server.
 - Legacy phone-login code paths remain: `lib/auth/tempEmail.ts` and `User.phoneNumber*` (A-04). The admin users list no longer shows a Phone column.
 - Unused files and permissions; see A-05 (removal needs owner confirmation).

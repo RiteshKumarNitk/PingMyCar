@@ -1,5 +1,6 @@
 import { PDFDocument, PDFFont, PDFPage, PDFImage, rgb } from "pdf-lib";
 import { STICKER_PRINT_MM, type StickerVariant } from "@/lib/qr/sticker";
+import { singleStickerPosition, STICKER_PLACEMENT_TIPS } from "@/lib/qr/a4Sheet";
 
 /**
  * A4 printable sticker pack — a real PDF with physical units.
@@ -96,13 +97,14 @@ export function toWinAnsi(text: string): string {
 function drawInstructions(
   page: PDFPage,
   fonts: { bold: PDFFont; regular: PDFFont },
-  vehicleName: string
+  vehicleName: string,
+  title = "OwnerPing sticker pack"
 ): void {
   const { bold, regular } = fonts;
   const left = 15 * MM;
   let y = A4.hMm - 14 * MM;
 
-  page.drawText("OwnerPing sticker pack", {
+  page.drawText(title, {
     x: left,
     y,
     size: 16,
@@ -257,6 +259,74 @@ export async function buildA4StickerPackPdf(
   }
 
   drawPlacementGuide(page, { bold, regular });
+
+  return pdf.save();
+}
+
+/**
+ * A4 PDF with ONE sticker design at its real print size (the "Print" on a
+ * single design). Same instructions, crop marks and units as the pack; the
+ * sticker sits where singleStickerSheetSvg puts it.
+ */
+export async function buildA4SingleStickerPdf(
+  vehicleName: string,
+  variant: StickerVariant,
+  stickerPng: Uint8Array
+): Promise<Uint8Array> {
+  const mm = STICKER_PRINT_MM[variant];
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`OwnerPing sticker — ${vehicleName} — ${mm.label}`);
+  pdf.setSubject("Print at 100% / actual size");
+
+  const page = pdf.addPage([A4_POINTS.w, A4_POINTS.h]);
+  const bold = await pdf.embedFont("Helvetica-Bold");
+  const regular = await pdf.embedFont("Helvetica");
+  const fonts = { bold, regular };
+
+  drawInstructions(page, fonts, `${vehicleName.slice(0, 40)} · ${mm.label}`, "OwnerPing sticker");
+
+  const { xMm, yMm } = singleStickerPosition(variant);
+  const png = await pdf.embedPng(stickerPng);
+  await drawStickerWithMarks(pdf, page, png, variant, xMm, yMm);
+
+  const left = 15 * MM;
+  let y = (A4.hMm - yMm - mm.h - 14) * MM;
+  page.drawText("Place it here", { x: left, y, size: 12, font: bold, color: NAVY });
+  y -= 6 * MM;
+  STICKER_PLACEMENT_TIPS[variant].forEach((tip, i) => {
+    page.drawText(`${i + 1}. ${tip}`, { x: left, y, size: 9, font: regular, color: NAVY });
+    y -= 5 * MM;
+  });
+  page.drawText("Follow local vehicle and road-safety rules. Do not cover lights, plates, or sensors.", {
+    x: left,
+    y,
+    size: 8,
+    font: regular,
+    color: GREY,
+  });
+  y -= 10 * MM;
+
+  const boxH = 28 * MM;
+  page.drawRectangle({
+    x: left,
+    y: y - boxH,
+    width: (A4.wMm - 30) * MM,
+    height: boxH,
+    color: LIGHT,
+    borderColor: rgb(0.83, 0.86, 0.9),
+    borderWidth: 0.5,
+  });
+  let by = y - 7 * MM;
+  page.drawText("How a scan works", { x: left + 6 * MM, y: by, size: 10, font: bold, color: NAVY });
+  by -= 5.5 * MM;
+  for (const line of [
+    "A visitor scans the QR and opens the page in their phone browser. No app, no account.",
+    "They pick a reason and send a private message. Neither side sees a phone number.",
+    "If you regenerate this QR, reprint your stickers. This is not an emergency service.",
+  ]) {
+    page.drawText(line, { x: left + 6 * MM, y: by, size: 8, font: regular, color: NAVY });
+    by -= 4.6 * MM;
+  }
 
   return pdf.save();
 }

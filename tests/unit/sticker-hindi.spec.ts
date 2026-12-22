@@ -58,7 +58,8 @@ test.describe("Hindi + English sticker", () => {
       // No raw Devanagari as <text>: it would depend on the viewer's fonts.
       expect(hi.replace(/aria-label="[^"]*"/g, "")).not.toMatch(/[\u0900-\u097F]/);
       // Identical QR modules in both languages.
-      const modules = (svg: string) => svg.match(/<g transform="translate\([^)]*\)" fill="#0d1926">[\s\S]*?<\/g>/)?.[0];
+      const modules = (svg: string) => svg.match(/<g class="qr"[^>]*>[\s\S]*?<\/g>/)?.[0];
+      expect(modules(en)).toBeTruthy();
       expect(modules(hi)).toBe(modules(en));
       expect(hi).toContain(`viewBox="0 0 ${STICKER_SOURCE_PX[id].w} ${STICKER_SOURCE_PX[id].h}"`);
     });
@@ -97,10 +98,10 @@ test.describe("Hindi + English sticker", () => {
       const start = latin.indexOf("stream\n") + 7;
       return inflateSync(buf.subarray(start, latin.indexOf("endstream", start))).toString("latin1");
     };
-    // Outlines arrive as Bézier curves (c/v/y ops); the English sheet has none.
+    // Outlines arrive as Bézier curves (c/v/y ops). The round QR dots are
+    // curves too, so compare: Hindi adds 100+ on top of the English sheet.
     const curves = (s: string) => (s.match(/ [cvy]\n/g) || []).length;
-    expect(curves(content(enPdf))).toBe(0);
-    expect(curves(content(hiPdf))).toBeGreaterThan(100);
+    expect(curves(content(hiPdf))).toBeGreaterThan(curves(content(enPdf)) + 100);
   });
 
   test("A4 sticker pack passes the language to every design", () => {

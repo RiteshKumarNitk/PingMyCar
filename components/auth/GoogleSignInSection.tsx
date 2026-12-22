@@ -5,37 +5,42 @@ import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 
-function getGoogleAuthProblemMessage(error: unknown): string {
-  const message =
-    typeof error === "string"
-      ? error
-      : error && typeof error === "object" && "message" in error && typeof error.message === "string"
-        ? error.message
-        : "Google sign-in failed.";
+/**
+ * Turns a Better Auth / fetch error into a message that says what actually
+ * went wrong. The old version mapped "Invalid origin", rate limits and
+ * non-JSON 5xx pages all to the same "Google sign-in failed", which made
+ * real problems impossible to tell apart. Exported for tests.
+ */
+export function getGoogleAuthProblemMessage(error: unknown, origin?: string): string {
+  const obj = error && typeof error === "object" ? (error as Record<string, unknown>) : {};
+  const message = typeof error === "string" ? error : typeof obj.message === "string" ? obj.message : "";
+  const code = typeof obj.code === "string" ? obj.code : "";
+  const status = typeof obj.status === "number" ? obj.status : null;
+  const normalized = `${code} ${message}`.toLowerCase();
 
-  const normalized = message.toLowerCase();
-
+  if (code === "INVALID_ORIGIN" || normalized.includes("invalid origin")) {
+    return `Sign-in isn't allowed from this address${origin ? ` (${origin})` : ""}. Open the main site and try again. If this address should work, add it to AUTH_TRUSTED_ORIGINS on the server.`;
+  }
+  if (status === 429 || normalized.includes("too many")) {
+    return "Too many sign-in attempts. Wait a minute and try again.";
+  }
   if (normalized.includes("cancel") || normalized.includes("closed")) {
     return "Google sign-in was cancelled.";
   }
-
-  if (normalized.includes("fetch") || normalized.includes("network") || normalized.includes("failed to fetch")) {
-    return "Network error while signing in. Please try again.";
+  if (normalized.includes("failed to fetch") || normalized.includes("network")) {
+    return "Network error while signing in. Check your connection and try again.";
   }
-
-  if (normalized.includes("configuration") || normalized.includes("oauth") || normalized.includes("provider")) {
+  if (normalized.includes("provider") || normalized.includes("configuration") || normalized.includes("oauth")) {
     return "Google sign-in isn’t configured correctly on this deployment.";
   }
-
   if (normalized.includes("unauthorized") || normalized.includes("denied")) {
     return "Your account isn’t authorized to use Google sign-in.";
   }
-
-  if (normalized.includes("backend") || normalized.includes("server")) {
-    return "The backend rejected the Google login. Please try again.";
+  if (status !== null && status >= 500) {
+    return `The server had a problem (HTTP ${status}). Please try again in a moment.`;
   }
-
-  return "Google sign-in failed. Please try again.";
+  const detail = [status, code].filter(Boolean).join(" ");
+  return `Google sign-in failed${detail ? ` (${detail})` : ""}. Please try again.`;
 }
 
 /** Google's four-color "G", inline so no external image request is needed. */
@@ -109,7 +114,7 @@ export function GoogleSignInSection({ label = "Continue with Google" }: { label?
               };
 
               console.error("[auth] Google sign-in failed", errorPayload);
-              setError(getGoogleAuthProblemMessage(res.error));
+              setError(getGoogleAuthProblemMessage(res.error, window.location.origin));
               setLoading(false);
             }
           } catch (err: unknown) {
@@ -119,7 +124,7 @@ export function GoogleSignInSection({ label = "Continue with Google" }: { label?
               name: err instanceof Error ? err.name : "UnknownError",
               message: err instanceof Error ? err.message : "Unknown error",
             });
-            setError(getGoogleAuthProblemMessage(err));
+            setError(getGoogleAuthProblemMessage(err, window.location.origin));
             setLoading(false);
           }
         }}

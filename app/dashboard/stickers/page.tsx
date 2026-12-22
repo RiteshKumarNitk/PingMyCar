@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { Sticker, Check, Info } from "lucide-react";
+import { Sticker, Check, Info, Printer } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -11,8 +11,6 @@ import { StickerSvg } from "@/components/qr/StickerSvg";
 import { VehicleQrActions } from "@/components/vehicles/VehicleQrActions";
 import { STICKER_VARIANTS, stickerSvgMarkup } from "@/lib/qr/sticker";
 import { publicVehicleUrl, qrSvgMarkup } from "@/lib/qr";
-import { parseStickerLang } from "@/lib/qr/sticker-copy";
-import { StickerLangToggle } from "@/components/qr/StickerLangToggle";
 
 export const metadata = { title: "Stickers" };
 
@@ -22,10 +20,8 @@ const PLACEMENTS = [
   "Side window or helmet — round or arrow badge",
 ];
 
-export default async function StickersPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+export default async function StickersPage() {
   const session = await requireSession();
-  const lang = parseStickerLang((await searchParams).lang);
-  const langQuery = lang === "hi" ? "?lang=hi" : "";
   const vehicles = await prisma.vehicle.findMany({
     where: { ownerId: session.user.id },
     orderBy: { createdAt: "desc" },
@@ -55,12 +51,11 @@ export default async function StickersPage({ searchParams }: { searchParams: Pro
         />
       ) : (
         <div className="space-y-8">
-          <StickerLangToggle lang={lang} basePath="/dashboard/stickers" />
           {vehicles.map((vehicle) => {
             const publicUrl = publicVehicleUrl(vehicle.publicToken);
             const stickers = STICKER_VARIANTS.map((v) => ({
-              suffix: (v.id === "square" ? "sticker" : `sticker-${v.id}`) + (lang === "hi" ? "-hi" : ""),
-              svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type, lang),
+              suffix: v.id === "square" ? "sticker" : `sticker-${v.id}`,
+              svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type),
               label: v.id === "square" ? "Download Sticker" : `Download ${v.label}`,
             }));
             return (
@@ -84,7 +79,6 @@ export default async function StickersPage({ searchParams }: { searchParams: Pro
                             publicUrl={publicUrl}
                             variant={v.id}
                             vehicleType={vehicle.type}
-                            lang={lang}
                             className={
                               v.id === "wide" || v.id === "plate" ? "w-full max-w-none" : "w-44 max-w-none"
                             }
@@ -92,6 +86,12 @@ export default async function StickersPage({ searchParams }: { searchParams: Pro
                         </div>
                         <p className="text-center text-xs font-medium">{v.label}</p>
                         <p className="text-center text-xs text-muted-foreground">{v.placement}</p>
+                        <Button asChild variant="outline" size="sm" className="w-full">
+                          <Link href={`/print/${vehicle.id}?design=${v.id}`} aria-label={`Print ${v.label}`}>
+                            <Printer aria-hidden />
+                            Print
+                          </Link>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -101,8 +101,8 @@ export default async function StickersPage({ searchParams }: { searchParams: Pro
                     stickers={stickers}
                   />
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button asChild className="flex-1">
-                      <Link href={`/print/${vehicle.id}${langQuery}`}>Print A4 sticker pack</Link>
+                    <Button asChild variant="outline" className="flex-1">
+                      <Link href={`/print/${vehicle.id}`}>Print all 5 (A4 sticker pack)</Link>
                     </Button>
                     <Button asChild variant="ghost" size="sm" className="flex-1">
                       <Link href={`/dashboard/vehicles/${vehicle.id}/qr`}>Open QR page</Link>

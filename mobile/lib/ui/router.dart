@@ -14,6 +14,7 @@ import 'screens/contact_profile_screen.dart';
 import 'screens/stickers_screen.dart';
 import 'screens/sticker_designer_screen.dart';
 import 'screens/sticker_preview_screen.dart';
+import 'stickers/sticker_designs.dart';
 import 'screens/profile_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/settings/notifications_screen.dart';
@@ -177,11 +178,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         routes: [
           GoRoute(
-            // Server-generated vector A4 sheet (all five designs, actual size).
+            // A4 sheet with only the chosen design (?design=), at actual
+            // size. Without a design: the server's vector A4 sheet.
             path: 'print',
             builder: (context, state) => StickerPreviewScreen(
               vehicleId: state.pathParameters['vehicleId']!,
-              hindi: state.uri.queryParameters['lang'] == 'hi',
+              design: StickerVariant.values.asNameMap()[state.uri.queryParameters['design']],
             ),
           ),
         ],

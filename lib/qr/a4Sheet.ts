@@ -105,6 +105,82 @@ ${stickers}
 </svg>`;
 }
 
+/** Where each design goes and how to apply it (single-sticker sheet). */
+export const STICKER_PLACEMENT_TIPS: Record<StickerVariant, string[]> = {
+  square: [
+    "Rear windshield, inside the glass, facing outward.",
+    "Keep it clear of the wiper sweep and tinted bands.",
+  ],
+  wide: [
+    "Rear bumper or boot lid, readable from behind the vehicle.",
+    "Clean and dry the surface first; press out air bubbles from the centre.",
+  ],
+  plate: [
+    "Plate surround or bumper next to the plate, never on the plate itself.",
+    "Clean and dry the surface first; press out air bubbles from the centre.",
+  ],
+  round: [
+    "Side window, helmet or scooter body, scannable from the next space.",
+    "Curved surfaces: apply from the centre outward.",
+  ],
+  arrow: [
+    "Side window or near the door handle, pointing at where people stand.",
+    "Curved surfaces: apply from the centre outward.",
+  ],
+};
+
+/**
+ * Top-left of the sticker on the single-sticker sheet (mm). Centred
+ * horizontally; exported so the scannability test crops the same spot.
+ */
+export function singleStickerPosition(variant: StickerVariant): { xMm: number; yMm: number } {
+  const mm = STICKER_PRINT_MM[variant];
+  return { xMm: Math.round(((210 - mm.w) / 2) * 100) / 100, yMm: 52 };
+}
+
+/**
+ * A4 sheet with ONE sticker design at its real print size: what "Print"
+ * on a single design produces (the 5-design pack stays available as
+ * a4StickerSheetSvg).
+ */
+export function singleStickerSheetSvg(
+  publicUrl: string,
+  vehicleName: string,
+  variant: StickerVariant,
+  vehicleType?: VehicleType | null,
+  lang: StickerLang = "en"
+): string {
+  const mm = STICKER_PRINT_MM[variant];
+  const { xMm, yMm } = singleStickerPosition(variant);
+  const sticker = embedSticker(stickerSvgMarkup(publicUrl, variant, vehicleType, lang), variant, xMm, yMm);
+  const below = yMm + mm.h + 10;
+  const tips = STICKER_PLACEMENT_TIPS[variant]
+    .map((t, i) => `<text x="15" y="${below + 18 + i * 6}" font-family="${FONT}" font-size="3" fill="#333">${i + 1}. ${escapeXml(t)}</text>`)
+    .join("\n  ");
+  const box = below + 36;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+  <rect width="210" height="297" fill="#ffffff"/>
+  <text x="15" y="16" font-family="${FONT}" font-size="5.5" font-weight="800" fill="#0d1926">OwnerPing sticker</text>
+  <text x="15" y="23" font-family="${FONT}" font-size="3.4" fill="#0d1926">${escapeXml(vehicleName)} · ${escapeXml(mm.label)}</text>
+  <text x="15" y="29" font-family="${FONT}" font-size="3.2" font-weight="700" fill="#2563eb">PRINT AT 100% / ACTUAL SIZE. Do not “fit to page”.</text>
+  <text x="15" y="35" font-family="${FONT}" font-size="3" fill="#555">Cut on the dashed vinyl edge. Crop marks show the finished size: ${mm.w} × ${mm.h} mm.</text>
+
+  ${sticker}
+
+  <line x1="15" y1="${below}" x2="195" y2="${below}" stroke="#ddd" stroke-width="0.3"/>
+  <text x="15" y="${below + 9}" font-family="${FONT}" font-size="4" font-weight="800" fill="#0d1926">Place it here</text>
+  ${tips}
+  <text x="15" y="${below + 30}" font-family="${FONT}" font-size="3" fill="#555">Follow local vehicle and road-safety rules. Do not cover lights, plates, or sensors.</text>
+
+  <rect x="15" y="${box}" width="180" height="34" rx="3" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="0.3"/>
+  <text x="21" y="${box + 9}" font-family="${FONT}" font-size="3.4" font-weight="700" fill="#0d1926">How a scan works</text>
+  <text x="21" y="${box + 16}" font-family="${FONT}" font-size="3" fill="#333">A visitor opens the QR in their phone browser. No app. No phone number is shown.</text>
+  <text x="21" y="${box + 22}" font-family="${FONT}" font-size="3" fill="#333">They pick a reason and send a private message. You reply from OwnerPing.</text>
+  <text x="21" y="${box + 28}" font-family="${FONT}" font-size="2.8" fill="#666">If you regenerate this QR, reprint your stickers. Not an emergency service.</text>
+</svg>`;
+}
+
 function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

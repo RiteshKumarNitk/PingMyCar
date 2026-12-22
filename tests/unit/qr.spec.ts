@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { qrSvgMarkup } from "@/lib/qr/matrix";
+import { qrSvgMarkup } from "@/lib/qr/style";
 
 test.describe("qrSvgMarkup", () => {
   test("produces an SVG that scales to its container (no fixed pixel width/height)", () => {

@@ -144,7 +144,7 @@ Verification (Better Auth tokens + guest sessions)
 
 ## 6. Mobile client (consumer of the API)
 
-`mobile/` is a Flutter app. `mobile/lib/repositories/repositories.dart` is the single API consumer. Endpoints it uses: `auth/get-session`, `auth/sign-in/social`, `auth/sign-out`, `guest/session`, `guest/*`, `account`, `dashboard/summary`, `vehicles` (+ `:id`, `qr.png`, `sticker-a4[?lang=hi]`), `messages`, `conversations/:id` (+ `read`, `report`, `reply`, `block`, DELETE), `devices/mobile`. **Any contract change to these endpoints must stay backward compatible with released app builds.**
+`mobile/` is a Flutter app. `mobile/lib/repositories/repositories.dart` is the single API consumer. Endpoints it uses: `auth/get-session`, `auth/sign-in/social`, `auth/sign-out`, `guest/session`, `guest/*`, `account`, `dashboard/summary`, `vehicles` (+ `:id`, `qr.png`, `sticker-a4` (print screen without a design; the single-design print is built on the device)), `messages`, `conversations/:id` (+ `read`, `report`, `reply`, `block`, DELETE), `devices/mobile`. **Any contract change to these endpoints must stay backward compatible with released app builds.**
 
 ## 7. Architecture assessment
 

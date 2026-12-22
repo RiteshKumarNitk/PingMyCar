@@ -1,4 +1,4 @@
-import { qrSvgMarkup } from "@/lib/qr/matrix";
+import { qrSvgMarkup } from "@/lib/qr/style";
 
 /**
  * Renders a vehicle QR code inline. Server component — the SVG markup is

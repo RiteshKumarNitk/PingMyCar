@@ -101,24 +101,44 @@ test.describe("dashboard artifacts", () => {
     expect(stickerBody).toContain("SCAN TO MESSAGE");
   });
 
-  test("Hindi + English sticker: the language switch, the sticker download and the A4 PDF", async ({ page }) => {
+  test("Print on one design prints only that sticker; the pack stays available", async ({ page }) => {
     await page.goto("/dashboard/stickers");
-    await page.getByRole("navigation", { name: "Sticker language" }).getByRole("link", { name: /English/ }).last().click();
-    await expect(page).toHaveURL(/\/dashboard\/stickers\?lang=hi$/);
-    // Hindi is drawn as outlines; the text rides along in aria-label.
-    await expect(page.locator('path[aria-label="मालिक से बात करनी है?"]').first()).toBeAttached();
-    await expect(page.locator("a[aria-current=page]", { hasText: "English" })).toContainText("हिंदी");
+    // English only in the UI: no language switch any more.
+    await expect(page.getByRole("navigation", { name: "Sticker language" })).toHaveCount(0);
+    await expect(page.locator("path[aria-label]")).toHaveCount(0);
 
-    const stickerDownload = page.waitForEvent("download", { timeout: 30_000 });
-    await page.click('button:has-text("Download Sticker")');
-    const sticker = await stickerDownload;
-    expect(sticker.suggestedFilename()).toMatch(/-sticker-hi\.svg$/);
-    const body = await import("fs/promises").then(async (fs) => fs.readFile((await sticker.path())!, "utf8"));
-    expect(body).toContain('aria-label="स्कैन करके मैसेज करें"');
-    expect(body).toContain("SCAN TO MESSAGE");
+    await page.getByRole("link", { name: "Print Round badge" }).click();
+    await expect(page).toHaveURL(/\/print\/[^/?]+\?design=round$/);
+    const sheet = page.locator('[data-print-sheet="round"]');
+    await expect(sheet).toBeVisible();
+    // Exactly one sticker (one QR) on the sheet, at its real size.
+    await expect(sheet.locator("g.qr")).toHaveCount(1);
+    await expect(sheet).toContainText("Round badge · Ø50 mm");
 
-    // The print link keeps the language; the A4 PDF honours ?lang=hi.
-    await expect(page.getByRole("link", { name: "Print A4 sticker pack" })).toHaveAttribute("href", /\?lang=hi$/);
+    const download = page.waitForEvent("download", { timeout: 60_000 });
+    await page.getByRole("button", { name: "Download A4 PDF" }).click();
+    const pdf = await download;
+    expect(pdf.suggestedFilename()).toMatch(/-sticker-round-a4\.pdf$/);
+    const bytes = await import("fs/promises").then(async (fs) => fs.readFile((await pdf.path())!));
+    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(bytes.toString("latin1").match(/\/Subtype\s*\/Image/g)).toHaveLength(1);
+
+    // The full pack is one click away and still has all five designs.
+    await page.getByRole("link", { name: "All 5 (sticker pack)" }).click();
+    await expect(page.locator('[data-print-sheet="pack"] g.qr')).toHaveCount(5);
+    await expect(page.getByRole("button", { name: "Print sticker pack" })).toBeVisible();
+
+    // An unknown design falls back to the pack rather than failing.
+    const id = page.url().match(/\/print\/([^/?]+)/)![1];
+    await page.goto(`/print/${id}?design=nope`);
+    await expect(page.locator('[data-print-sheet="pack"]')).toBeVisible();
+
+    // The QR page's sticker button prints only that (square) sticker.
+    await page.goto(`/dashboard/vehicles/${id}/qr`);
+    await expect(page.getByRole("link", { name: "Print this sticker" })).toHaveAttribute("href", `/print/${id}?design=square`);
+  });
+
+  test("sticker-a4 API still serves the Hindi + English sheet for ?lang=hi (API only, not in the UI)", async ({ page }) => {
     const vehicles = await (await page.request.get("/api/vehicles")).json();
     const id = (vehicles.vehicles ?? vehicles)[0].id as string;
     const hi = await page.request.get(`/api/vehicles/${id}/sticker-a4?lang=hi`);

@@ -5,7 +5,8 @@ import { updateVehicleSchema, createVehicleSchema } from "@/lib/validation/vehic
 import { parseLimit, parsePage } from "@/lib/api/pagination";
 import { isLikelyBot } from "@/lib/qr/scanAnalytics";
 import { crossOriginRejection } from "@/lib/api/http";
-import { qrMatrix, qrSvgMarkup } from "@/lib/qr/matrix";
+import { qrMatrix } from "@/lib/qr/matrix";
+import { qrSvgMarkup } from "@/lib/qr/style";
 
 /**
  * Regression tests for the 2026-12 audit fixes (see docs/IMPROVEMENT_ROADMAP.md).

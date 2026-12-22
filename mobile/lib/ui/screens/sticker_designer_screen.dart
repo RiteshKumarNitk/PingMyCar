@@ -17,8 +17,8 @@ import '../stickers/sticker_designs.dart';
 /// The designs are native ports of the website's (lib/qr/sticker.ts) and the
 /// QR encodes the website's exact URL (public vehicle URL + `?s=<design>`).
 /// Download / Share export the selected design as a 300-dpi PNG drawn from
-/// the same vector painter; Print opens the existing server-generated vector
-/// A4 sheet (all five designs, actual size).
+/// the same vector painter; Print puts only the selected design on an A4
+/// sheet at its real size (sticker_print_pdf.dart).
 class StickerDesignerScreen extends ConsumerStatefulWidget {
   const StickerDesignerScreen({super.key, required this.vehicleId, this.initialDesign});
 
@@ -36,7 +36,6 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
     (v) => v.name == widget.initialDesign,
     orElse: () => StickerVariant.square,
   );
-  StickerLang _lang = StickerLang.en;
   bool _saving = false;
   bool _sharing = false;
 
@@ -69,10 +68,8 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
       publicUrl: _publicUrl,
       vehicleType: v.type,
       fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-      lang: _lang,
     );
-    final suffix = _lang == StickerLang.hi ? '-hi' : '';
-    final file = File('${dir.path}/ownerping-sticker-${_design.name}-${v.publicToken}$suffix.png');
+    final file = File('${dir.path}/ownerping-sticker-${_design.name}-${v.publicToken}.png');
     await file.writeAsBytes(bytes, flush: true);
     return file;
   }
@@ -187,16 +184,6 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
         // Design selector
         Semantics(header: true, child: Text('Choose sticker design', style: t.titleMedium)),
         const SizedBox(height: Space.sm),
-        // Sticker language, like the website's English / हिंदी + English switch.
-        SegmentedButton<StickerLang>(
-          segments: [
-            for (final l in StickerLang.values) ButtonSegment(value: l, label: Text(l.label)),
-          ],
-          selected: {_lang},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _lang = s.first),
-        ),
-        const SizedBox(height: Space.sm),
         SizedBox(
           height: 150,
           child: ListView.separated(
@@ -209,7 +196,6 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
                 variant: variant,
                 publicUrl: _publicUrl,
                 vehicleType: v.type,
-                lang: _lang,
                 selected: variant == _design,
                 onTap: () => setState(() => _design = variant),
               );
@@ -230,9 +216,9 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
             child: AnimatedSwitcher(
               duration: Motion.of(context, Motion.medium),
               child: SizedBox(
-                key: ValueKey((_design, _lang)),
+                key: ValueKey(_design),
                 width: previewW,
-                child: StickerView(variant: _design, publicUrl: _publicUrl, vehicleType: v.type, lang: _lang),
+                child: StickerView(variant: _design, publicUrl: _publicUrl, vehicleType: v.type),
               ),
             ),
           ),
@@ -264,17 +250,17 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
             Expanded(
               child: AppButton(
                 label: 'Print',
-                semanticLabel: 'Print the A4 sticker sheet',
+                semanticLabel: 'Print the ${spec.label} on A4',
                 icon: Icons.print_outlined,
                 variant: AppButtonVariant.secondary,
                 compact: true,
-                onPressed: () => context.push('/stickers/${v.id}/print${_lang == StickerLang.hi ? '?lang=hi' : ''}'),
+                onPressed: () => context.push('/stickers/${v.id}/print?design=${_design.name}'),
               ),
             ),
           ],
         ),
         const SizedBox(height: Space.md),
-        const PrivacyLabel('Print uses the A4 sheet with all five designs at actual size.', icon: Icons.straighten_outlined, center: true),
+        PrivacyLabel('Print puts only this ${spec.label.toLowerCase()} on A4, at ${spec.sizeLabel}.', icon: Icons.straighten_outlined, center: true),
       ],
     );
   }
@@ -285,7 +271,6 @@ class _DesignTile extends StatelessWidget {
     required this.variant,
     required this.publicUrl,
     required this.vehicleType,
-    required this.lang,
     required this.selected,
     required this.onTap,
   });
@@ -293,7 +278,6 @@ class _DesignTile extends StatelessWidget {
   final StickerVariant variant;
   final String publicUrl;
   final String? vehicleType;
-  final StickerLang lang;
   final bool selected;
   final VoidCallback onTap;
 
@@ -327,7 +311,7 @@ class _DesignTile extends StatelessWidget {
                     fit: BoxFit.contain,
                     child: SizedBox(
                       width: spec.aspect >= 1 ? 96 : 96 * spec.aspect * 1.4,
-                      child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, lang: lang, shadow: false),
+                      child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, shadow: false),
                     ),
                   ),
                 ),

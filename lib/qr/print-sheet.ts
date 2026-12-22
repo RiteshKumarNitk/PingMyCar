@@ -1,4 +1,4 @@
-import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
+import { qrShapes, qrStyledPaths, QR_EYE, QR_INK } from "@/lib/qr/style";
 import { STICKER_COPY, type StickerLang } from "@/lib/qr/sticker-copy";
 import type { HindiLine } from "@/lib/qr/hindi-glyphs";
 import { hindiSvgPath } from "@/lib/qr/hindi-text";
@@ -57,8 +57,8 @@ export type SheetLayout = {
   widthMm: number;
   heightMm: number;
   sticker: { xMm: number; yMm: number; wMm: number; hMm: number };
-  /** Filled QR modules inside the sticker, in sheet mm. */
-  modules: { xMm: number; yMm: number; sizeMm: number }[];
+  /** The QR inside the sticker: top-left and module size in sheet mm. */
+  qr: { url: string; xMm: number; yMm: number; cellMm: number; size: number };
   /** Crop-mark line segments, in sheet mm (from → to). */
   marks: { from: [number, number]; to: [number, number] }[];
   texts: SheetText[];
@@ -80,16 +80,8 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string, lang: S
   const qrX = STICKER_X_MM + MM(QR_PANEL_X + 12);
   const qrY = STICKER_Y_MM + MM(QR_PANEL_Y + 12);
 
-  // PF-06: encode once (this previously re-encoded inside the module loop).
-  const { size, data } = qrMatrix(publicUrl);
-  const cell = qrInner / size;
-  const modules: SheetLayout["modules"] = [];
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (!data[r * size + c]) continue;
-      modules.push({ xMm: qrX + c * cell, yMm: qrY + r * cell, sizeMm: cell });
-    }
-  }
+  const { size } = qrShapes(publicUrl);
+  const qr = { url: publicUrl, xMm: qrX, yMm: qrY, cellMm: qrInner / size, size };
 
   const tick = 5;
   const off = 3;
@@ -160,7 +152,7 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string, lang: S
     widthMm: SHEET_WIDTH_MM,
     heightMm: SHEET_HEIGHT_MM,
     sticker: { xMm: STICKER_X_MM, yMm: STICKER_Y_MM, wMm: STICKER_W_MM, hMm: STICKER_H_MM },
-    modules,
+    qr,
     marks,
     texts,
     hindi,
@@ -175,9 +167,8 @@ export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string, lan
   const rgb = (c: [number, number, number]) =>
     `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
 
-  const moduleRects = s.modules
-    .map((m) => `<rect x="${m.xMm.toFixed(2)}" y="${m.yMm.toFixed(2)}" width="${m.sizeMm.toFixed(2)}" height="${m.sizeMm.toFixed(2)}"/>`)
-    .join("");
+  const qrPaths = qrStyledPaths(s.qr.url, 1);
+  const qrMarkup = `<g class="qr" transform="translate(${s.qr.xMm.toFixed(3)} ${s.qr.yMm.toFixed(3)}) scale(${s.qr.cellMm.toFixed(5)})"><path fill="${QR_INK}" d="${qrPaths.ink}"/><path fill="${QR_EYE}" d="${qrPaths.eyes}"/></g>`;
 
   const markLines = s.marks
     .map((m) => `<line x1="${m.from[0]}" y1="${m.from[1]}" x2="${m.to[0]}" y2="${m.to[1]}" stroke="${rgb(NAVY)}" stroke-width="0.3"/>`)
@@ -217,7 +208,7 @@ export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string, lan
   return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 ${SHEET_WIDTH_MM} ${SHEET_HEIGHT_MM}">
   <rect width="${SHEET_WIDTH_MM}" height="${SHEET_HEIGHT_MM}" fill="#ffffff"/>
   <rect x="${lightBlueBoxX}" y="${lightBlueBoxY}" width="${lightBlueBoxW}" height="${lightBlueBoxH}" rx="${MM(16)}" fill="#e8effc"/>
-  <g fill="${rgb(NAVY)}">${moduleRects}</g>
+  ${qrMarkup}
   ${markLines}
   ${ruleLines}
   ${texts}

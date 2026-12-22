@@ -7,10 +7,10 @@ import { vehicleFileName } from "@/lib/qr/download";
 import type { StickerVariant } from "@/lib/qr/sticker";
 
 /**
- * A4 print-pack actions. Rasterizes each sticker SVG to a high-DPI PNG in
- * the browser (same markup as the dashboard preview), then assembles the
- * real A4 PDF server-side in the browser via pdf-lib — physical mm units,
- * vector crop marks, and print instructions.
+ * A4 print actions, for the full pack or (with `design`) one sticker.
+ * Rasterizes each sticker SVG to a high-DPI PNG in the browser (same markup
+ * as the dashboard preview), then assembles the real A4 PDF in the browser
+ * via pdf-lib — physical mm units, vector crop marks, print instructions.
  */
 
 /** Rasterize an SVG string to PNG bytes at a given pixel width. */
@@ -44,13 +44,13 @@ async function svgToPngBytes(svgMarkup: string, widthPx: number): Promise<Uint8A
 export function PrintPackActions({
   vehicleName,
   stickerSvgs,
-  fileSuffix = "",
+  design,
 }: {
   vehicleName: string;
-  /** Appended to the download's file name only (e.g. "-hi"). */
-  fileSuffix?: string;
   /** Full sticker SVG markup per variant, from stickerSvgMarkup. */
   stickerSvgs: { variant: StickerVariant; svg: string }[];
+  /** Print only this design (one sticker on the A4 page). */
+  design?: StickerVariant;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,23 +61,31 @@ export function PrintPackActions({
     try {
       // PF-07: pdf-lib (and the sticker/QR modules) load only when the owner
       // actually asks for a PDF, keeping them out of the page's first load.
-      const [{ buildA4StickerPackPdf }, { STICKER_PRINT_MM }] = await Promise.all([
+      const [{ buildA4StickerPackPdf, buildA4SingleStickerPdf }, { STICKER_PRINT_MM }] = await Promise.all([
         import("@/lib/qr/a4Pdf"),
         import("@/lib/qr/sticker"),
       ]);
-      // High DPI: 50 mm at ~600 px ≈ 300 DPI — crisp QR modules on paper.
+      // High DPI: 12 px/mm ≈ 300 DPI — crisp QR dots on paper. A single
+      // sticker gets 24 px/mm (≈ 600 DPI); it is one image, so size is fine.
+      const pxPerMm = design ? 24 : 12;
       const stickerPngs = await Promise.all(
-        stickerSvgs.map(async ({ variant, svg }) => ({
-          variant,
-          bytes: await svgToPngBytes(svg, Math.round(STICKER_PRINT_MM[variant].w * 12)),
-        }))
+        stickerSvgs
+          .filter(({ variant }) => !design || variant === design)
+          .map(async ({ variant, svg }) => ({
+            variant,
+            bytes: await svgToPngBytes(svg, Math.round(STICKER_PRINT_MM[variant].w * pxPerMm)),
+          }))
       );
-      const pdfBytes = await buildA4StickerPackPdf(vehicleName, stickerPngs);
+      const single = design ? stickerPngs.find((s) => s.variant === design) : undefined;
+      if (design && !single) throw new Error("That sticker design isn't available.");
+      const pdfBytes = single
+        ? await buildA4SingleStickerPdf(vehicleName, single.variant, single.bytes)
+        : await buildA4StickerPackPdf(vehicleName, stickerPngs);
       const blob = new Blob([pdfBytes as BlobPart], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${vehicleFileName(vehicleName, `a4-sticker-pack${fileSuffix}`)}.pdf`;
+      a.download = `${vehicleFileName(vehicleName, design ? `sticker-${design}-a4` : "a4-sticker-pack")}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -93,7 +101,7 @@ export function PrintPackActions({
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" onClick={() => window.print()}>
         <Printer className="h-4 w-4" aria-hidden />
-        Preview Print Layout
+        {design ? "Print this sticker" : "Print sticker pack"}
       </Button>
       <Button type="button" variant="outline" onClick={downloadPdf} disabled={pending}>
         {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}

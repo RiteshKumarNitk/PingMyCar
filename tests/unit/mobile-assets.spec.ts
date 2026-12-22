@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { qrPngBuffer } from "../../lib/qr/png";
 import { stickerPrintSheetPdf } from "../../lib/qr/print-sheet-pdf";
 import { stickerPrintSheetSvg } from "../../lib/qr/print-sheet";
+import { qrShapes } from "../../lib/qr/style";
 import { publicVehicleUrl } from "../../lib/security/tokens";
 
 const token = "K7M3PQ9X";
@@ -51,10 +52,12 @@ test("A4 print sheet PDF is a real, page-exact PDF", async () => {
   expect(content).toMatch(/841\.88|841\.89/);
   // Text (title, instructions, guide) exists.
   expect(/T[jJ]/.test(content)).toBe(true);
-  // pdf-lib draws each QR module as a closed path with a fill op (f);
-  // 150+ fills means the real QR modules are in there as vectors.
-  const fillOps = (content.match(/\bf\b/g) || []).length;
-  expect(fillOps).toBeGreaterThan(150);
+  // The QR is vector: each round data dot becomes four Bézier curves
+  // (c/v/y ops), so a real QR (~300 dots for this URL) gives hundreds.
+  const dots = qrShapes(url).dots.length;
+  expect(dots).toBeGreaterThan(150);
+  const curves = (content.match(/ [cvy]\n/g) || []).length;
+  expect(curves).toBeGreaterThanOrEqual(dots * 4);
 });
 
 test("A4 sheet contains print instructions and vehicle name", async () => {
@@ -77,9 +80,12 @@ test("A4 sheet viewBox is exactly A4 millimetres", async () => {
 
 test("A4 sheet embeds the real QR modules (not a placeholder)", async () => {
   const svg = stickerPrintSheetSvg(url, "Honda City");
-  // A real QR has ~200+ filled modules for this URL; each is a <rect>.
-  const rects = svg.match(/<rect /g)?.length ?? 0;
-  expect(rects).toBeGreaterThan(150);
+  // A real QR has ~300 dark data modules for this URL; each is one round
+  // dot (one subpath) inside the QR group.
+  const qr = svg.match(/<g class="qr"[\s\S]*?<\/g>/)?.[0] ?? "";
+  const dots = qrShapes(url).dots.length;
+  expect(dots).toBeGreaterThan(150);
+  expect((qr.match(/M/g) || []).length).toBeGreaterThanOrEqual(dots);
 });
 
 test("A4 sheet PDF survives a non-Latin vehicle name and fits the sticker text inside the sheet", async () => {
