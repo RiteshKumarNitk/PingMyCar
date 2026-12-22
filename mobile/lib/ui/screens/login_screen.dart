@@ -51,7 +51,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ? e.message
             : e is Exception && e.toString().startsWith('Exception: ')
                 ? e.toString().substring(11)
-                : 'Sign-in failed. Please try again.';
+                : 'Sign-in failed (${e.runtimeType}). Please try again.';
       });
     }
   }

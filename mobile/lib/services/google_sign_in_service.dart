@@ -41,7 +41,12 @@ class GoogleSignInService {
     if (account == null) {
       throw Exception('Google sign-in was cancelled.');
     }
-    final auth = await account.authentication;
+    final GoogleSignInAuthentication auth;
+    try {
+      auth = await account.authentication;
+    } on PlatformException catch (e) {
+      throw Exception(googleSignInErrorMessage(e));
+    }
     final idToken = auth.idToken;
     if (idToken == null || idToken.isEmpty) {
       throw Exception(
@@ -72,15 +77,25 @@ class GoogleSignInService {
 /// key). Add that SHA-1 in Google Cloud Console → Credentials.
 String googleSignInErrorMessage(PlatformException e) {
   final detail = '${e.code} ${e.message ?? ''}';
-  if (detail.contains('ApiException: 10') || detail.contains('DEVELOPER_ERROR')) {
+  // Google Play services status code (ApiException: <n>), shown on screen so
+  // a failure can be diagnosed from a screenshot.
+  final status = RegExp(r'ApiException: (\d+)').firstMatch(detail)?.group(1);
+  final ref = status == null ? e.code : '${e.code}, code $status';
+  if (status == '10' || detail.contains('DEVELOPER_ERROR')) {
     return "Google sign-in isn't set up for this version of the app yet (code 10). "
         "The app's signing certificate must be registered with Google. Please try again later.";
   }
-  if (e.code == 'network_error' || detail.contains('ApiException: 7')) {
+  if (e.code == 'network_error' || status == '7') {
     return "You're offline. Check your connection and try again.";
   }
-  if (e.code == 'sign_in_canceled' || detail.contains('ApiException: 12501')) {
+  if (e.code == 'sign_in_canceled' || status == '12501') {
     return 'Google sign-in was cancelled.';
   }
-  return 'Google sign-in failed (${e.code}). Please try again.';
+  if (status == '12500') {
+    // SIGN_IN_FAILED: typically the OAuth consent screen (app name, support
+    // email) is incomplete, or it is in Testing and this account isn't a
+    // test user, or Google Play services needs an update.
+    return 'Google rejected the sign-in (code 12500). Please try again later.';
+  }
+  return 'Google sign-in failed ($ref). Please try again.';
 }

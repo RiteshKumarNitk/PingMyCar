@@ -26,6 +26,9 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 **Fixed: Google sign-in errors said nothing useful (web)**
 - "Continue with Google" showed "Google sign-in failed. Please try again." for several different problems: an untrusted origin (`403 INVALID_ORIGIN`), rate limiting (429), and 5xx responses without a JSON body. It now says which one it is: the untrusted address and how to allow it, "too many attempts", "server problem (HTTP 5xx)", or the status and code for anything else (`components/auth/GoogleSignInSection.tsx`, `tests/unit/google-signin-errors.spec.ts`). Reproduced locally: from `127.0.0.1:3200` (not trusted) the button now shows the address; from the configured origin it goes to Google as before.
 
+**Mobile: release signing**
+- Created a Play upload keystore (PKCS12, RSA 4096, alias `upload`) outside the repo, with `mobile/android/key.properties` pointing to it (git-ignored; the existing Gradle config picks it up). Added `google-services.json` (Firebase project `pingmycar-da11d`, git-ignored). Release APK/AAB builds are now upload-signed with push enabled. Signing and backup steps are in DEVELOPMENT_GUIDE → Mobile app.
+
 **Testing**
 - New: `tests/unit/single-sticker-print.spec.ts`; scan tests for the single-sticker sheet (all five designs), the plain QR SVG at 3, 6 and 12 px per module, and the QR PNG; an E2E test that Print on one design prints only that sticker (one QR on the sheet, one image in the PDF) and the pack still has five; `mobile/test/sticker_print_test.dart` (QR style constants, alignment centres, dots match the matrix, single-sticker PDF).
 - Updated for round dots: `tests/unit/mobile-assets.spec.ts` (counts curves instead of module rectangles), `tests/unit/sticker-hindi.spec.ts`, `tests/e2e/csp.spec.ts` (English pages plus `?design=plate`).

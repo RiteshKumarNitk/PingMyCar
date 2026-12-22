@@ -12,4 +12,16 @@ void main() {
     expect(googleSignInErrorMessage(PlatformException(code: 'network_error')), contains('offline'));
     expect(googleSignInErrorMessage(PlatformException(code: 'sign_in_canceled')), contains('cancelled'));
   });
+
+  test('the Play services code is shown, and 12500 has its own message', () {
+    expect(
+      googleSignInErrorMessage(PlatformException(code: 'sign_in_failed', message: 'com.google.android.gms.common.api.ApiException: 12500: ')),
+      contains('code 12500'),
+    );
+    expect(
+      googleSignInErrorMessage(PlatformException(code: 'sign_in_failed', message: 'com.google.android.gms.common.api.ApiException: 8: ')),
+      'Google sign-in failed (sign_in_failed, code 8). Please try again.',
+    );
+    expect(googleSignInErrorMessage(PlatformException(code: 'failed_to_recover_auth')), contains('(failed_to_recover_auth)'));
+  });
 }
