@@ -49,7 +49,7 @@ export default async function VehiclesPage() {
           ctaHref="/dashboard/vehicles/new"
         />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="stagger grid gap-4 lg:grid-cols-2">
           {vehicles.map((vehicle) => {
             const lastMessage = lastMessages.get(vehicle.id);
             const count = vehicle._count.conversations;

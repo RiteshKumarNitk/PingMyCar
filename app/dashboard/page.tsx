@@ -154,7 +154,7 @@ export default async function DashboardPage() {
               />
             </div>
           ) : (
-            <ul className="surface mt-3 divide-y divide-border overflow-hidden">
+            <ul className="stagger surface mt-3 divide-y divide-border overflow-hidden">
               {recentConversations.map((c) => {
                 const last = c.messages[0];
                 const unread = unreadIds.has(c.id);
@@ -215,7 +215,7 @@ export default async function DashboardPage() {
               />
             </div>
           ) : (
-            <ul className="mt-3 space-y-2.5">
+            <ul className="stagger mt-3 space-y-2.5">
               {vehicles.slice(0, 4).map((vehicle) => (
                 <li key={vehicle.id} className="surface flex items-center gap-3 p-3.5">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">

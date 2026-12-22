@@ -18,6 +18,11 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
   ({Map<String, int> total, Map<String, int> unread, bool partial})? _counts;
   Object? _error;
 
+  /// Vehicle ids already on screen: only the first list (staggered) and
+  /// newly added vehicles enter; refreshes and scrolling stay still.
+  final _shown = <String>{};
+  bool _stagger = true;
+
   @override
   void initState() {
     super.initState();
@@ -108,15 +113,22 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
                     itemBuilder: (context, i) {
                       final v = vehicles[i];
-                      return VehicleCard(
-                        vehicle: v,
-                        conversationCount: counts == null ? null : (counts.total[v.id] ?? 0),
-                        unreadCount: counts?.unread[v.id] ?? 0,
-                        countIsPartial: counts?.partial ?? false,
-                        onView: () => _open('/vehicles/${v.id}'),
-                        onQr: () => _open('/vehicles/${v.id}/qr'),
-                        onMessages: () => context.go('/messages?vehicle=${v.id}'),
-                        onEdit: () => _open('/vehicles/${v.id}/edit'),
+                      final isNew = _shown.add(v.id);
+                      if (_stagger) WidgetsBinding.instance.addPostFrameCallback((_) => _stagger = false);
+                      return EnterMotion(
+                        key: ValueKey(v.id),
+                        animate: isNew,
+                        index: _stagger ? i : 0,
+                        child: VehicleCard(
+                          vehicle: v,
+                          conversationCount: counts == null ? null : (counts.total[v.id] ?? 0),
+                          unreadCount: counts?.unread[v.id] ?? 0,
+                          countIsPartial: counts?.partial ?? false,
+                          onView: () => _open('/vehicles/${v.id}'),
+                          onQr: () => _open('/vehicles/${v.id}/qr'),
+                          onMessages: () => context.go('/messages?vehicle=${v.id}'),
+                          onEdit: () => _open('/vehicles/${v.id}/edit'),
+                        ),
                       );
                     },
                   ),

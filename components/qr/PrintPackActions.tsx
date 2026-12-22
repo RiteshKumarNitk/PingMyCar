@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Download, Loader2, Printer } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Download, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vehicleFileName } from "@/lib/qr/download";
 import type { StickerVariant } from "@/lib/qr/sticker";
@@ -54,9 +54,17 @@ export function PrintPackActions({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A ✓ replaces the download icon for a moment after the PDF was saved.
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(t);
+  }, [done]);
 
   async function downloadPdf() {
     setError(null);
+    setDone(false);
     setPending(true);
     try {
       // PF-07: pdf-lib (and the sticker/QR modules) load only when the owner
@@ -90,6 +98,7 @@ export function PrintPackActions({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't generate the PDF. Try again.");
     } finally {
@@ -104,9 +113,18 @@ export function PrintPackActions({
         {design ? "Print this sticker" : "Print sticker pack"}
       </Button>
       <Button type="button" variant="outline" onClick={downloadPdf} disabled={pending}>
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+        {pending ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        ) : done ? (
+          <Check className="animate-pop h-4 w-4 text-success" strokeWidth={3} aria-hidden />
+        ) : (
+          <Download className="h-4 w-4" aria-hidden />
+        )}
         Download A4 PDF
       </Button>
+      <span className="sr-only" role="status">
+        {done ? "PDF downloaded" : ""}
+      </span>
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );

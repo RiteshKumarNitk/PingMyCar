@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -39,10 +40,26 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
   bool _saving = false;
   bool _sharing = false;
 
+  /// Download just succeeded: the button shows ✓ "Saved" for a moment.
+  bool _saved = false;
+  Timer? _savedReset;
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _savedReset?.cancel();
+    super.dispose();
+  }
+
+  void _select(StickerVariant variant) {
+    if (variant == _design) return;
+    Haptics.selection();
+    setState(() => _design = variant);
   }
 
   Future<void> _load() async {
@@ -80,6 +97,13 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
     try {
       await _exportPng(await getApplicationDocumentsDirectory());
       _toast('${kStickerSpecs[_design]!.label} saved to this device.');
+      if (mounted) {
+        setState(() => _saved = true);
+        _savedReset?.cancel();
+        _savedReset = Timer(const Duration(seconds: 2), () {
+          if (mounted) setState(() => _saved = false);
+        });
+      }
     } catch (_) {
       _toast("Couldn't save the sticker. Please try again.");
     } finally {
@@ -197,7 +221,7 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
                 publicUrl: _publicUrl,
                 vehicleType: v.type,
                 selected: variant == _design,
-                onTap: () => setState(() => _design = variant),
+                onTap: () => _select(variant),
               );
             },
           ),
@@ -215,6 +239,13 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
           child: Center(
             child: AnimatedSwitcher(
               duration: Motion.of(context, Motion.medium),
+              switchInCurve: Motion.enter,
+              switchOutCurve: Motion.exit,
+              // The new design settles in from 96% while the old one fades.
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(a), child: child),
+              ),
               child: SizedBox(
                 key: ValueKey(_design),
                 width: previewW,
@@ -238,11 +269,12 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
           children: [
             Expanded(
               child: AppButton(
-                label: 'Download',
+                label: _saved ? 'Saved' : 'Download',
                 icon: Icons.download_outlined,
                 variant: AppButtonVariant.secondary,
                 compact: true,
                 loading: _saving,
+                done: _saved,
                 onPressed: _download,
               ),
             ),
@@ -306,14 +338,34 @@ class _DesignTile extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    child: SizedBox(
-                      width: spec.aspect >= 1 ? 96 : 96 * spec.aspect * 1.4,
-                      child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, shadow: false),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: SizedBox(
+                          width: spec.aspect >= 1 ? 96 : 96 * spec.aspect * 1.4,
+                          child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, shadow: false),
+                        ),
+                      ),
                     ),
-                  ),
+                    // Selected tick scales in (sits on the tile corner, off the QR).
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: AnimatedScale(
+                        scale: selected ? 1 : 0,
+                        duration: Motion.of(context, Motion.fast),
+                        curve: selected ? Motion.enter : Motion.exit,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle, border: Border.all(color: c.surface, width: 2)),
+                          child: Icon(Icons.check_rounded, size: 12, color: c.onPrimary),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 6),

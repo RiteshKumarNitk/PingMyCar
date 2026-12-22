@@ -228,6 +228,18 @@ abstract final class Motion {
   static const fast = Duration(milliseconds: 150);
   static const medium = Duration(milliseconds: 220);
 
+  /// Largest reveal (success moments). Nothing in the app runs longer,
+  /// except the one-off "new item" highlight fade.
+  static const slow = Duration(milliseconds: 320);
+
+  /// Things arriving ease out; things leaving ease in (and go faster).
+  static const Curve enter = Curves.easeOutCubic;
+  static const Curve exit = Curves.easeInCubic;
+
+  /// List entrance: gap between items, and how many items get a delay.
+  static const staggerStep = Duration(milliseconds: 35);
+  static const maxStagger = 6;
+
   static Duration of(BuildContext context, Duration d) =>
       MediaQuery.maybeDisableAnimationsOf(context) == true ? Duration.zero : d;
 }

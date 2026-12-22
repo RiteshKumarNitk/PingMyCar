@@ -43,6 +43,14 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   /// pages from a previous filter.
   int _generation = 0;
 
+  /// Motion bookkeeping: ids already on screen (so a rebuild or scroll never
+  /// replays an entrance), whether the first list still gets the stagger,
+  /// and the conversations a refresh brought in or bumped (new message).
+  final _shown = <String>{};
+  bool _stagger = true;
+  final _highlight = <String, int>{};
+  int _highlightGen = 0;
+
   @override
   void initState() {
     super.initState();
@@ -73,7 +81,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     try {
       final page = await _repo.listPage(vehicleId: _vehicleFilter);
       if (!mounted || gen != _generation) return;
+      final before = _all;
       setState(() {
+        if (before != null) _markArrivals(before, page.items);
         _all = page.items;
         _nextCursor = page.nextCursor;
         _error = null;
@@ -114,6 +124,19 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       }
     } finally {
       if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  /// Highlights conversations that are new since [before], or whose unread
+  /// count went up (a new visitor message), on a refresh of the same list.
+  void _markArrivals(List<ConversationSummary> before, List<ConversationSummary> after) {
+    final old = {for (final c in before) c.id: c};
+    final gen = ++_highlightGen;
+    _highlight.clear();
+    for (final c in after) {
+      final prev = old[c.id];
+      final arrived = prev == null ? before.isNotEmpty : c.unreadCount > prev.unreadCount;
+      if (arrived) _highlight[c.id] = gen;
     }
   }
 
@@ -191,6 +214,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     setState(() {
       _vehicleFilter = picked.isEmpty ? null : picked;
       _all = null;
+      // A different list: its first paint staggers in, nothing highlights.
+      _shown.clear();
+      _highlight.clear();
+      _stagger = true;
       _nextCursor = null;
       _error = null;
     });
@@ -427,13 +454,22 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           );
         }
         final cv = items[i];
-        return ConversationCard(
+        final isNew = _shown.add(cv.id);
+        if (_stagger) WidgetsBinding.instance.addPostFrameCallback((_) => _stagger = false);
+        return EnterMotion(
           key: ValueKey(cv.id),
-          conversation: cv,
-          vehicleType: _vehicle(cv.vehicleId)?.type,
-          busy: _deleting.contains(cv.id),
-          onTap: () => _open(cv),
-          onDelete: () => _delete(cv),
+          animate: isNew,
+          index: _stagger ? i : 0,
+          child: FlashHighlight(
+            trigger: _highlight[cv.id],
+            child: ConversationCard(
+              conversation: cv,
+              vehicleType: _vehicle(cv.vehicleId)?.type,
+              busy: _deleting.contains(cv.id),
+              onTap: () => _open(cv),
+              onDelete: () => _delete(cv),
+            ),
+          ),
         );
       },
     );

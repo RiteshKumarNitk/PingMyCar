@@ -60,6 +60,10 @@ export function MessageThread({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Messages on screen at mount open still; ones that arrive later (a poll,
+  // or this viewer's own send) rise in. Keys are indexes and messages are
+  // append-only, so each one mounts — and animates — exactly once.
+  const [initialCount] = useState(messages.length);
   const otherLabel = viewerRole === "OWNER" ? "Visitor" : "Owner";
   // "Seen" goes under the viewer's latest own message only, like most chat apps.
   let lastOwnIndex = -1;
@@ -115,7 +119,10 @@ export function MessageThread({
         {messages.map((m, i) => {
           const mine = m.senderType === viewerRole;
           return (
-            <li key={i} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
+            <li
+              key={i}
+              className={cn("flex flex-col", mine ? "items-end" : "items-start", i >= initialCount && "animate-rise")}
+            >
               {!mine && (i === 0 || messages[i - 1].senderType !== m.senderType) && (
                 <span className="meta mb-1 px-1">{otherLabel}</span>
               )}
@@ -133,7 +140,7 @@ export function MessageThread({
                 {mine ? "You · " : ""}
                 {formatTime(m.createdAt)}
                 {i === lastOwnIndex && m.seen !== undefined && (
-                  <span className={cn(m.seen && "font-medium text-success")}>
+                  <span className={cn("transition-colors duration-200", m.seen && "font-medium text-success")}>
                     {m.seen ? " · Seen" : " · Delivered"}
                   </span>
                 )}
@@ -163,7 +170,7 @@ export function MessageThread({
                     setBody(text);
                     textareaRef.current?.focus();
                   }}
-                  className="shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-sm text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="press shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-sm text-foreground hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {text}
                 </button>

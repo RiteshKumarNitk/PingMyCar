@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 class NavDestinationSpec {
   const NavDestinationSpec(this.path, this.icon, this.selectedIcon, this.label);
@@ -68,12 +69,17 @@ class PrimaryBottomNavigation extends StatelessWidget {
   }
 
   Widget _withBadge(NavDestinationSpec d, Widget icon, AppColors c) {
-    if (d.path != '/messages' || unreadCount <= 0) return icon;
-    return Badge(
-      label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-      backgroundColor: const Color(0xFF3B82F6),
-      textColor: Colors.white,
-      child: icon,
+    if (d.path != '/messages') return icon;
+    // Always in the tree (label hidden at 0) so a new message can pop it.
+    return PopOnIncrease(
+      value: unreadCount,
+      child: Badge(
+        isLabelVisible: unreadCount > 0,
+        label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+        backgroundColor: const Color(0xFF3B82F6),
+        textColor: Colors.white,
+        child: icon,
+      ),
     );
   }
 }

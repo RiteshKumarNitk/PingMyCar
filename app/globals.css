@@ -167,11 +167,64 @@
 .animate-enter {
   animation: pmc-enter 180ms ease-out both;
 }
+
+/* Success moments: a slightly longer rise, and a tick that pops / draws. */
+@keyframes pmc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.animate-rise {
+  animation: pmc-rise 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes pmc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.animate-pop {
+  animation: pmc-pop 150ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* Draws the tick of a lucide circle-check (path length < 10). */
+@keyframes pmc-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.check-draw path {
+  stroke-dasharray: 10;
+  stroke-dashoffset: 10;
+  animation: pmc-draw 300ms 120ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+/* List entrance: the first six items arrive 35 ms apart, then the rest
+   together. Only on first paint — the class goes on server-rendered lists. */
+.stagger > * {
+  animation: pmc-enter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.stagger > :nth-child(2) { animation-delay: 35ms; }
+.stagger > :nth-child(3) { animation-delay: 70ms; }
+.stagger > :nth-child(4) { animation-delay: 105ms; }
+.stagger > :nth-child(5) { animation-delay: 140ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 175ms; }
+
+/* Small press feedback for chips and choice buttons. */
+.press {
+  transition-property: transform, border-color, background-color, box-shadow, color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.press:active {
+  transform: scale(0.97);
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

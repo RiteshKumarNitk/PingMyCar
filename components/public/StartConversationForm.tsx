@@ -29,12 +29,15 @@ export function StartConversationForm({
   const [messageBody, setMessageBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // The send went through: the button shows ✓ "Sent" while the
+  // conversation page loads, so the visitor never wonders whether to resend.
+  const [sent, setSent] = useState(false);
   const [demoSent, setDemoSent] = useState(false);
 
   if (demoSent) {
     return (
-      <div role="status" className="space-y-3 text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-bg text-success">
+      <div role="status" className="animate-rise space-y-3 text-center">
+        <span className="animate-pop mx-auto flex size-12 items-center justify-center rounded-full bg-success-bg text-success">
           <Check className="size-6" aria-hidden />
         </span>
         <p className="section-title">Demo message ready</p>
@@ -60,7 +63,7 @@ export function StartConversationForm({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!selectedReason || sending) return;
+    if (!selectedReason || sending || sent) return;
     if (demo) {
       setDemoSent(true);
       return;
@@ -89,6 +92,7 @@ export function StartConversationForm({
     }
 
     const { visitorToken } = await res.json();
+    setSent(true);
     // One-shot flag: the conversation page shows the "message sent" success
     // state exactly once, right after this navigation.
     try {
@@ -119,7 +123,7 @@ export function StartConversationForm({
                 onClick={() => setSelectedReason(reason.id)}
                 aria-pressed={selected}
                 className={cn(
-                  "relative flex min-h-19 flex-col items-start justify-between gap-2 rounded-xl border p-3.5 text-left text-sm font-medium leading-snug transition-[border-color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
+                  "press relative flex min-h-19 flex-col items-start justify-between gap-2 rounded-xl border p-3.5 text-left text-sm font-medium leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
                   spanFull && "col-span-2 min-h-14 flex-row items-center justify-start",
                   selected
                     ? "border-primary bg-primary-soft text-foreground ring-2 ring-primary/20"
@@ -129,7 +133,7 @@ export function StartConversationForm({
                 <Icon className={cn("size-5 shrink-0", selected ? "text-primary" : "text-muted-foreground")} strokeWidth={1.75} aria-hidden />
                 {reason.label}
                 {selected && (
-                  <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <span className="animate-pop absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Check className="size-3" strokeWidth={3} aria-hidden />
                   </span>
                 )}
@@ -170,10 +174,21 @@ export function StartConversationForm({
       {error && <FormMessage tone="error">{error}</FormMessage>}
 
       <div className="space-y-3">
-        <Button type="submit" size="lg" className="h-14 w-full text-base" disabled={!canSend} loading={sending}>
-          {!sending && <Send aria-hidden />}
-          {sending ? "Sending…" : "Send Message"}
+        <Button
+          type="submit"
+          size="lg"
+          className={cn("h-14 w-full text-base", sent && "bg-success text-white hover:bg-success disabled:opacity-100")}
+          disabled={!canSend || sent}
+          loading={sending && !sent}
+        >
+          {sent ? (
+            <Check key="sent" className="animate-pop" strokeWidth={3} aria-hidden />
+          ) : (
+            !sending && <Send aria-hidden />
+          )}
+          {sent ? "Sent" : sending ? "Sending…" : "Send Message"}
         </Button>
+        {sent && <span className="sr-only" role="status">Message sent. Opening your conversation…</span>}
         {!selectedReason && <p className="meta text-center">Choose a reason above to continue.</p>}
         <p className="flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
           <Lock className="size-3.5 shrink-0" aria-hidden />

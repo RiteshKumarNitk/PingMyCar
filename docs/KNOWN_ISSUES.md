@@ -1,6 +1,13 @@
 # Known Issues
 
-Updated 2026-12-22 (sticker wording, A4 print fix, mobile app update); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
+Updated 2026-12-22 (sticker wording, A4 print fix, mobile app update, pending production migration); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
+
+## Production: pending migration (2026-12-22)
+
+Production (Neon project `PingMyCar`, branch `production`) has 10 of 11 migrations applied. `20261221090000_admin_qr_hold` (adds `Vehicle.qrDisabledByAdminAt` and an index on `Report.assignedAdminId`, no data change) is not applied. Every query that loads whole `Vehicle` rows fails, so the dashboard, the vehicle list and the visitor page `/v/:token` return 500. Messages still load.
+
+- **Fix:** run `npx prisma migrate deploy` against the production database, with `DATABASE_URL` set only for that command. It applies only this migration. Checked read-only with `prisma migrate status` and `migrate diff`: the diff is exactly that column and that index.
+- **Why it happened:** the Vercel build runs `prisma generate && next build` only. No step applies migrations, so every new migration has to be deployed by hand before (or with) the code that uses it.
 
 ## Open bugs
 

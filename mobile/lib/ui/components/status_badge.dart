@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 enum StatusKind { active, inactive, pending, verified, unread, read, open, closed, blocked, reported, suspended }
 
@@ -77,6 +78,10 @@ class CountBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     if (count <= 0) return const SizedBox.shrink();
+    return PopOnIncrease(value: count, child: _pill(context, c));
+  }
+
+  Widget _pill(BuildContext context, AppColors c) {
     return Semantics(
       label: '$count unread',
       excludeSemantics: true,

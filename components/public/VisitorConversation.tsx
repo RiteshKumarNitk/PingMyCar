@@ -202,8 +202,8 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
         </div>
 
         {justSent && (
-          <div role="status" className="animate-enter mt-5 flex items-start gap-3 rounded-xl bg-success-bg px-4 py-3">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
+          <div role="status" className="animate-rise mt-5 flex items-start gap-3 rounded-xl bg-success-bg px-4 py-3">
+            <CheckCircle2 className="check-draw mt-0.5 size-5 shrink-0 text-success" aria-hidden />
             <div>
               <p className="text-sm font-semibold text-success">Message sent</p>
               <p className="mt-0.5 text-sm text-foreground/75">

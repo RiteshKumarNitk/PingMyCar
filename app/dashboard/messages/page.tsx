@@ -155,7 +155,7 @@ export default async function MessagesPage({
           }
         />
       ) : (
-        <ul className="surface divide-y divide-border overflow-hidden">
+        <ul className="stagger surface divide-y divide-border overflow-hidden">
           {withMeta.map(({ conversation: c, last, unreadCount, status, reported }) => (
             <li key={c.id}>
               <Link

@@ -5,7 +5,8 @@ enum AppButtonVariant { primary, secondary, success, danger, ghost }
 
 /// The one button. Consistent height/radius per variant; `loading` swaps the
 /// icon for a spinner and disables the button, so a mutation can never be
-/// submitted twice.
+/// submitted twice. `done` briefly shows a ✓ after an action succeeded. The
+/// icon ↔ spinner ↔ ✓ swap is a short fade + scale (none for reduced motion).
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -17,6 +18,7 @@ class AppButton extends StatelessWidget {
     this.expand = true,
     this.compact = false,
     this.semanticLabel,
+    this.done = false,
   });
 
   final String label;
@@ -32,6 +34,9 @@ class AppButton extends StatelessWidget {
   final bool compact;
   final String? semanticLabel;
 
+  /// Shows a ✓ in place of the icon (the caller resets it after a moment).
+  final bool done;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -46,10 +51,30 @@ class AppButton extends StatelessWidget {
       _ => c.primaryInk,
     };
 
-    final Widget leading = loading
-        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: spinnerColor))
-        : (icon != null ? Icon(icon, size: 20) : const SizedBox.shrink());
-    final hasLeading = loading || icon != null;
+    final Widget current = loading
+        ? SizedBox(
+            key: const ValueKey('loading'),
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: spinnerColor),
+          )
+        : done
+            ? const Icon(Icons.check_rounded, key: ValueKey('done'), size: 20)
+            : (icon != null ? Icon(icon, key: const ValueKey('icon'), size: 20) : const SizedBox.shrink());
+    final hasLeading = loading || done || icon != null;
+    final Widget leading = SizedBox.square(
+      dimension: 20,
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.fast),
+        switchInCurve: Motion.enter,
+        switchOutCurve: Motion.exit,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.6, end: 1).animate(a), child: child),
+        ),
+        child: Center(key: current.key, child: current),
+      ),
+    );
 
     final child = Row(
       mainAxisSize: MainAxisSize.min,

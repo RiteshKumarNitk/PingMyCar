@@ -6,6 +6,33 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-22 — Motion at the moments that matter (web and app)
+
+**Changed: web**
+- Visitor contact form: reason chips scale slightly on press and their ✓ pops in. After a successful send, the button turns green and shows ✓ "Sent" while the conversation page loads (announced to screen readers), so the visitor isn't tempted to send again. The demo "message ready" card rises in.
+- Visitor conversation: the "Message sent" banner rises in and its tick draws itself.
+- Message threads (owner and visitor): messages that arrive after the page opened (a poll, or your own send) rise in; the ones already there don't move. "Delivered → Seen" changes colour smoothly. Quick-reply chips get press feedback.
+- Dashboard: recent conversations, the vehicle list on Home, the Messages inbox and the Vehicles page stagger in on load (35 ms apart, capped at 175 ms).
+- "Download A4 PDF": the icon becomes a ✓ for 2 seconds after the file is saved (also announced).
+- Reduced motion now also zeroes `animation-delay`, so staggered content never waits.
+
+**Changed: app**
+- New `mobile/lib/ui/components/motion.dart`: `EnterMotion` (fade + 8 px rise, optional stagger), `PopOnIncrease`, `FlashHighlight`, `Haptics`. New tokens `Motion.slow`, `Motion.enter/exit`, `Motion.staggerStep/maxStagger`.
+- Messages: the first list staggers in. On a refresh, a new conversation slides in and a conversation with a new visitor message gets a soft 1 s highlight. Unread badges (cards and the Messages tab) pop when the count goes up.
+- Thread: new messages slide in (the thread itself opens still); "Delivered → Seen" cross-fades; light haptic on send, selection haptic on a quick reply.
+- Sticker designer: selection haptic, a ✓ that scales onto the chosen tile, the preview settles in from 96 % when you switch designs, and Download shows ✓ "Saved" for 2 seconds.
+- `AppButton`: icon ↔ spinner ↔ ✓ swap with a short fade + scale; new `done` flag.
+- Vehicles: the list staggers in on first load; newly added vehicles enter on their own.
+- Nothing animates for reduced motion. No new dependencies. Scannable QRs are never animated.
+
+**Not done (already in place):** skeleton loaders. The app already uses skeletons on every list and detail screen. Spinners remain only inside buttons, where they belong.
+
+**Docs:** DEVELOPMENT_GUIDE → Mobile app → Motion (rules, building blocks, tests).
+
+**Verification**
+- App: `flutter analyze` (only the 2 known SDK-version warnings in `theme.dart`), `flutter test` 187 existing tests pass; new `test/motion_test.dart` 9/9 (entrance, stagger cap, reduced motion, tappable while entering, badge pop up-only, highlight, button states). Release APK built and installed on the emulator. The new build starts and navigates; with production returning 500 for the dashboard (missing migration, see KNOWN_ISSUES) and an empty inbox, the list motion could not be seen on live data.
+- Web: `tsc` clean, unit 122/122, E2E 28/28 (PGlite), new `tests/e2e/motion.spec.ts` 2/2 (stagger timings and cap, reduced motion = no delay and ~0 duration).
+
 ## 2026-12-22 — Modern QR, Print = only the chosen sticker, English-only sticker UI
 
 **Changed: modern QR style (web and app)**

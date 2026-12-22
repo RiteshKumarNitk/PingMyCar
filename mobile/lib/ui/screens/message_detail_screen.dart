@@ -45,6 +45,10 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   Timer? _poll;
   bool _refreshing = false;
 
+  /// Messages already on screen. The thread opens still; only messages that
+  /// arrive (or are sent) afterwards slide in.
+  int _settledCount = 0;
+
   /// While the thread is open it stays current without pull-to-refresh: a
   /// push for any conversation, a return to the app, and a light 20 s poll
   /// (which also picks up "Seen" on the owner's replies).
@@ -94,10 +98,13 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         await repo.markRead(widget.conversationId);
       }
       if (!mounted) return;
+      final firstLoad = _conversation == null;
       setState(() {
         _conversation = c;
         _error = null;
+        if (firstLoad) _settledCount = c.messages.length;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _settledCount = c.messages.length);
       if (!silent || c.messages.length > before) _scrollToEnd();
     } on ApiException catch (e) {
       if (!mounted || silent) return;
@@ -108,6 +115,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   }
 
   void _useQuickReply(String text) {
+    Haptics.selection();
     _replyController.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
@@ -135,6 +143,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     setState(() => _sending = true);
     try {
       await ref.read(conversationRepositoryProvider).reply(widget.conversationId, body);
+      Haptics.sent();
       _replyController.clear();
       await _load();
     } on ApiException catch (e) {
@@ -272,12 +281,17 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.lg),
                       itemCount: c.messages.length,
-                      itemBuilder: (context, i) => _Bubble(
-                        message: c.messages[i],
-                        showSender: i == 0 || c.messages[i - 1].senderType != c.messages[i].senderType,
-                        showDate: i == 0 || !_sameDay(c.messages[i - 1].createdAt, c.messages[i].createdAt),
-                        // "Seen"/"Delivered" under the owner's latest reply only.
-                        showReceipt: i == c.messages.lastIndexWhere((m) => m.senderType == 'OWNER'),
+                      itemBuilder: (context, i) => EnterMotion(
+                        // Messages are append-only, so the index is stable.
+                        key: ValueKey(i),
+                        animate: i >= _settledCount,
+                        child: _Bubble(
+                          message: c.messages[i],
+                          showSender: i == 0 || c.messages[i - 1].senderType != c.messages[i].senderType,
+                          showDate: i == 0 || !_sameDay(c.messages[i - 1].createdAt, c.messages[i].createdAt),
+                          // "Seen"/"Delivered" under the owner's latest reply only.
+                          showReceipt: i == c.messages.lastIndexWhere((m) => m.senderType == 'OWNER'),
+                        ),
                       ),
                     ),
                   ),
@@ -410,18 +424,27 @@ class _Bubble extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: Space.sm, left: 4, right: 4),
-          child: Text.rich(
-            TextSpan(
-              text: '${mine ? 'You · ' : ''}${messageTime(message.createdAt)}',
-              children: [
-                if (mine && showReceipt && message.seen != null)
-                  TextSpan(
-                    text: message.seen! ? ' · Seen' : ' · Delivered',
-                    style: message.seen! ? TextStyle(color: c.success, fontWeight: FontWeight.w600) : null,
-                  ),
-              ],
+          // Delivered → Seen cross-fades instead of snapping.
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.medium),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+              children: [...previous, ?current],
             ),
-            style: t.bodySmall?.copyWith(fontSize: 11),
+            child: Text.rich(
+              key: ValueKey(showReceipt ? message.seen : null),
+              TextSpan(
+                text: '${mine ? 'You · ' : ''}${messageTime(message.createdAt)}',
+                children: [
+                  if (mine && showReceipt && message.seen != null)
+                    TextSpan(
+                      text: message.seen! ? ' · Seen' : ' · Delivered',
+                      style: message.seen! ? TextStyle(color: c.success, fontWeight: FontWeight.w600) : null,
+                    ),
+                ],
+              ),
+              style: t.bodySmall?.copyWith(fontSize: 11),
+            ),
           ),
         ),
       ],

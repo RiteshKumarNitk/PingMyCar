@@ -10,6 +10,7 @@ export 'conversation_card.dart';
 export 'exit_confirmation.dart';
 export 'format.dart';
 export 'message_preview.dart';
+export 'motion.dart';
 export 'primary_bottom_navigation.dart';
 export 'qr_preview_card.dart';
 export 'states.dart';

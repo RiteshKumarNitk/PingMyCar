@@ -162,6 +162,28 @@ The sticker UI is English only (2026-12-22). The Hindi + English variant remains
 
 The font is Noto Sans Devanagari (SIL Open Font License 1.1, `scripts/sticker-hindi/OFL.txt`). It is only read by the generator and is never served.
 
+### Motion
+
+Motion is reserved for moments that tell the user something happened: a message went out, a new one arrived, a choice was made. No new libraries: CSS on the web, Flutter's built-in widgets in the app.
+
+| | Web (`app/globals.css`) | App (`mobile/lib/ui/components/motion.dart`) |
+|---|---|---|
+| New item / list entrance | `.stagger` on a list (35 ms apart, first 6 only), `.animate-enter`, `.animate-rise` | `EnterMotion(index:, animate:)` |
+| Success tick | `.animate-pop`, `.check-draw` (draws a lucide circle-check) | `AppButton(done: true)` |
+| New message highlight | — | `FlashHighlight(trigger:)`, `PopOnIncrease` (unread badges) |
+| Press feedback | `.press` (scale 0.97) | Material ink + `Haptics.selection()` |
+
+Rules:
+- **Duration:** feedback 120–150 ms, cards and items 200–260 ms, nothing over ~320 ms (the one-off highlight fade is ~1 s). Tokens: `Motion.fast / medium / slow`, `Motion.enter` (ease-out) / `Motion.exit` (ease-in).
+- **Distance:** rise 4–8 px. No bounces, no loops on dashboards.
+- **Only new things move.** Lists remember which ids are already on screen, so refreshes, rebuilds and scrolling never replay an entrance (see `_shown` in the messages and vehicles screens, and `initialCount` in `MessageThread`).
+- **Never block input.** Content is laid out and tappable from the first frame.
+- **Reduced motion:** the web's global `prefers-reduced-motion` rule zeroes durations *and delays*; every app widget checks `MediaQuery.disableAnimations` and renders its final state. New motion must do the same.
+- **Never animate a scannable QR** (downloads, print sheets, the QR shown for scanning).
+- Haptics only at: design selected, message sent, destructive confirm (`Haptics` in `motion.dart`).
+
+Tests: `mobile/test/motion_test.dart` and `tests/e2e/motion.spec.ts` (stagger cap and reduced motion).
+
 ## Development workflow
 
 1. Branch from `main` (`feature/<topic>` or `fix/<issue-id>`).
