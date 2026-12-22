@@ -2,6 +2,7 @@ import { requireSession } from "@/lib/auth/session";
 import { onboardingRequired, isStaffRole } from "@/lib/onboarding";
 import { bootstrapSuperAdmin } from "@/lib/admin/bootstrap";
 import { prisma } from "@/lib/db";
+import { scheduleCleanup } from "@/lib/maintenance/cleanup";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
@@ -15,6 +16,8 @@ import {
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
+  // Expired-data cleanup rides on owner traffic instead of a cron job.
+  scheduleCleanup();
 
   // PF-01: one user query carries role + vehicle count (previously ~6
   // sequential lookups on every navigation and every thread poll).

@@ -36,6 +36,7 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
     (v) => v.name == widget.initialDesign,
     orElse: () => StickerVariant.square,
   );
+  StickerLang _lang = StickerLang.en;
   bool _saving = false;
   bool _sharing = false;
 
@@ -68,8 +69,10 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
       publicUrl: _publicUrl,
       vehicleType: v.type,
       fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+      lang: _lang,
     );
-    final file = File('${dir.path}/ownerping-sticker-${_design.name}-${v.publicToken}.png');
+    final suffix = _lang == StickerLang.hi ? '-hi' : '';
+    final file = File('${dir.path}/ownerping-sticker-${_design.name}-${v.publicToken}$suffix.png');
     await file.writeAsBytes(bytes, flush: true);
     return file;
   }
@@ -184,6 +187,16 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
         // Design selector
         Semantics(header: true, child: Text('Choose sticker design', style: t.titleMedium)),
         const SizedBox(height: Space.sm),
+        // Sticker language, like the website's English / हिंदी + English switch.
+        SegmentedButton<StickerLang>(
+          segments: [
+            for (final l in StickerLang.values) ButtonSegment(value: l, label: Text(l.label)),
+          ],
+          selected: {_lang},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => _lang = s.first),
+        ),
+        const SizedBox(height: Space.sm),
         SizedBox(
           height: 150,
           child: ListView.separated(
@@ -196,6 +209,7 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
                 variant: variant,
                 publicUrl: _publicUrl,
                 vehicleType: v.type,
+                lang: _lang,
                 selected: variant == _design,
                 onTap: () => setState(() => _design = variant),
               );
@@ -216,9 +230,9 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
             child: AnimatedSwitcher(
               duration: Motion.of(context, Motion.medium),
               child: SizedBox(
-                key: ValueKey(_design),
+                key: ValueKey((_design, _lang)),
                 width: previewW,
-                child: StickerView(variant: _design, publicUrl: _publicUrl, vehicleType: v.type),
+                child: StickerView(variant: _design, publicUrl: _publicUrl, vehicleType: v.type, lang: _lang),
               ),
             ),
           ),
@@ -254,7 +268,7 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
                 icon: Icons.print_outlined,
                 variant: AppButtonVariant.secondary,
                 compact: true,
-                onPressed: () => context.push('/stickers/${v.id}/print'),
+                onPressed: () => context.push('/stickers/${v.id}/print${_lang == StickerLang.hi ? '?lang=hi' : ''}'),
               ),
             ),
           ],
@@ -271,6 +285,7 @@ class _DesignTile extends StatelessWidget {
     required this.variant,
     required this.publicUrl,
     required this.vehicleType,
+    required this.lang,
     required this.selected,
     required this.onTap,
   });
@@ -278,6 +293,7 @@ class _DesignTile extends StatelessWidget {
   final StickerVariant variant;
   final String publicUrl;
   final String? vehicleType;
+  final StickerLang lang;
   final bool selected;
   final VoidCallback onTap;
 
@@ -311,7 +327,7 @@ class _DesignTile extends StatelessWidget {
                     fit: BoxFit.contain,
                     child: SizedBox(
                       width: spec.aspect >= 1 ? 96 : 96 * spec.aspect * 1.4,
-                      child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, shadow: false),
+                      child: StickerView(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, lang: lang, shadow: false),
                     ),
                   ),
                 ),

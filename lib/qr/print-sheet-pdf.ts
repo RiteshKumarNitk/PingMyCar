@@ -1,6 +1,8 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { buildSheetLayout } from "@/lib/qr/print-sheet";
 import { toWinAnsi } from "@/lib/qr/a4Pdf";
+import type { StickerLang } from "@/lib/qr/sticker-copy";
+import { HINDI_GLYPHS, HINDI_UNITS_PER_EM } from "@/lib/qr/hindi-glyphs";
 
 /**
  * Vector A4 PDF of the print sheet, built from the same layout the SVG
@@ -9,8 +11,12 @@ import { toWinAnsi } from "@/lib/qr/a4Pdf";
  * images: QR modules are drawn as vector rectangles, so the code prints
  * crisp at any DPI.
  */
-export async function stickerPrintSheetPdf(publicUrl: string, vehicleName: string): Promise<Uint8Array> {
-  const s = buildSheetLayout(publicUrl, vehicleName);
+export async function stickerPrintSheetPdf(
+  publicUrl: string,
+  vehicleName: string,
+  lang: StickerLang = "en"
+): Promise<Uint8Array> {
+  const s = buildSheetLayout(publicUrl, vehicleName, lang);
   const PT = 72 / 25.4;
 
   const pdf = await PDFDocument.create();
@@ -82,6 +88,23 @@ export async function stickerPrintSheetPdf(publicUrl: string, vehicleName: strin
       font: f,
       color: rgb(t.color[0], t.color[1], t.color[2]),
       opacity: t.opacity,
+    });
+  }
+
+  // Hindi lines: pre-shaped outlines drawn as vector paths (the built-in
+  // PDF fonts have no Devanagari, and pdf-lib cannot shape it). drawSvgPath
+  // takes SVG's y-down coordinates from the given origin.
+  for (const h of s.hindi) {
+    const g = HINDI_GLYPHS[h.line];
+    const k = h.sizeMm / HINDI_UNITS_PER_EM;
+    const xMm = h.align === "center" ? h.xMm - (g.advance * k) / 2 : h.xMm;
+    page.drawSvgPath(g.d, {
+      x: toX(xMm),
+      y: toY(h.yMm),
+      scale: k * PT,
+      color: rgb(h.color[0], h.color[1], h.color[2]),
+      opacity: h.opacity,
+      borderWidth: 0,
     });
   }
 

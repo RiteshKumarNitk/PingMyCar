@@ -14,20 +14,20 @@ None of the bugs found in the audit remain open in code. Two have caveats:
 ## Security-related limitations
 
 See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
-- **Dependency advisories (S-01):** 7 remain (0 critical, 2 high, 5 moderate). All need major upgrades: `zod` 4, `deepmerge-ts` 8 via the Prisma CLI, and `firebase-admin` transitives.
+- **Dependency advisories (S-01):** 5 remain (0 critical, 1 high, 4 moderate), all transitive: `deepmerge-ts` 8 via the Prisma CLI (high), and `uuid`/`glob`/`minimatch` inside `firebase-admin`. Both wait for upstream releases. `zod` 4 was done on 2026-12-22.
 - **Per-instance limits without Upstash (PF-09):** rate limits, including the stricter staff sign-in rule (S-13), are per instance unless Upstash is configured. The staff sign-in limiter uses Better Auth's memory storage regardless.
 - **Third-party images (S-05):** vehicle and owner photos are still external https URLs, so the image host can see a visitor's IP address. Referrers are not sent. Uploads (U-08) are the full fix.
-- **CSP is Report-Only (S-06):** violations are reported by the browser, not blocked. Enforce it once reports are clean.
+- **CSP is enforced (S-06)** and still allows `'unsafe-inline'` scripts and styles, which Next.js needs without a nonce setup. Anything new loaded from another origin (analytics, a CDN script, an embed) must be added to `next.config.ts`, or the browser will block it.
 - **Admin holds before this change (S-03):** QRs that support deactivated *before* migration `20261221090000_admin_qr_hold` have no hold flag. An admin can re-apply the hold by toggling the QR.
 - **Removed trusted origins (S-07):** if `rajweb-sage.vercel.app` is still one of your deployments, add it to `AUTH_TRUSTED_ORIGINS`, or auth calls from it will be refused. `ping-my-car.vercel.app` (the live site) is trusted through Vercel's production-URL variable: checked live on 2026-12-22 (a sign-in with that Origin reached the password check; a foreign Origin got `INVALID_ORIGIN`).
-- **Mobile dev builds and Better Auth writes:** the app sends its API base URL as `Origin` on authenticated `/api/auth/*` writes (name/photo, sign-out). A dev build pointed at an address the server doesn't trust (e.g. `http://10.0.2.2:3100` from the Android emulator) needs that address in `AUTH_TRUSTED_ORIGINS`.
+- **Mobile dev builds and Better Auth writes:** the app sends its API base URL as `Origin` on authenticated `/api/auth/*` writes (name/photo, sign-out). The Android emulator's `http://10.0.2.2:3100` is trusted automatically outside production; a dev build pointed at any other untrusted address needs it in `AUTH_TRUSTED_ORIGINS`.
 
 ## Functional limitations (by design or not yet built)
 
 - **No real-time delivery.** Visitors and owners see replies by polling: the visitor page every 10 s while visible, the owner thread every 15 s. Visitors get no notification of owner replies, so they must keep the `/c/<token>` link. A "Copy link" button now helps (U-02).
 - **Visitor link is the only credential.** A lost `/c/<token>` URL means the visitor loses the conversation.
-- **Conversations expire after 30 days** (read-only, shown as CLOSED) and are never deleted. The cleanup cron purges only guest sessions, verifications and expired sessions (D-04: retention policy not decided).
-- **Cleanup needs scheduling.** `GET /api/cron/cleanup` exists, but nothing calls it until a scheduler and `CRON_SECRET` are configured.
+- **Conversations expire after 30 days** (read-only, shown as CLOSED) and are never deleted. The automatic cleanup purges only guest sessions, verifications and expired sessions (D-04: retention policy not decided).
+- **Cleanup runs only with traffic.** There is no cron. Expired rows are removed after a dashboard visit or guest-session creation, at most once every 6 hours per server instance. A deployment with no traffic keeps its expired rows, but they are refused everywhere anyway.
 - **Photos:** vehicle and owner photos are pasted https URLs. The upload API (`/api/storage/presign`) exists but has no UI (U-08).
 - **Call request / WhatsApp** flags exist in `VehicleProfile` but are intentionally unimplemented.
 - **`Notification` table** and `Conversation.keptAt` are unused. The migration comment about a 5-day purge describes a cron that never existed (D-03).
@@ -37,8 +37,11 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 ## Technical debt
 
 - No ESLint configuration yet (A-07). CI runs typecheck, unit, E2E and integration tests, migrations, build and audit.
+- **Still open (need your accounts or a decision):** shared rate limiting needs Upstash credentials in production (PF-09; today limits are per server instance); error tracking needs an account and DSN (e.g. Sentry), plus a decision to add its SDK; staff 2FA (S-13) needs a database migration (Better Auth `twoFactor`: a new table and a `user` column) and enrollment and recovery-code screens.
+- **Mobile release build is not production-ready yet:** no upload keystore (`android/key.properties`), so builds are debug-signed and Play rejects them; no `google-services.json`, so push is off in local builds. Gradle 8.12 blocks Flutter 3.47+ (needs 8.14).
 - **Flutter tests are not in CI.** `flutter analyze` and `flutter test` pass on Flutter 3.47.9, but `pubspec.lock` was resolved with a different SDK, so `pub get` on 3.47.9 rewrites the lockfile (SDK-pinned packages such as `vector_math`). Pin one Flutter version for the team, commit the lockfile it produces, then add a CI job.
-- **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording.
+- **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording. Hindi lines additionally need their outlines regenerated (DEVELOPMENT_GUIDE, "Hindi sticker text"); unit and Flutter tests fail until they match.
+- **Hindi vehicle names in the A4 PDF.** The sticker's own Hindi lines are fixed outlines, but a vehicle name typed in Hindi still can't be drawn by the PDF's built-in font, so it is left out of the sheet's instruction line (the download no longer fails). Showing arbitrary Hindi names would need a shaping engine on the server.
 - Legacy phone-login code paths remain: `lib/auth/tempEmail.ts` and `User.phoneNumber*` (A-04). The admin users list no longer shows a Phone column.
 - Unused files and permissions; see A-05 (removal needs owner confirmation).
 - Two divergent `NEON_SETUP.md` copies (root and `docs/`).

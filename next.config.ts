@@ -7,19 +7,25 @@ const isProd = process.env.NODE_ENV === "production";
  * deployment target (Vercel, the Docker image with or without nginx), not
  * only behind the bundled nginx config.
  *
- * The CSP ships as Report-Only first: violations are reported in the browser
- * console without blocking anything. Promote it to `Content-Security-Policy`
- * once a release shows no violations.
+ * The CSP is enforced (S-06). It shipped Report-Only first; every page the
+ * web app serves was then checked for violations against a production build
+ * (tests/e2e/csp.spec.ts). Set CSP_REPORT_ONLY=1 to fall back to report-only
+ * without a code change if something external is ever blocked.
  */
+const reportOnly = process.env.CSP_REPORT_ONLY === "1";
+// Vercel's toolbar (preview deployments only) loads from vercel.live.
+const vercelLive = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
 const contentSecurityPolicy = [
   "default-src 'self'",
   // Next.js injects inline bootstrap scripts; dev mode also needs eval.
-  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}${vercelLive}`,
   "style-src 'self' 'unsafe-inline'",
   // Owner/vehicle photos are external https links (S-05); QR codes are data/SVG.
   "img-src 'self' https: data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  `connect-src 'self'${vercelLive}`,
+  `frame-src 'self'${vercelLive}`,
+  "worker-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com",
@@ -31,7 +37,7 @@ const baseHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-  { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },
+  { key: reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", value: contentSecurityPolicy },
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 

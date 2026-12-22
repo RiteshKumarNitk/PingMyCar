@@ -53,7 +53,15 @@ const extraOrigins = (process.env.AUTH_TRUSTED_ORIGINS ?? "")
 const trustedOrigins = [
   ...(isProd
     ? []
-    : ["http://localhost:3100", "http://127.0.0.1:3100", "http://localhost:3000", "http://127.0.0.1:3000"]),
+    : [
+        "http://localhost:3100",
+        "http://127.0.0.1:3100",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        // The Android emulator reaches the host's dev server at 10.0.2.2; the
+        // app sends it as Origin on Better Auth writes (name/photo, sign-out).
+        "http://10.0.2.2:3100",
+      ]),
   ...extraOrigins,
   ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")] : []),
   ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL.replace(/\/+$/, "")] : []),

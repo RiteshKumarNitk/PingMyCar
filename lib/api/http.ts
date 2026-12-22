@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { ZodError, ZodTypeAny, z } from "zod";
+import { z, type ZodError, type ZodType } from "@/lib/validation/zod";
 import { getSession, type AuthSession } from "@/lib/auth/session";
 import { suspendedOwnerGuard } from "@/lib/admin/guards";
 
@@ -42,7 +42,7 @@ export const rateLimited = (message = "Too many requests. Try again in a minute.
 
 /** 400 with the first human-readable issue plus per-field messages. */
 export function validationError(error: ZodError): NextResponse {
-  const fieldErrors = error.flatten().fieldErrors;
+  const fieldErrors = z.flattenError(error).fieldErrors;
   return apiError(400, error.issues[0]?.message ?? "Invalid input", "VALIDATION", { fieldErrors });
 }
 
@@ -50,7 +50,7 @@ export function validationError(error: ZodError): NextResponse {
  * Reads and validates a JSON body. A missing/invalid body is treated as
  * `fallback` (null by default, `{}` for endpoints whose fields are optional).
  */
-export async function parseJson<S extends ZodTypeAny>(
+export async function parseJson<S extends ZodType>(
   request: Request,
   schema: S,
   fallback: unknown = null

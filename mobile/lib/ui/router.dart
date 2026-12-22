@@ -179,7 +179,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             // Server-generated vector A4 sheet (all five designs, actual size).
             path: 'print',
-            builder: (context, state) => StickerPreviewScreen(vehicleId: state.pathParameters['vehicleId']!),
+            builder: (context, state) => StickerPreviewScreen(
+              vehicleId: state.pathParameters['vehicleId']!,
+              hindi: state.uri.queryParameters['lang'] == 'hi',
+            ),
           ),
         ],
       ),

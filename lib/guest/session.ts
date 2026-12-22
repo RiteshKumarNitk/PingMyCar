@@ -84,7 +84,7 @@ export async function revokeGuestSession(authorization: string | null, store: Gu
 /**
  * S-14: guest rows used to be removed only when an expired token was
  * presented again, so abandoned sessions piled up. Called opportunistically
- * after each new guest session and by the maintenance cron.
+ * from lib/maintenance/cleanup.ts (no cron; triggered by everyday traffic).
  */
 export async function purgeExpiredGuestSessions(now = new Date()): Promise<number> {
   const result = await prisma.verification.deleteMany({

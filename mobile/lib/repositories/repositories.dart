@@ -213,11 +213,13 @@ class VehicleRepository {
     return File(path);
   }
 
-  /// Downloads the vector A4 print sheet PDF.
-  Future<File> downloadStickerPdf(String id, String publicToken, {String? toPath}) async {
+  /// Downloads the vector A4 print sheet PDF. [hindi] asks for the Hindi +
+  /// English sticker (`?lang=hi`); servers without it ignore the parameter
+  /// and send the English sheet.
+  Future<File> downloadStickerPdf(String id, String publicToken, {String? toPath, bool hindi = false}) async {
     final path = toPath ??
-        '${Directory.systemTemp.path}/ownerping-sticker-a4-$publicToken.pdf';
-    await _client.download('/api/vehicles/$id/sticker-a4', path);
+        '${Directory.systemTemp.path}/ownerping-sticker-a4-$publicToken${hindi ? '-hi' : ''}.pdf';
+    await _client.download('/api/vehicles/$id/sticker-a4', path, query: hindi ? const {'lang': 'hi'} : null);
     return File(path);
   }
 }

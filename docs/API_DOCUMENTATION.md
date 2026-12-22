@@ -80,9 +80,11 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - **Response 200:** `image/png` attachment `ownerping-qr-<token>.png` (scale 12), `Cache-Control: no-store`.
 
 ### `GET /api/vehicles/:id/sticker-a4` 📱
-- **Response 200:** `application/pdf`, inline, vector A4 sheet.
+- **Query (optional, added 2026-12-22):** `lang=hi` for the Hindi + English sticker. Any other value, or none, gives the English sheet, so existing callers are unaffected. The app sends `lang=hi` only when the owner picks Hindi; an older server ignores it and returns English.
+- **Response 200:** `application/pdf`, inline, vector A4 sheet. File name `ownerping-sticker-a4-<token>.pdf`, or `…-<token>-hi.pdf` for Hindi. Hindi lines are vector outlines (no embedded font).
 
 ### `GET /api/vehicles/:id/sticker-asset`
+- **Query (optional):** `lang=hi` for the Hindi + English sticker (stored as `…-<token>-hi.svg`).
 - **Response:** if storage is configured, uploads an SVG to `userprofile/<ownerId>/sticker-<vehicleId>-<token>.svg` and returns `{ mode: "signed-url", url, expiresIn: 300 }`. Otherwise it streams `image/svg+xml` as an attachment. `Cache-Control: no-store`.
 - B-04 fixed: the object now lives under the owner's prefix, so account deletion removes it, and the key is deterministic per token (re-requests overwrite one object instead of piling up). It is still written on GET (PF-10, low impact).
 - **Consumers:** none found in `components/`, `app/` or `mobile/lib` (verified by search). Candidate for removal once external use is ruled out (A-05).
@@ -201,7 +203,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Bearer `guest_…` token. GET → `{ expiresAt, user }` or 401. DELETE → revoke (idempotent) `{ ok: true }`.
 
 ### `GET /api/guest/<path>`
-- Bearer guest token, rate limited to 300/10 min per session. Supported paths: `me`, `dashboard/summary`, `vehicles`, `vehicles/:id`, `vehicles/:id/profile`, `vehicles/:id/qr.png`, `vehicles/:id/sticker-a4`, `messages[?vehicle=]`, `conversations/:id`. These are static demo data with the same shapes as the owner API. Anything else → 404. Only `GET` is implemented.
+- Bearer guest token, rate limited to 300/10 min per session. Supported paths: `me`, `dashboard/summary`, `vehicles`, `vehicles/:id`, `vehicles/:id/profile`, `vehicles/:id/qr.png`, `vehicles/:id/sticker-a4[?lang=hi]`, `messages[?vehicle=]`, `conversations/:id`. These are static demo data with the same shapes as the owner API. Anything else → 404. Only `GET` is implemented.
 
 ---
 
@@ -211,12 +213,11 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - **200** `{ ok: true, service: "pingmycar" }`: liveness only (unchanged).
 - `GET /api/health?deep=1`: readiness. Also runs `SELECT 1` with a 2 s timeout; **503** if the database is unreachable (B-11). The docker-compose healthcheck uses the deep form.
 
-## 7a. Cron
+## 7a. Expired-data cleanup (no endpoint)
 
-### `GET /api/cron/cleanup`
-- **Auth:** `Authorization: Bearer <CRON_SECRET>` (constant-time compare). **503** until `CRON_SECRET` is set; **401** on a wrong secret.
-- **Effect:** deletes expired guest sessions, expired `Verification` rows and expired `Session` rows, then writes audit `SYSTEM_CLEANUP` with the counts. Conversations are **not** purged (retention policy not decided, D-04).
-- **Schedule:** call it daily from Vercel Cron or any scheduler. `POST /api/guest/session` also purges expired guest sessions opportunistically.
+There is **no cron endpoint**. `GET /api/cron/cleanup` was removed on 2026-12-22 and now returns **404**; nothing in the repo or the mobile app called it.
+
+Cleanup now rides on everyday traffic (`lib/maintenance/cleanup.ts`): the dashboard layout, `GET /api/dashboard/summary` and `POST /api/guest/session` call `scheduleCleanup()`. It runs after the response is sent (`after()`), at most once every 6 hours per server instance. It deletes expired guest sessions, expired `Verification` rows and expired `Session` rows, and writes the audit entry `SYSTEM_CLEANUP` with the counts when anything was removed. Conversations are **not** purged (no retention policy has been decided, D-04). No response shape changed.
 
 ---
 

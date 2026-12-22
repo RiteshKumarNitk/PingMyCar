@@ -11,6 +11,8 @@ import { StickerSvg } from "@/components/qr/StickerSvg";
 import { VehicleQrActions } from "@/components/vehicles/VehicleQrActions";
 import { STICKER_VARIANTS, stickerSvgMarkup } from "@/lib/qr/sticker";
 import { publicVehicleUrl, qrSvgMarkup } from "@/lib/qr";
+import { parseStickerLang } from "@/lib/qr/sticker-copy";
+import { StickerLangToggle } from "@/components/qr/StickerLangToggle";
 
 export const metadata = { title: "Stickers" };
 
@@ -20,8 +22,10 @@ const PLACEMENTS = [
   "Side window or helmet — round or arrow badge",
 ];
 
-export default async function StickersPage() {
+export default async function StickersPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const session = await requireSession();
+  const lang = parseStickerLang((await searchParams).lang);
+  const langQuery = lang === "hi" ? "?lang=hi" : "";
   const vehicles = await prisma.vehicle.findMany({
     where: { ownerId: session.user.id },
     orderBy: { createdAt: "desc" },
@@ -51,11 +55,12 @@ export default async function StickersPage() {
         />
       ) : (
         <div className="space-y-8">
+          <StickerLangToggle lang={lang} basePath="/dashboard/stickers" />
           {vehicles.map((vehicle) => {
             const publicUrl = publicVehicleUrl(vehicle.publicToken);
             const stickers = STICKER_VARIANTS.map((v) => ({
-              suffix: v.id === "square" ? "sticker" : `sticker-${v.id}`,
-              svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type),
+              suffix: (v.id === "square" ? "sticker" : `sticker-${v.id}`) + (lang === "hi" ? "-hi" : ""),
+              svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type, lang),
               label: v.id === "square" ? "Download Sticker" : `Download ${v.label}`,
             }));
             return (
@@ -79,6 +84,7 @@ export default async function StickersPage() {
                             publicUrl={publicUrl}
                             variant={v.id}
                             vehicleType={vehicle.type}
+                            lang={lang}
                             className={
                               v.id === "wide" || v.id === "plate" ? "w-full max-w-none" : "w-44 max-w-none"
                             }
@@ -96,7 +102,7 @@ export default async function StickersPage() {
                   />
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Button asChild className="flex-1">
-                      <Link href={`/print/${vehicle.id}`}>Print A4 sticker pack</Link>
+                      <Link href={`/print/${vehicle.id}${langQuery}`}>Print A4 sticker pack</Link>
                     </Button>
                     <Button asChild variant="ghost" size="sm" className="flex-1">
                       <Link href={`/dashboard/vehicles/${vehicle.id}/qr`}>Open QR page</Link>

@@ -142,9 +142,9 @@ class ApiClient {
     return _run(() => _dio.delete<dynamic>(path, data: body));
   }
 
-  Future<void> download(String path, String savePath) async {
+  Future<void> download(String path, String savePath, {Map<String, dynamic>? query}) async {
     try {
-      await _dio.download(path, savePath);
+      await _dio.download(path, savePath, queryParameters: query);
     } on DioException catch (e) {
       throw _map(e);
     }

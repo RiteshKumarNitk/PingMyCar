@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin/auth";
 import { roleHasPermission, type Permission } from "@/lib/admin/permissions";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 /**
  * Audited admin mutations. Every action: server-side session → fresh DB role

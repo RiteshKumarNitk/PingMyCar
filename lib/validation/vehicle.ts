@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 
 export const VEHICLE_TYPES = ["CAR", "BIKE", "SCOOTER", "TRUCK", "VAN", "OTHER"] as const;
 
@@ -11,12 +11,10 @@ export const VEHICLE_TYPE_LABELS: Record<(typeof VEHICLE_TYPES)[number], string>
   OTHER: "Other",
 };
 
-const vehicleType = z.enum(VEHICLE_TYPES, {
-  errorMap: () => ({ message: "Choose a valid vehicle type." }),
-});
+const vehicleType = z.enum(VEHICLE_TYPES, { error: "Choose a valid vehicle type." });
 
 const name = z
-  .string({ required_error: "Name is required", invalid_type_error: "Name is required" })
+  .string({ error: "Name is required" })
   .trim()
   .min(1, "Name is required")
   .max(80, "Name must be 80 characters or fewer.");

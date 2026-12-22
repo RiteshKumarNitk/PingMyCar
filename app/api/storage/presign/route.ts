@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/validation/zod";
 import { requireOwner } from "@/lib/api/http";
 import { isStorageConfigured, presignUpload, privateObjectKey } from "@/lib/storage/s3";
 

@@ -101,6 +101,34 @@ test.describe("dashboard artifacts", () => {
     expect(stickerBody).toContain("SCAN TO MESSAGE");
   });
 
+  test("Hindi + English sticker: the language switch, the sticker download and the A4 PDF", async ({ page }) => {
+    await page.goto("/dashboard/stickers");
+    await page.getByRole("navigation", { name: "Sticker language" }).getByRole("link", { name: /English/ }).last().click();
+    await expect(page).toHaveURL(/\/dashboard\/stickers\?lang=hi$/);
+    // Hindi is drawn as outlines; the text rides along in aria-label.
+    await expect(page.locator('path[aria-label="मालिक से बात करनी है?"]').first()).toBeAttached();
+    await expect(page.locator("a[aria-current=page]", { hasText: "English" })).toContainText("हिंदी");
+
+    const stickerDownload = page.waitForEvent("download", { timeout: 30_000 });
+    await page.click('button:has-text("Download Sticker")');
+    const sticker = await stickerDownload;
+    expect(sticker.suggestedFilename()).toMatch(/-sticker-hi\.svg$/);
+    const body = await import("fs/promises").then(async (fs) => fs.readFile((await sticker.path())!, "utf8"));
+    expect(body).toContain('aria-label="स्कैन करके मैसेज करें"');
+    expect(body).toContain("SCAN TO MESSAGE");
+
+    // The print link keeps the language; the A4 PDF honours ?lang=hi.
+    await expect(page.getByRole("link", { name: "Print A4 sticker pack" })).toHaveAttribute("href", /\?lang=hi$/);
+    const vehicles = await (await page.request.get("/api/vehicles")).json();
+    const id = (vehicles.vehicles ?? vehicles)[0].id as string;
+    const hi = await page.request.get(`/api/vehicles/${id}/sticker-a4?lang=hi`);
+    expect(hi.status()).toBe(200);
+    expect(hi.headers()["content-disposition"]).toMatch(/-hi\.pdf"/);
+    const en = await page.request.get(`/api/vehicles/${id}/sticker-a4?lang=xx`);
+    expect(en.headers()["content-disposition"]).not.toMatch(/-hi\.pdf"/);
+    expect((await hi.body()).length).toBeGreaterThan((await en.body()).length);
+  });
+
   test("greeting derives from the client clock", async ({ page }) => {
     await page.addInitScript(() => {
       const RealDate = Date;

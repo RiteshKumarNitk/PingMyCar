@@ -11,7 +11,7 @@ PingMyCar-1/
 │   ├── admin/                Staff console: overview, users, users/[id], vehicles, vehicles/[id],
 │   │                         messages, messages/[id], reports, stickers, activity, security,
 │   │                         admin-users, forbidden
-│   ├── api/                  JSON route handlers (see API_DOCUMENTATION.md); cron/cleanup is the scheduled job
+│   ├── api/                  JSON route handlers (see API_DOCUMENTATION.md); there are no cron routes
 │   ├── v/[publicToken]/      Public vehicle contact page (QR target)
 │   ├── vehicle/[qrCode]/     Alias of /v/ (legacy QR path; passes the ?s= variant tag)
 │   ├── c/[visitorToken]/     Visitor's private conversation page
@@ -52,8 +52,11 @@ PingMyCar-1/
 │   ├── vehicles/publicToken.ts  Collision-checked public token generation
 │   ├── db/index.ts           Prisma client singleton
 │   ├── guest/                Guest session store + static demo data
+│   ├── maintenance/          Expired-data cleanup triggered by traffic (no cron) + its throttle
+│   ├── messages/quick-replies.ts  Owner quick-reply presets
 │   ├── notifications/        notifyOwner fan-out: email (Resend), push (web-push), fcm (firebase-admin)
-│   ├── qr/                   matrix (memoized qrMatrix) → SVG, sticker variants, A4 sheet SVG/PDF, PNG,
+│   ├── qr/                   matrix (memoized qrMatrix) → SVG, sticker variants + copy (English, Hindi
+│   │                         outlines in hindi-glyphs.ts/hindi-text.ts), A4 sheet SVG/PDF, PNG,
 │   │                         scan analytics + bot detection,
 │   │                         client download helpers
 │   ├── security/             trusted-proxy client IP + hashing, rate limiter (IP, vehicle, conversation
@@ -77,6 +80,8 @@ PingMyCar-1/
 │   └── helpers/              auth (test sessions via Better Auth test-utils), db guards
 ├── .github/workflows/ci.yml  CI: install, typecheck, unit tests, migrations on Postgres, build, audit
 ├── scripts/test-owner-api.mjs  Manual end-to-end script for the mobile API flow (not wired to npm)
+├── scripts/sticker-hindi/    Noto Sans Devanagari (OFL) + generate.mjs: writes the pre-shaped Hindi
+│                             sticker outlines (lib/qr/hindi-glyphs.ts, mobile/…/hindi_glyphs.dart)
 ├── mobile/                   Flutter owner app (Android/iOS/web/desktop scaffolds)
 │   ├── lib/core/             ApiClient, token store, API errors
 │   ├── lib/repositories/     The only HTTP consumer of the web API

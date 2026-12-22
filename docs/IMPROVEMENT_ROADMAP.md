@@ -46,7 +46,7 @@ Commands run on 2026-12-21 at commit `2776ba8` (Windows, Node 24.22.1, pnpm 11.2
 
 | ID | Module | Description | Current | Recommended | Benefit | Cx | Depends | Status |
 |---|---|---|---|---|---|---|---|---|
-| S-01 | `package.json` / lockfile | Critical advisories in locked `next` 15.5.25 and `better-auth` 1.7.5 | Vulnerable versions | `pnpm update next better-auth` (patches within the current ranges: ≥ 15.5.28, ≥ 1.7.7); optionally `images.unoptimized: true`; add an audit step to CI | Closes RCE and account-takeover advisories | S | e2e auth run for verification | **Completed.** next 15.5.31, better-auth 1.7.31, scoped overrides; audit 39→7, 0 critical. zod 4 / deepmerge-ts 8 / firebase-admin transitive majors **Deferred** (breaking upgrades) |
+| S-01 | `package.json` / lockfile | Critical advisories in locked `next` 15.5.25 and `better-auth` 1.7.5 | Vulnerable versions | `pnpm update next better-auth` (patches within the current ranges: ≥ 15.5.28, ≥ 1.7.7); optionally `images.unoptimized: true`; add an audit step to CI | Closes RCE and account-takeover advisories | S | e2e auth run for verification | **Completed.** next 15.5.31, better-auth 1.7.31, scoped overrides; audit 39→7, 0 critical. zod 4 **done** (2026-12-22). deepmerge-ts 8 (via prisma) and firebase-admin transitives **Deferred** (wait for upstream releases) |
 
 ## Phase B — P1
 
@@ -67,7 +67,7 @@ Commands run on 2026-12-21 at commit `2776ba8` (Windows, Node 24.22.1, pnpm 11.2
 | ID | Module | Description | Recommended | Cx | Depends | Status |
 |---|---|---|---|---|---|---|
 | S-05 | Vehicle/user photo fields, public page | External image URLs leak visitor IPs to owners | Restrict to an https allowlist; move to uploads (U-08) | M | U-08 | **In Progress**: https-only (vehicle + user image hook), `no-referrer`, lazy images. Full fix needs uploads (U-08, Deferred) |
-| S-06 | `next.config.ts` | No app-level security headers or CSP | `headers()` with nosniff, frame-ancestors, Referrer-Policy (no-referrer on `/c`, `/v`), HSTS; CSP Report-Only first | S | — | **Completed.** CSP is Report-Only; enforcing it is **Deferred** until reports are reviewed |
+| S-06 | `next.config.ts` | No app-level security headers or CSP | `headers()` with nosniff, frame-ancestors, Referrer-Policy (no-referrer on `/c`, `/v`), HSTS; CSP Report-Only first | S | — | **Completed.** CSP enforced on 2026-12-22 after a violation-free run across all pages (`tests/e2e/csp.spec.ts`); `CSP_REPORT_ONLY=1` falls back |
 | B-03 | `app/api/messages/route.ts:11` | Default page size is 1 when `limit` is omitted | Default to 20 when the param is absent | S | — | **Verified** (unit tests) |
 | B-04 | `app/api/vehicles/[id]/sticker-asset` | S3 object outside the user prefix, never deleted; upload on every GET; no consumers | Remove the route (no consumers found), or key under `userprofile/<userId>/` and make it idempotent | S | Confirm no external consumer | **Completed**: key under `userprofile/<ownerId>/`, deterministic per token, `no-store`. Route kept (removal needs owner confirmation, A-05) |
 | B-07 | `PublicVehicleScreen`, `/vehicle/[qrCode]` | Scan count includes owner previews, refreshes and bots; alias route ignores `?s=` | Skip counting when the viewer is the owner; pass `variantParam` in the alias; optional per-IP-hash dedupe window | S | — | **Completed** (bot detection unit-tested): skips bots/previews and the owner's own visits; alias passes `?s=` |
@@ -83,7 +83,7 @@ Commands run on 2026-12-21 at commit `2776ba8` (Windows, Node 24.22.1, pnpm 11.2
 | PF-04 | Public message routes | Notifications awaited inline | `after()` from `next/server` | S | S-01 (newer Next OK) | **Completed** |
 | PF-08 / U-03 | Admin users, reports, stickers | Hard caps, no search or pagination | Shared paginated, searchable admin table | M | — | **Completed** |
 | PF-09 | Prod config | Rate limit per instance without Upstash | Configure Upstash env in production | S | Ops | **Deferred** (ops): needs Upstash credentials in production |
-| D-04 / S-14 / PF-13 | Data retention | No purge of guest sessions or expired data; no cron | Cron route + schedule; retention policy aligned with the privacy policy | M | Product decision on retention | **In Progress**: cron route + guest/session purge done and verified against a local DB. Conversation retention **Deferred** (needs a published policy) |
+| D-04 / S-14 / PF-13 | Data retention | No purge of guest sessions or expired data; no cron | Traffic-triggered cleanup (no cron); retention policy aligned with the privacy policy | M | Product decision on retention | **In Progress**: guest/session purge runs from everyday traffic (cron route removed 2026-12-22). Conversation retention **Deferred** (needs a published policy) |
 | D-05 | `Device` (web push) | Duplicate rows per endpoint possible | Normalize and upsert by endpoint | S | S-04 | **Verified** (unit test for canonical form) |
 | U-01 | `components/shared/ConfirmModal.tsx` | No focus trap or focus restore | Radix Dialog (already installed) | S | — | **Completed** |
 | U-02 | `VisitorConversation` | Visitors lose conversations when they lose the URL | Copy-link / Web Share button | S | — | **Completed** |

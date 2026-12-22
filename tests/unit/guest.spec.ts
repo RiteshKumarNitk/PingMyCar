@@ -163,8 +163,7 @@ test.describe("guest isolation (structural)", () => {
   const routes = files("app/api", "route.ts");
 
   test("every owner/admin API authenticates with the Better Auth session only — never a guest token", () => {
-    // cron is machine-to-machine (CRON_SECRET), covered by its own test below.
-    const ownerRoutes = routes.filter((f) => !/[\\/](public|guest|auth|health|cron)[\\/]/.test(f));
+    const ownerRoutes = routes.filter((f) => !/[\\/](public|guest|auth|health)[\\/]/.test(f));
     expect(ownerRoutes.length).toBeGreaterThan(10);
     // requireOwner (lib/api/http.ts) is the shared owner guard; it must itself
     // resolve the Better Auth session and never a guest token.
@@ -179,13 +178,10 @@ test.describe("guest isolation (structural)", () => {
     }
   });
 
-  test("the cron route is protected by CRON_SECRET with a constant-time compare", () => {
-    const cron = routes.filter((f) => /[\\/]cron[\\/]/.test(f));
-    expect(cron.length).toBeGreaterThan(0);
-    for (const f of cron) {
-      const src = readFileSync(f, "utf8");
-      expect(src, f).toContain("CRON_SECRET");
-      expect(src, f).toContain("timingSafeEqual");
+  test("there is no cron route: cleanup rides on everyday traffic", () => {
+    expect(routes.filter((f) => /[\\/]cron[\\/]/.test(f))).toEqual([]);
+    for (const f of ["app/dashboard/layout.tsx", "app/api/dashboard/summary/route.ts", "app/api/guest/session/route.ts"]) {
+      expect(readFileSync(f, "utf8"), f).toContain("scheduleCleanup()");
     }
   });
 
@@ -205,5 +201,16 @@ test.describe("guest isolation (structural)", () => {
     for (const perm of ["ADMIN_USER_MANAGE", "VEHICLE_READ", "MESSAGE_READ_METADATA", "REPORT_READ", "USER_READ"] as const) {
       expect(adminAccess(null, perm)).toBe("unauthenticated");
     }
+  });
+});
+
+test.describe("expired-data cleanup throttle", () => {
+  test("runs on the first request, then at most once per window", async () => {
+    const { cleanupDue, CLEANUP_EVERY_MS } = await import("../../lib/maintenance/throttle");
+    const t0 = 1_000_000_000_000;
+    expect(cleanupDue(0, t0)).toBe(true); // fresh instance
+    expect(cleanupDue(t0, t0 + 1000)).toBe(false);
+    expect(cleanupDue(t0, t0 + CLEANUP_EVERY_MS - 1)).toBe(false);
+    expect(cleanupDue(t0, t0 + CLEANUP_EVERY_MS)).toBe(true);
   });
 });

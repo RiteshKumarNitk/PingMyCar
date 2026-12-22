@@ -44,8 +44,11 @@ async function svgToPngBytes(svgMarkup: string, widthPx: number): Promise<Uint8A
 export function PrintPackActions({
   vehicleName,
   stickerSvgs,
+  fileSuffix = "",
 }: {
   vehicleName: string;
+  /** Appended to the download's file name only (e.g. "-hi"). */
+  fileSuffix?: string;
   /** Full sticker SVG markup per variant, from stickerSvgMarkup. */
   stickerSvgs: { variant: StickerVariant; svg: string }[];
 }) {
@@ -74,7 +77,7 @@ export function PrintPackActions({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${vehicleFileName(vehicleName, "a4-sticker-pack")}.pdf`;
+      a.download = `${vehicleFileName(vehicleName, `a4-sticker-pack${fileSuffix}`)}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -88,18 +88,20 @@ test.describe("printed sticker QR scannability", () => {
     await page.goto("about:blank");
   });
 
-  for (const variant of STICKER_VARIANTS.map((v) => v.id)) {
-    test(`${variant} sticker decodes to the visitor URL tagged ?s=${variant}`, async ({ page }) => {
-      const svg = stickerSvgMarkup(BASE, variant);
-      const mm = STICKER_PRINT_MM[variant];
-      // ~12 px/mm ≈ 300 DPI — print resolution.
-      const decoded = await decodeRegion(page, svg, Math.round(mm.w * 12));
-      expect(decoded).toBe(`${BASE}?s=${variant}`);
-    });
+  for (const lang of ["en", "hi"] as const) {
+    for (const variant of STICKER_VARIANTS.map((v) => v.id)) {
+      test(`${variant} sticker (${lang}) decodes to the visitor URL tagged ?s=${variant}`, async ({ page }) => {
+        const svg = stickerSvgMarkup(BASE, variant, "CAR", lang);
+        const mm = STICKER_PRINT_MM[variant];
+        // ~12 px/mm ≈ 300 DPI — print resolution.
+        const decoded = await decodeRegion(page, svg, Math.round(mm.w * 12));
+        expect(decoded).toBe(`${BASE}?s=${variant}`);
+      });
+    }
   }
 
-  test("every sticker on the A4 print sheet decodes at print resolution", async ({ page }) => {
-    const sheet = a4StickerSheetSvg(BASE, "QA Vehicle");
+  for (const lang of ["en", "hi"] as const) test(`every sticker on the A4 print sheet (${lang}) decodes at print resolution`, async ({ page }) => {
+    const sheet = a4StickerSheetSvg(BASE, "QA Vehicle", null, lang);
     const pxPerMm = 8; // ~200 DPI on the full A4 page
     for (const { variant, xMm, yMm } of A4_SHEET_LAYOUT) {
       const mm = STICKER_PRINT_MM[variant];

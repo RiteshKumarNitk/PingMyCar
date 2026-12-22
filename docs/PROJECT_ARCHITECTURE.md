@@ -112,7 +112,7 @@ Failures never fail the visitor's request.
 
 ### 3.8 Background work
 
-`after()` (from `next/server`) runs owner notifications and opportunistic guest-session purges after the response. `GET /api/cron/cleanup` (Bearer `CRON_SECRET`) is the scheduled entry point for expired guest sessions, verifications and sessions. It needs an external scheduler.
+`after()` (from `next/server`) runs owner notifications and expired-data cleanup after the response. There is no cron: `scheduleCleanup()` (`lib/maintenance/cleanup.ts`) is called from the dashboard and guest-session creation and runs at most once every 6 hours per server instance.
 
 ### 3.8 Logging and audit
 
@@ -144,7 +144,7 @@ Verification (Better Auth tokens + guest sessions)
 
 ## 6. Mobile client (consumer of the API)
 
-`mobile/` is a Flutter app. `mobile/lib/repositories/repositories.dart` is the single API consumer. Endpoints it uses: `auth/get-session`, `auth/sign-in/social`, `auth/sign-out`, `guest/session`, `guest/*`, `account`, `dashboard/summary`, `vehicles` (+ `:id`, `qr.png`, `sticker-a4`), `messages`, `conversations/:id` (+ `read`, `report`, `reply`, `block`, DELETE), `devices/mobile`. **Any contract change to these endpoints must stay backward compatible with released app builds.**
+`mobile/` is a Flutter app. `mobile/lib/repositories/repositories.dart` is the single API consumer. Endpoints it uses: `auth/get-session`, `auth/sign-in/social`, `auth/sign-out`, `guest/session`, `guest/*`, `account`, `dashboard/summary`, `vehicles` (+ `:id`, `qr.png`, `sticker-a4[?lang=hi]`), `messages`, `conversations/:id` (+ `read`, `report`, `reply`, `block`, DELETE), `devices/mobile`. **Any contract change to these endpoints must stay backward compatible with released app builds.**
 
 ## 7. Architecture assessment
 
@@ -159,7 +159,7 @@ Verification (Better Auth tokens + guest sessions)
 **Weaknesses**
 
 - Status codes stay inconsistent for compatibility (e.g. closed conversation → 400); the additive `code` field disambiguates (A-01, A-02).
-- Background work depends on an external scheduler for `/api/cron/cleanup`, and conversation retention is undecided (D-04).
+- Expired-data cleanup needs some traffic to run (no scheduler), and conversation retention is undecided (D-04).
 - Rate limits still need Upstash in production to be shared across instances (PF-09). The CSP is Report-Only (S-06).
 - Dead or legacy artifacts: phone-login fields, the unused `Notification` table, `keptAt`, unused permissions, stray scripts (A-04, A-05, D-03).
 - `ARCHITECTURE.md` is kept as a historical design document (marked as such).

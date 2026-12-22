@@ -4,6 +4,7 @@ import { resolveGuestDemo } from "@/lib/guest/demo";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { qrPngBuffer } from "@/lib/qr/png";
 import { stickerPrintSheetPdf } from "@/lib/qr/print-sheet-pdf";
+import { parseStickerLang } from "@/lib/qr/sticker-copy";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -36,14 +37,16 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
           "Cache-Control": "no-store",
         },
       });
-    case "sticker-a4":
-      return new NextResponse(new Uint8Array(await stickerPrintSheetPdf(result.url, result.name)), {
+    case "sticker-a4": {
+      const lang = parseStickerLang(request.nextUrl.searchParams.get("lang"));
+      return new NextResponse(new Uint8Array(await stickerPrintSheetPdf(result.url, result.name, lang)), {
         headers: {
           "Content-Type": "application/pdf",
           "Content-Disposition": `inline; filename="ownerping-demo-sticker-a4-${result.publicToken}.pdf"`,
           "Cache-Control": "no-store",
         },
       });
+    }
     default:
       return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { a4StickerSheetSvg } from "@/lib/qr/a4Sheet";
 import { stickerSvgMarkup, STICKER_PRINT_MM, STICKER_VARIANTS } from "@/lib/qr/sticker";
 import { publicVehicleUrl } from "@/lib/qr";
+import { parseStickerLang } from "@/lib/qr/sticker-copy";
+import { StickerLangToggle } from "@/components/qr/StickerLangToggle";
 import { PrintPackActions } from "@/components/qr/PrintPackActions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,21 +15,24 @@ export const metadata = { title: "Print sticker pack" };
 
 export default async function PrintStickerPackPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
   const session = await requireSession();
   const { id } = await params;
+  const lang = parseStickerLang((await searchParams).lang);
   const vehicle = await prisma.vehicle.findFirst({
     where: { id, ownerId: session.user.id },
   });
   if (!vehicle) notFound();
 
   const publicUrl = publicVehicleUrl(vehicle.publicToken);
-  const a4Svg = a4StickerSheetSvg(publicUrl, vehicle.name, vehicle.type);
+  const a4Svg = a4StickerSheetSvg(publicUrl, vehicle.name, vehicle.type, lang);
   const stickerSvgs = STICKER_VARIANTS.map((v) => ({
     variant: v.id,
-    svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type),
+    svg: stickerSvgMarkup(publicUrl, v.id, vehicle.type, lang),
   }));
 
   return (
@@ -46,12 +51,14 @@ export default async function PrintStickerPackPage({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <PrintPackActions vehicleName={vehicle.name} stickerSvgs={stickerSvgs} />
+            <PrintPackActions vehicleName={vehicle.name} stickerSvgs={stickerSvgs} fileSuffix={lang === "hi" ? "-hi" : ""} />
             <Button asChild variant="ghost" size="sm">
-              <Link href="/dashboard/stickers">Back to stickers</Link>
+              <Link href={`/dashboard/stickers${lang === "hi" ? "?lang=hi" : ""}`}>Back to stickers</Link>
             </Button>
           </div>
         </div>
+
+        <StickerLangToggle lang={lang} basePath={`/print/${vehicle.id}`} />
 
         <Card className="border-warning/25 bg-warning-bg shadow-none">
           <CardHeader className="pb-2">

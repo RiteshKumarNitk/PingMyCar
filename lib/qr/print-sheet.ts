@@ -1,5 +1,7 @@
 import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
-import { STICKER_COPY } from "@/lib/qr/sticker-copy";
+import { STICKER_COPY, type StickerLang } from "@/lib/qr/sticker-copy";
+import type { HindiLine } from "@/lib/qr/hindi-glyphs";
+import { hindiSvgPath } from "@/lib/qr/hindi-text";
 
 /**
  * A4 print sheet (210 × 297 mm) for one OwnerPing sticker at its real
@@ -40,6 +42,17 @@ export type SheetText = {
   align: "left" | "center";
 };
 
+/** A pre-shaped Hindi line (lib/qr/hindi-glyphs.ts), placed like SheetText. */
+export type SheetHindi = {
+  line: HindiLine;
+  xMm: number;
+  yMm: number;
+  sizeMm: number;
+  color: [number, number, number];
+  opacity: number;
+  align: "left" | "center";
+};
+
 export type SheetLayout = {
   widthMm: number;
   heightMm: number;
@@ -49,6 +62,8 @@ export type SheetLayout = {
   /** Crop-mark line segments, in sheet mm (from → to). */
   marks: { from: [number, number]; to: [number, number] }[];
   texts: SheetText[];
+  /** Hindi lines (empty for English-only sheets). */
+  hindi: SheetHindi[];
   lines: { from: [number, number]; to: [number, number] }[];
   recommendedSizeLabel: string;
 };
@@ -56,7 +71,8 @@ export type SheetLayout = {
 const NAVY: [number, number, number] = [0x0d / 255, 0x19 / 255, 0x26 / 255];
 const BLUE: [number, number, number] = [0x25 / 255, 0x63 / 255, 0xeb / 255];
 
-export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetLayout {
+export function buildSheetLayout(publicUrl: string, vehicleName: string, lang: StickerLang = "en"): SheetLayout {
+  const hi = lang === "hi";
   const qrOuter = MM(240);
   const qrInner = MM(240 - 24);
   // Same geometry as the square sticker (lib/qr/sticker.ts): 240px panel
@@ -97,11 +113,18 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
     { text: "OWNERPING STICKER - A4 PRINT SHEET", xMm: cx, yMm: 16, sizeMm: 5, bold: true, trackingEm: 0.06, color: NAVY, opacity: 1, align: "center" },
     { text: `Print at 100% / Actual size - Disable "Fit to page" / "Shrink to fit" - ${vehicleName}`, xMm: cx, yMm: 23, sizeMm: 3.3, bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
 
-    { text: STICKER_COPY.headline1, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
-    { text: STICKER_COPY.headline2, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24 + 32), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
-
-    { text: STICKER_COPY.cta, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(42), sizeMm: MM(22), bold: true, trackingEm: 0.12, color: BLUE, opacity: 1, align: "center" },
-    { text: STICKER_COPY.trust, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(76), sizeMm: MM(12), bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
+    // Same positions as the square sticker in lib/qr/sticker.ts.
+    ...(hi
+      ? ([
+          { text: STICKER_COPY.headline, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 58), sizeMm: MM(15), bold: true, trackingEm: 0.14, color: NAVY, opacity: 0.8, align: "center" },
+          { text: STICKER_COPY.cta, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(60), sizeMm: MM(15), bold: true, trackingEm: 0.14, color: BLUE, opacity: 1, align: "center" },
+        ] satisfies SheetText[])
+      : ([
+          { text: STICKER_COPY.headline1, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
+          { text: STICKER_COPY.headline2, xMm: cx, yMm: STICKER_Y_MM + MM(26 + 24 + 32), sizeMm: MM(26), bold: true, trackingEm: 0.12, color: NAVY, opacity: 1, align: "center" },
+          { text: STICKER_COPY.cta, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(42), sizeMm: MM(22), bold: true, trackingEm: 0.12, color: BLUE, opacity: 1, align: "center" },
+          { text: STICKER_COPY.trust, xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(76), sizeMm: MM(12), bold: false, trackingEm: 0, color: NAVY, opacity: 0.65, align: "center" },
+        ] satisfies SheetText[])),
     { text: "OwnerPing", xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(36), sizeMm: MM(20), bold: true, trackingEm: 0.02, color: NAVY, opacity: 1, align: "center" },
     { text: STICKER_COPY.privacy, xMm: cx, yMm: STICKER_Y_MM + STICKER_H_MM - MM(16), sizeMm: MM(10), bold: false, trackingEm: 0, color: NAVY, opacity: 0.5, align: "center" },
 
@@ -114,6 +137,14 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
     { text: "+ Motorcycle / scooter - visible, not blocking plate", xMm: 24, yMm: SHEET_HEIGHT_MM - 21, sizeMm: 3.5, bold: false, trackingEm: 0, color: NAVY, opacity: 1, align: "left" },
     { text: "The QR points to a private contact page - it never exposes your phone number or email.", xMm: 24, yMm: SHEET_HEIGHT_MM - 11, sizeMm: 3, bold: false, trackingEm: 0, color: NAVY, opacity: 0.6, align: "left" },
   ];
+
+  const hindi: SheetHindi[] = hi
+    ? [
+        { line: "headline", xMm: cx, yMm: STICKER_Y_MM + MM(26 + 32), sizeMm: MM(27), color: NAVY, opacity: 1, align: "center" },
+        { line: "cta", xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(36), sizeMm: MM(24), color: BLUE, opacity: 1, align: "center" },
+        { line: "trust", xMm: cx, yMm: STICKER_Y_MM + MM(QR_PANEL_Y) + qrOuter + MM(86), sizeMm: MM(14), color: NAVY, opacity: 0.7, align: "center" },
+      ]
+    : [];
 
   // Sticker inner frame.
   const lines: SheetLayout["lines"] = [
@@ -132,14 +163,15 @@ export function buildSheetLayout(publicUrl: string, vehicleName: string): SheetL
     modules,
     marks,
     texts,
+    hindi,
     lines,
     recommendedSizeLabel: `${STICKER_W_MM} × ${STICKER_H_MM} mm`,
   };
 }
 
 /** Renders the sheet as a standalone SVG (1 user unit = 1 mm). */
-export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string): string {
-  const s = buildSheetLayout(publicUrl, vehicleName);
+export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string, lang: StickerLang = "en"): string {
+  const s = buildSheetLayout(publicUrl, vehicleName, lang);
   const rgb = (c: [number, number, number]) =>
     `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
 
@@ -164,6 +196,19 @@ export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string): st
     })
     .join("\n  ");
 
+  const hindiPaths = s.hindi
+    .map((h) =>
+      hindiSvgPath(h.line, {
+        x: h.xMm,
+        y: h.yMm,
+        size: h.sizeMm,
+        anchor: h.align === "center" ? "middle" : "start",
+        fill: rgb(h.color),
+        opacity: h.opacity,
+      })
+    )
+    .join("\n  ");
+
   const lightBlueBoxX = STICKER_X_MM + MM(QR_PANEL_X);
   const lightBlueBoxY = STICKER_Y_MM + MM(QR_PANEL_Y);
   const lightBlueBoxW = MM(240);
@@ -176,5 +221,6 @@ export function stickerPrintSheetSvg(publicUrl: string, vehicleName: string): st
   ${markLines}
   ${ruleLines}
   ${texts}
+  ${hindiPaths}
 </svg>`;
 }

@@ -13,7 +13,7 @@ Severity uses the requested scale (Critical / High / Medium / Low). Each finding
 | S-03 | Medium | Owner can re-activate a QR code an admin deactivated | Completed |
 | S-04 | Medium | Web-push registration accepts arbitrary endpoint URLs (blind SSRF) and unbounded bodies | Completed (allowlist unit-tested) |
 | S-05 | Medium | Arbitrary external image URLs rendered to visitors (visitor IP and tracking leak) | In Progress: https-only + `no-referrer` + lazy loading; third-party hosts remain until uploads (U-08, Deferred) |
-| S-06 | Medium | No security headers or CSP at the application level | Completed: headers on; CSP is Report-Only (enforcement Deferred) |
+| S-06 | Medium | No security headers or CSP at the application level | Completed: headers on; CSP **enforced** since 2026-12-22 (`CSP_REPORT_ONLY=1` falls back) |
 | S-07 | Medium | Hard-coded third-party origins in `trustedOrigins` and a hard-coded production base URL | Completed: needs `AUTH_TRUSTED_ORIGINS` if those domains are still yours |
 | S-08 | Medium | Message content in logs and on web-push lock screens | Completed |
 | S-09 | Medium | Published default super-admin credentials and an insecure compose DB password | Completed (seed verified on a local DB) |
@@ -21,7 +21,7 @@ Severity uses the requested scale (Critical / High / Medium / Low). Each finding
 | S-11 | Low | Report endpoints have no dedupe or owner-side rate limit | Completed |
 | S-12 | Low | Custom API routes rely only on SameSite cookies for CSRF | Completed (unit-tested) |
 | S-13 | Low | Staff password sign-in brute-force protection is per instance | In Progress: sign-in limited to 5/min; shared limiter storage and staff 2FA Deferred |
-| S-14 | Low | Expired guest sessions are never purged | Completed: needs a daily scheduler calling `/api/cron/cleanup` |
+| S-14 | Low | Expired guest sessions are never purged | Completed: traffic-triggered cleanup, no scheduler (`lib/maintenance/cleanup.ts`) |
 
 Checked with **no finding**: SQL injection (all queries go through Prisma; the single `$executeRaw` is a parameterized tagged template), stored XSS (React escapes text; every `dangerouslySetInnerHTML` renders server-generated SVG or JSON-LD, and user-controlled vehicle names are XML-escaped in `lib/qr/a4Sheet.ts` and `print-sheet.ts`), IDOR on owner APIs (every lookup is scoped by `ownerId`), privilege escalation in RBAC (the role is read from the DB per request, role changes are SUPER_ADMIN only, and the last admin is protected), storage key traversal (`/api/storage/read` enforces the caller's prefix), secrets committed to git (`.env*` ignored; `.env.example` has empty secret values), CORS (no permissive CORS headers are set anywhere).
 
@@ -32,7 +32,7 @@ Checked with **no finding**: SQL injection (all queries go through Prisma; the s
 Implemented on branch `audit/improvements-2026-12`. See [CHANGELOG.md](CHANGELOG.md) for verification. In short:
 
 - **S-01:** `pnpm audit --prod` went from 39 advisories (4 critical, 18 high) to **7 (0 critical, 2 high, 5 moderate)**. The remaining ones need major upgrades:
-  - `zod` 3 → 4: direct dependency; the API change touches every schema.
+  - `zod` 3 → 4: **done on 2026-12-22**; `pnpm audit --prod` is now 5 (0 critical, 1 high, 4 moderate).
   - `deepmerge-ts` 7 → 8: Prisma CLI internals; wait for Prisma 7.
   - `uuid` 11, `glob` 14, `minimatch` 11: inside `firebase-admin` → `google-gax`/`gaxios`; wait for upstream.
 - **S-02:**
@@ -48,7 +48,7 @@ Implemented on branch `audit/improvements-2026-12`. See [CHANGELOG.md](CHANGELOG
   - Photo URLs must be https; this applies to vehicle PATCH and to the user `image` field through a Better Auth `databaseHooks.user.update.before` hook.
   - Public images use `referrerPolicy="no-referrer"` and lazy loading, and `/c`, `/v` and `/vehicle` send `Referrer-Policy: no-referrer`.
   - A third-party image host can still see the visitor's IP. Only first-party uploads (U-08) remove that.
-- **S-06:** `next.config.ts` sends nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, HSTS (production) and a **Report-Only** CSP. Promote the CSP to enforcing after checking browser reports.
+- **S-06:** `next.config.ts` sends nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, HSTS (production) and an **enforced** CSP (since 2026-12-22; it shipped Report-Only first). `tests/e2e/csp.spec.ts` fails on any violation across public, owner, visitor and print pages. `CSP_REPORT_ONLY=1` switches back to report-only without a code change.
 - **S-07:**
   - The two hard-coded `*.vercel.app` origins and the hard-coded production base URL were removed.
   - Extra origins now come from `AUTH_TRUSTED_ORIGINS`; localhost is trusted only outside production.
@@ -67,7 +67,7 @@ Implemented on branch `audit/improvements-2026-12`. See [CHANGELOG.md](CHANGELOG
 - **S-11:** one open report per conversation (duplicates return `alreadyReported: true`); owner reports are limited to 10/hour.
 - **S-12:** `requireOwner()` refuses cookie-authenticated state changes with a foreign `Origin` (Bearer/mobile requests are exempt).
 - **S-13 (partial):** a Better Auth custom rule limits `/sign-in/email` to 5 per minute. The limiter storage is still per instance; shared storage and staff 2FA are deferred.
-- **S-14:** `GET /api/cron/cleanup` (Bearer `CRON_SECRET`, constant-time compare) purges expired guest sessions, verifications and sessions. Guest-session creation also purges opportunistically.
+- **S-14:** `lib/maintenance/cleanup.ts` purges expired guest sessions, verifications and sessions after dashboard visits and guest-session creation (at most every 6 hours per instance). The former `GET /api/cron/cleanup` route and its `CRON_SECRET` were removed on 2026-12-22, which also removes a secret-protected endpoint from the attack surface.
 
 The finding sections below are kept as written at the baseline for traceability.
 

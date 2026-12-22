@@ -48,10 +48,10 @@ To provision the first staff account on a real deployment, sign in with Google u
 | `RATE_LIMIT_VEHICLE_PER_HOUR` | no (30) | server | New conversations per vehicle per hour |
 | `RATE_LIMIT_CONVERSATION_PER_10_MIN` | no (30) | server | Visitor replies per conversation per 10 minutes |
 | `VAPID_SUBJECT` | recommended with push | server | Contact for push services: `mailto:` or `https:` URL (default `mailto:support@ownerping.invalid`) |
-| `CRON_SECRET` | for cleanup | server | Bearer secret for `GET /api/cron/cleanup`; the route returns 503 until it is set |
 | `SEED_ADMIN_PASSWORD` / `SEED_DEMO_PASSWORD` | no | local | Passwords for `pnpm db:seed` (generated when unset) |
 | `POSTGRES_PASSWORD` | Compose only | local | Overrides the dev default `vehicle` for the Compose database |
 | `DOCKER_BUILD=1` | Docker only | build | Enables `output: "standalone"` |
+| `CSP_REPORT_ONLY=1` | no | build/server | Sends the CSP as Report-Only instead of enforcing it. An escape hatch if something external is ever blocked; leave unset |
 | `E2E_DATABASE_URL` | tests | test | Local throwaway DB for the e2e and integration suites (non-localhost is refused) |
 
 Variables prefixed `NEXT_PUBLIC_` are embedded in the client bundle. Never put secrets in them.
@@ -112,9 +112,9 @@ docker compose --profile prod up --build      # + nginx on :80 (HTTP only; termi
 
 The Compose database port is bound to `127.0.0.1` only. Set `POSTGRES_PASSWORD` in `.env` for anything beyond local development (S-09). `NEXT_PUBLIC_*` values are passed as build args, because Next.js inlines them at build time (A-08). The `web` healthcheck uses `/api/health?deep=1`, so it fails when the database is unreachable.
 
-### Scheduled cleanup
+### Expired-data cleanup
 
-Call `GET /api/cron/cleanup` with `Authorization: Bearer $CRON_SECRET` once a day (Vercel Cron, a host crontab, or any scheduler). It removes expired guest sessions, verifications and sessions.
+Nothing to schedule. `lib/maintenance/cleanup.ts` removes expired guest sessions, verifications and sessions after a dashboard visit or guest-session creation, at most once every 6 hours per server instance. `CRON_SECRET` is no longer used; delete it from your environment if you set it.
 
 ## Mobile app
 
@@ -128,9 +128,25 @@ flutter test
 
 See `mobile/README.md` for Google and Firebase setup.
 
-- `flutter analyze` and `flutter test` were last run on Flutter **3.47.9** (2026-12-22): clean, 171/171. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- `flutter analyze` and `flutter test` were last run on Flutter **3.47.9** (2026-12-22): clean, 180/180. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- **Release builds:** `flutter build apk --release` (or `appbundle` for Play) works with Flutter **3.35.x**, which produced `pubspec.lock`. Flutter 3.47 and newer refuse the project's Gradle 8.12 (they need 8.14+): bump `android/gradle/wrapper/gradle-wrapper.properties` before switching SDKs. Flutter's migrator may also add `android.newDsl=false` / `android.builtInKotlin=false` to `android/gradle.properties`.
+- **Signing:** without `android/key.properties` the release build is debug-signed: fine for sideloading, rejected by Google Play. See the comment in `android/app/build.gradle.kts`. Google sign-in on a given build also needs that build's signing SHA-1 registered on the Android OAuth client. Push needs `android/app/google-services.json`.
+- **Emulator:** `http://10.0.2.2:3100` is trusted automatically outside production (`lib/auth/index.ts`). Any other dev origin still goes in `AUTH_TRUSTED_ORIGINS`.
 - Running `pub get` on an SDK other than the one that produced `pubspec.lock` rewrites the lockfile and `analysis_options.yaml`; don't commit those changes by accident.
-- The emulator address (`http://10.0.2.2:3100`) must be in `AUTH_TRUSTED_ORIGINS` for name/photo editing and sign-out: the app sends its API base URL as `Origin` on authenticated Better Auth writes.
+- The app sends its API base URL as `Origin` on authenticated Better Auth writes (name/photo editing, sign-out), so that origin must be trusted by the server (see Emulator above).
+
+### Hindi sticker text
+
+Hindi on the stickers is drawn from pre-shaped outlines, not a font: pdf-lib can't shape Devanagari, and outlines render the same in browsers, print shops, the PDF and Flutter. To change a Hindi line:
+
+1. Edit `STICKER_COPY_HI` in `lib/qr/sticker-copy.ts`, the `LINES` table in `scripts/sticker-hindi/generate.mjs`, and `StickerCopy.hi*` in `mobile/lib/ui/stickers/sticker_designs.dart`.
+2. Regenerate both outline files. fontkit is not a project dependency, so install it in a scratch folder and run the script from there:
+   ```bash
+   cd "$(mktemp -d)" && npm i fontkit@2 && node <repo>/scripts/sticker-hindi/generate.mjs
+   ```
+3. Run `pnpm test:unit`, the scan suite and `flutter test`. Unit and Flutter tests fail while the copy and the outlines disagree.
+
+The font is Noto Sans Devanagari (SIL Open Font License 1.1, `scripts/sticker-hindi/OFL.txt`). It is only read by the generator and is never served.
 
 ## Development workflow
 

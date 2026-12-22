@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { withLatestMessage } from "@/lib/conversations/latest";
 import { requireOwner } from "@/lib/api/http";
 import { reasonLabel } from "@/types";
+import { scheduleCleanup } from "@/lib/maintenance/cleanup";
 
 /**
  * GET /api/dashboard/summary
@@ -19,6 +20,8 @@ export async function GET(request: NextRequest) {
   const auth = await requireOwner(request);
   if ("response" in auth) return auth.response;
   const ownerId = auth.session.user.id;
+  // Expired-data cleanup rides on app traffic too (no cron).
+  scheduleCleanup();
 
   const [vehicleCount, activeQrCount, unreadMessageCount, totalMessageCount, recentRows] =
     await Promise.all([

@@ -3,6 +3,7 @@ import { notFound, requireOwner } from "@/lib/api/http";
 import { prisma } from "@/lib/db";
 import { publicVehicleUrl } from "@/lib/qr";
 import { stickerPrintSheetPdf } from "@/lib/qr/print-sheet-pdf";
+import { parseStickerLang } from "@/lib/qr/sticker-copy";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,6 +17,8 @@ type RouteContext = { params: Promise<{ id: string }> };
  *
  * Returns a vector PDF: the QR is drawn as vector rectangles (no
  * rasterization), so it prints crisp at any DPI.
+ *
+ * `?lang=hi` gives the Hindi + English sticker; anything else is English.
  */
 export async function GET(request: NextRequest, { params }: RouteContext) {
   const auth = await requireOwner(request);
@@ -29,12 +32,13 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   });
   if (!vehicle) return notFound();
 
-  const pdfBytes = await stickerPrintSheetPdf(publicVehicleUrl(vehicle.publicToken), vehicle.name);
+  const lang = parseStickerLang(request.nextUrl.searchParams.get("lang"));
+  const pdfBytes = await stickerPrintSheetPdf(publicVehicleUrl(vehicle.publicToken), vehicle.name, lang);
 
   return new NextResponse(new Uint8Array(pdfBytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="ownerping-sticker-a4-${vehicle.publicToken}.pdf"`,
+      "Content-Disposition": `inline; filename="ownerping-sticker-a4-${vehicle.publicToken}${lang === "hi" ? "-hi" : ""}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

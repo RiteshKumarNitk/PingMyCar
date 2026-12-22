@@ -1,12 +1,18 @@
 import type { VehicleType } from "@prisma/client";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
 import { qrMatrix, qrModuleRects } from "@/lib/qr/matrix";
-import { STICKER_COPY as T } from "@/lib/qr/sticker-copy";
+import { STICKER_COPY as T, type StickerLang } from "@/lib/qr/sticker-copy";
+import { hindiSvgPath } from "@/lib/qr/hindi-text";
 
 /**
  * Print-ready OwnerPing vinyl sticker SVGs.
  * Layouts mimic die-cut car stickers (window, bumper strip, license-plate
  * sticker, round badge, arrow badge).
+ *
+ * `lang: "hi"` gives the Hindi + English version: the Hindi headline and
+ * call to action lead, with the English lines smaller underneath. Hindi is
+ * drawn as pre-shaped outlines (lib/qr/hindi-text.ts), so it renders the
+ * same in browsers, at print shops and in the PDF, with no font needed.
  */
 
 const NAVY = "#0d1926";
@@ -104,8 +110,10 @@ function qrPanelMarkup(qrUrl: string, panel: number, pad: number): string {
 export function stickerSvgMarkup(
   publicUrl: string,
   variant: StickerVariant = "square",
-  vehicleType?: VehicleType | null
+  vehicleType?: VehicleType | null,
+  lang: StickerLang = "en"
 ): string {
+  const hi = lang === "hi";
   const font = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
   const esc = (t: string) =>
     t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -127,13 +135,20 @@ export function stickerSvgMarkup(
   <circle cx="${cx}" cy="${cx}" r="204" fill="#c5ccd6"/>
   <circle cx="${cx}" cy="${cx}" r="198" fill="#ffffff"/>
   <circle cx="${cx}" cy="${cx}" r="188" fill="none" stroke="${NAVY}" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 4"/>
-  <text x="${cx}" y="72" text-anchor="middle" font-family="${font}" font-size="15" font-weight="800" letter-spacing="0.14em" fill="${NAVY}">${T.headline}</text>
+  ${hi
+    ? hindiSvgPath("headline", { x: cx, y: 74, size: 19, anchor: "middle", fill: NAVY, maxWidth: 230 })
+    : `<text x="${cx}" y="72" text-anchor="middle" font-family="${font}" font-size="15" font-weight="800" letter-spacing="0.14em" fill="${NAVY}">${T.headline}</text>`}
   <g transform="translate(${(S - qr) / 2}, 88)">
     ${qrPanelMarkup(qrUrl, qr, 10)}
   </g>
-  <text x="${cx}" y="318" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
+  ${hi
+    ? `${hindiSvgPath("cta", { x: cx, y: 313, size: 17, anchor: "middle", fill: BLUE })}
+  <text x="${cx}" y="331" text-anchor="middle" font-family="${font}" font-size="11" font-weight="700" letter-spacing="0.16em" fill="${BLUE}">${T.cta}</text>
+  ${typeLine ? `<text x="${cx}" y="347" text-anchor="middle" font-family="${font}" font-size="11" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
+  <text x="${cx}" y="364" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>`
+    : `<text x="${cx}" y="318" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
   ${typeLine ? `<text x="${cx}" y="340" text-anchor="middle" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
-  <text x="${cx}" y="362" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>
+  <text x="${cx}" y="362" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>`}
   <text x="${cx}" y="380" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacyShort}</text>
 </svg>`;
   }
@@ -148,13 +163,19 @@ export function stickerSvgMarkup(
   <circle cx="${cx}" cy="${cx}" r="204" fill="${BLUE}"/>
   <circle cx="${cx}" cy="${cx}" r="197" fill="#ffffff"/>
   <circle cx="${cx}" cy="${cx}" r="187" fill="none" stroke="${NAVY}" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 4"/>
-  <text x="${cx}" y="76" text-anchor="middle" font-family="${font}" font-size="16" font-weight="800" letter-spacing="0.12em" fill="${NAVY}">${T.headline}</text>
+  ${hi
+    ? hindiSvgPath("headline", { x: cx, y: 80, size: 19, anchor: "middle", fill: NAVY, maxWidth: 240 })
+    : `<text x="${cx}" y="76" text-anchor="middle" font-family="${font}" font-size="16" font-weight="800" letter-spacing="0.12em" fill="${NAVY}">${T.headline}</text>`}
   <path d="M 58 148 L 116 191 L 58 234" fill="none" stroke="${BLUE}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
   <g transform="translate(146, 102)">
     ${qrPanelMarkup(qrUrl, qr, 10)}
   </g>
-  <text x="${cx}" y="328" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
-  ${typeLine ? `<text x="${cx}" y="349" text-anchor="middle" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
+  ${hi
+    ? `${hindiSvgPath("cta", { x: cx, y: 318, size: 17, anchor: "middle", fill: BLUE })}
+  <text x="${cx}" y="335" text-anchor="middle" font-family="${font}" font-size="11" font-weight="700" letter-spacing="0.16em" fill="${BLUE}">${T.cta}</text>
+  ${typeLine ? `<text x="${cx}" y="352" text-anchor="middle" font-family="${font}" font-size="11" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}`
+    : `<text x="${cx}" y="328" text-anchor="middle" font-family="${font}" font-size="16" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
+  ${typeLine ? `<text x="${cx}" y="349" text-anchor="middle" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}`}
   <text x="${cx}" y="370" text-anchor="middle" font-family="${font}" font-size="13" font-weight="800" fill="${NAVY}">OwnerPing</text>
   <text x="${cx}" y="388" text-anchor="middle" font-family="${font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacyShort}</text>
 </svg>`;
@@ -179,8 +200,12 @@ export function stickerSvgMarkup(
     ${qrPanelMarkup(qrUrl, qr, 9)}
   </g>
   <text x="262" y="${qrY + 62}" font-family="${font}" font-size="46" font-weight="900" letter-spacing="0.06em" fill="${NAVY}">${T.plateTitle}</text>
-  <text x="262" y="${qrY + 94}" font-family="${font}" font-size="13" fill="${NAVY}" fill-opacity="0.75">${T.plateSub}</text>
-  ${typeLine ? `<text x="262" y="${qrY + 118}" font-family="${font}" font-size="12" font-weight="700" fill="${BLUE}">${esc(typeLine)}</text>` : ""}
+  ${hi
+    ? `${hindiSvgPath("plateSub", { x: 262, y: qrY + 92, size: 16, fill: NAVY, maxWidth: 270 })}
+  <text x="262" y="${qrY + 112}" font-family="${font}" font-size="12" fill="${NAVY}" fill-opacity="0.75">${T.plateSub}</text>
+  ${typeLine ? `<text x="262" y="${qrY + 132}" font-family="${font}" font-size="12" font-weight="700" fill="${BLUE}">${esc(typeLine)}</text>` : ""}`
+    : `<text x="262" y="${qrY + 94}" font-family="${font}" font-size="13" fill="${NAVY}" fill-opacity="0.75">${T.plateSub}</text>
+  ${typeLine ? `<text x="262" y="${qrY + 118}" font-family="${font}" font-size="12" font-weight="700" fill="${BLUE}">${esc(typeLine)}</text>` : ""}`}
   <text x="262" y="${H - 26}" font-family="${font}" font-size="12" font-weight="800" fill="${NAVY}">OwnerPing</text>
   <text x="${W - 18}" y="${H - 26}" text-anchor="end" font-family="${font}" font-size="11" fill="${NAVY}" fill-opacity="0.6">${T.privacy}</text>
 </svg>`;
@@ -198,14 +223,22 @@ export function stickerSvgMarkup(
   <rect x="10" y="10" width="${W - 20}" height="${H - 24}" rx="20" fill="none" stroke="${NAVY}" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 4"/>
   <path d="M ${W - 58} 8 L ${W - 12} 8 L ${W - 12} 54 Z" fill="${LIGHT_BLUE}"/>
   <path d="M ${W - 58} 8 L ${W - 12} 54" stroke="${NAVY}" stroke-opacity="0.18" stroke-width="1"/>
-  <text x="${cx}" y="${s.pad + 24}" text-anchor="middle" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line1}</text>
-  <text x="${cx}" y="${s.pad + 24 + 32}" text-anchor="middle" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line2}</text>
+  ${hi
+    ? `${hindiSvgPath("headline", { x: cx, y: s.pad + 32, size: 27, anchor: "middle", fill: NAVY, maxWidth: W - 100 })}
+  <text x="${cx}" y="${s.pad + 58}" text-anchor="middle" font-family="${s.font}" font-size="15" font-weight="800" letter-spacing="0.14em" fill="${NAVY}" fill-opacity="0.8">${T.headline}</text>`
+    : `<text x="${cx}" y="${s.pad + 24}" text-anchor="middle" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line1}</text>
+  <text x="${cx}" y="${s.pad + 24 + 32}" text-anchor="middle" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line2}</text>`}
   <g transform="translate(${(W - s.qr) / 2}, ${s.pad + 66})">
     ${qrPanelMarkup(qrUrl, s.qr, 12)}
   </g>
-  <text x="${cx}" y="${s.pad + 66 + s.qr + 42}" text-anchor="middle" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.12em" fill="${BLUE}">${T.cta}</text>
+  ${hi
+    ? `${hindiSvgPath("cta", { x: cx, y: s.pad + 66 + s.qr + 36, size: 24, anchor: "middle", fill: BLUE })}
+  <text x="${cx}" y="${s.pad + 66 + s.qr + 60}" text-anchor="middle" font-family="${s.font}" font-size="15" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
+  ${typeLine ? `<text x="${cx}" y="${s.pad + 66 + s.qr + 82}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
+  ${hindiSvgPath("trust", { x: cx, y: s.pad + 66 + s.qr + (typeLine ? 104 : 86), size: 14, anchor: "middle", fill: NAVY, opacity: 0.7 })}`
+    : `<text x="${cx}" y="${s.pad + 66 + s.qr + 42}" text-anchor="middle" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.12em" fill="${BLUE}">${T.cta}</text>
   ${typeLine ? `<text x="${cx}" y="${s.pad + 66 + s.qr + 66}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
-  <text x="${cx}" y="${s.pad + 66 + s.qr + (typeLine ? 88 : 76)}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize}" fill="${NAVY}" fill-opacity="0.65">${bodyLine}</text>
+  <text x="${cx}" y="${s.pad + 66 + s.qr + (typeLine ? 88 : 76)}" text-anchor="middle" font-family="${s.font}" font-size="${s.bodySize}" fill="${NAVY}" fill-opacity="0.65">${bodyLine}</text>`}
   <rect x="${(W - 56) / 2}" y="${H - 66}" width="56" height="3" rx="1.5" fill="${BLUE}"/>
   <text x="${cx}" y="${H - 36}" text-anchor="middle" font-family="${s.font}" font-size="${s.brandSize}" font-weight="800" letter-spacing="0.02em" fill="${NAVY}">OwnerPing</text>
   <text x="${cx}" y="${H - 16}" text-anchor="middle" font-family="${s.font}" font-size="10" fill="${NAVY}" fill-opacity="0.6">${T.privacy}</text>
@@ -223,11 +256,18 @@ export function stickerSvgMarkup(
   <g transform="translate(${s.pad}, ${qrY})">
     ${qrPanelMarkup(qrUrl, s.qr, 10)}
   </g>
-  <text x="${textX}" y="${qrY + 34}" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line1}</text>
+  ${hi
+    ? `${hindiSvgPath("headline", { x: textX, y: qrY + 34, size: 26, fill: NAVY, maxWidth: W - textX - 22 })}
+  <text x="${textX}" y="${qrY + 57}" font-family="${s.font}" font-size="14" font-weight="800" letter-spacing="0.14em" fill="${NAVY}" fill-opacity="0.8">${T.headline}</text>
+  ${hindiSvgPath("cta", { x: textX, y: qrY + 91, size: 22, fill: BLUE })}
+  <text x="${textX}" y="${qrY + 111}" font-family="${s.font}" font-size="14" font-weight="700" letter-spacing="0.14em" fill="${BLUE}">${T.cta}</text>
+  ${hindiSvgPath("trust", { x: textX, y: qrY + 133, size: 13, fill: NAVY, opacity: 0.7 })}
+  ${typeLine ? `<text x="${textX}" y="${qrY + 152}" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}`
+    : `<text x="${textX}" y="${qrY + 34}" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line1}</text>
   <text x="${textX}" y="${qrY + 34 + 30}" font-family="${s.font}" font-size="${s.titleSize}" ${titleWeight} fill="${NAVY}">${s.line2}</text>
   <text x="${textX}" y="${qrY + 106}" font-family="${s.font}" font-size="${s.scanSize}" font-weight="700" letter-spacing="0.12em" fill="${BLUE}">${T.cta}</text>
   <text x="${textX}" y="${qrY + 130}" font-family="${s.font}" font-size="${s.bodySize}" fill="${NAVY}" fill-opacity="0.65">${bodyLine}</text>
-  ${typeLine ? `<text x="${textX}" y="${qrY + 150}" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}
+  ${typeLine ? `<text x="${textX}" y="${qrY + 150}" font-family="${s.font}" font-size="${s.bodySize + 1}" fill="${NAVY}" fill-opacity="0.8">${esc(typeLine)}</text>` : ""}`}
   <text x="${textX}" y="${H - s.pad - 6}" font-family="${s.font}" font-size="${s.brandSize}" font-weight="800" fill="${NAVY}">OwnerPing</text>
 </svg>`;
 }

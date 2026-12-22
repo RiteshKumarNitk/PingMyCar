@@ -267,14 +267,11 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect(JSON.stringify(audit)).not.toContain(SECRET_A);
   });
 
-  test("9. No conversation-purge cron exists; the cleanup cron refuses anonymous callers", async ({ playwright }) => {
+  test("9. No cron endpoints exist; cleanup never purges conversations", async ({ playwright }) => {
     const anon = await playwright.request.newContext({ baseURL: ORIGIN });
     expect((await anon.get("/api/cron/purge-conversations")).status()).toBe(404);
-    // /api/cron/cleanup (2026-12) purges only expired guest sessions,
-    // verifications and sessions — never conversations — and needs CRON_SECRET.
-    const cleanup = await anon.get("/api/cron/cleanup");
-    expect([401, 503]).toContain(cleanup.status());
-    const forged = await anon.get("/api/cron/cleanup", { headers: { Authorization: "Bearer not-the-secret" } });
-    expect([401, 503]).toContain(forged.status());
+    // Removed 2026-12-22: expired-data cleanup runs from everyday traffic
+    // (lib/maintenance/cleanup.ts), not from a scheduler.
+    expect((await anon.get("/api/cron/cleanup")).status()).toBe(404);
   });
 });

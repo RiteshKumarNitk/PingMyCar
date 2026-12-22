@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../../qr/website_qr.dart';
+import 'hindi_glyphs.dart';
 
 /// The five OwnerPing sticker designs, ported 1:1 from the website's
 /// `stickerSvgMarkup()` (lib/qr/sticker.ts — the single source of truth).
@@ -14,6 +15,16 @@ import '../../qr/website_qr.dart';
 ///
 /// Keep in sync with lib/qr/sticker.ts — change both together.
 enum StickerVariant { square, wide, plate, round, arrow }
+
+/// Sticker wording language, like the website's `lang` (`?lang=hi`).
+/// [hi] is the Hindi + English sticker: Hindi leads, English underneath.
+enum StickerLang {
+  en('English'),
+  hi('हिंदी + English');
+
+  const StickerLang(this.label);
+  final String label;
+}
 
 class StickerSpec {
   const StickerSpec({
@@ -80,7 +91,37 @@ abstract final class StickerCopy {
   static const privacyShort = 'Number private · No payment';
   static const plateTitle = 'SCAN ME';
   static const plateSub = 'Need the owner? Scan to message.';
+
+  /// STICKER_COPY_HI. Drawn from pre-shaped outlines (hindi_glyphs.dart),
+  /// not a font, so it looks the same on every phone and on the web. After
+  /// changing a line, run scripts/sticker-hindi/generate.mjs.
+  static const hiHeadline = 'मालिक से बात करनी है?';
+  static const hiCta = 'स्कैन करके मैसेज करें';
+  static const hiTrust = 'न ऐप, न लॉगिन, न पेमेंट';
+  static const hiPlateSub = 'मालिक से बात करनी है? स्कैन करें';
 }
+
+/// Parses the generated outline data (absolute M, L, Q, Z only) once.
+final _hindiPaths = <HindiLine, Path>{};
+Path hindiPath(HindiLine line) => _hindiPaths.putIfAbsent(line, () {
+      final path = Path();
+      final tokens = RegExp(r'[MLQZ]|-?\d+(?:\.\d+)?').allMatches(line.d).map((m) => m.group(0)!).toList();
+      var i = 0;
+      double n() => double.parse(tokens[i++]);
+      while (i < tokens.length) {
+        switch (tokens[i++]) {
+          case 'M':
+            path.moveTo(n(), n());
+          case 'L':
+            path.lineTo(n(), n());
+          case 'Q':
+            path.quadraticBezierTo(n(), n(), n(), n());
+          case 'Z':
+            path.close();
+        }
+      }
+      return path;
+    });
 
 const _navy = Color(0xFF0D1926);
 const _blue = Color(0xFF2563EB);
@@ -88,11 +129,18 @@ const _lightBlue = Color(0xFFE8EFFC);
 const _white = Color(0xFFFFFFFF);
 
 class StickerPainter extends CustomPainter {
-  StickerPainter({required this.variant, required this.publicUrl, this.vehicleType, this.fontFamily})
-      : qr = WebsiteQr.encode(stickerQrUrl(publicUrl, variant));
+  StickerPainter({
+    required this.variant,
+    required this.publicUrl,
+    this.vehicleType,
+    this.fontFamily,
+    this.lang = StickerLang.en,
+  }) : qr = WebsiteQr.encode(stickerQrUrl(publicUrl, variant));
 
   final StickerVariant variant;
   final String publicUrl;
+  final StickerLang lang;
+  bool get _hi => lang == StickerLang.hi;
 
   /// Backend vehicle type (CAR…); null hides the type line, as on the web.
   final String? vehicleType;
@@ -127,7 +175,7 @@ class StickerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(StickerPainter old) =>
-      old.variant != variant || old.publicUrl != publicUrl || old.vehicleType != vehicleType || old.fontFamily != fontFamily;
+      old.variant != variant || old.publicUrl != publicUrl || old.vehicleType != vehicleType || old.fontFamily != fontFamily || old.lang != lang;
 
   // ------------------------------------------------------------ primitives
 
@@ -209,6 +257,34 @@ class StickerPainter extends CustomPainter {
     tp.paint(c, Offset(dx, baseline - ascent));
   }
 
+  /// hindiSvgPath(): a pre-shaped Hindi line placed like [_text] (baseline
+  /// anchor), shrunk to [maxWidth] if it would overflow.
+  void _hindi(
+    Canvas c,
+    HindiLine line,
+    double x,
+    double baseline, {
+    required double size,
+    Color color = _navy,
+    double opacity = 1,
+    TextAlign anchor = TextAlign.left,
+    double? maxWidth,
+  }) {
+    var k = size / kHindiUnitsPerEm;
+    if (maxWidth != null && line.advance * k > maxWidth) k = maxWidth / line.advance;
+    final w = line.advance * k;
+    final dx = switch (anchor) {
+      TextAlign.center => x - w / 2,
+      TextAlign.right => x - w,
+      _ => x,
+    };
+    c.save();
+    c.translate(dx, baseline);
+    c.scale(k);
+    c.drawPath(hindiPath(line), _fill(color, opacity));
+    c.restore();
+  }
+
   /// qrPanelMarkup(): light-blue rounded frame, white panel (quiet zone),
   /// sharp navy modules sized from the inner white area.
   void _qrPanel(Canvas c, double tx, double ty, double panel, double pad) {
@@ -244,16 +320,28 @@ class StickerPainter extends CustomPainter {
       const Offset(w - 12, 54),
       Paint()..color = _navy.withValues(alpha: 0.18)..strokeWidth = 1,
     );
-    _text(c, StickerCopy.headline1, cx, pad + 24, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
-    _text(c, StickerCopy.headline2, cx, pad + 24 + 32, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
-    _qrPanel(c, (w - qrSize) / 2, pad + 66, qrSize, 12);
-    _text(c, StickerCopy.cta, cx, pad + 66 + qrSize + 42, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12, anchor: TextAlign.center);
     final type = _typeLine;
-    if (type != null) {
-      _text(c, type, cx, pad + 66 + qrSize + 66, size: body + 1, opacity: 0.8, anchor: TextAlign.center);
+    if (_hi) {
+      _hindi(c, HindiLine.headline, cx, pad + 32, size: 27, anchor: TextAlign.center, maxWidth: w - 100);
+      _text(c, StickerCopy.headline, cx, pad + 58, size: 15, weight: FontWeight.w800, opacity: 0.8, letterEm: 0.14, anchor: TextAlign.center);
+      _qrPanel(c, (w - qrSize) / 2, pad + 66, qrSize, 12);
+      _hindi(c, HindiLine.cta, cx, pad + 66 + qrSize + 36, size: 24, color: _blue, anchor: TextAlign.center);
+      _text(c, StickerCopy.cta, cx, pad + 66 + qrSize + 60, size: 15, weight: FontWeight.w700, color: _blue, letterEm: 0.14, anchor: TextAlign.center);
+      if (type != null) {
+        _text(c, type, cx, pad + 66 + qrSize + 82, size: body + 1, opacity: 0.8, anchor: TextAlign.center);
+      }
+      _hindi(c, HindiLine.trust, cx, pad + 66 + qrSize + (type != null ? 104 : 86), size: 14, opacity: 0.7, anchor: TextAlign.center);
+    } else {
+      _text(c, StickerCopy.headline1, cx, pad + 24, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+      _text(c, StickerCopy.headline2, cx, pad + 24 + 32, size: title, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+      _qrPanel(c, (w - qrSize) / 2, pad + 66, qrSize, 12);
+      _text(c, StickerCopy.cta, cx, pad + 66 + qrSize + 42, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12, anchor: TextAlign.center);
+      if (type != null) {
+        _text(c, type, cx, pad + 66 + qrSize + 66, size: body + 1, opacity: 0.8, anchor: TextAlign.center);
+      }
+      _text(c, StickerCopy.trust, cx, pad + 66 + qrSize + (type != null ? 88 : 76),
+          size: body, opacity: 0.65, anchor: TextAlign.center);
     }
-    _text(c, StickerCopy.trust, cx, pad + 66 + qrSize + (type != null ? 88 : 76),
-        size: body, opacity: 0.65, anchor: TextAlign.center);
     _rect(c, (w - 56) / 2, h - 66, 56, 3, 1.5, _fill(_blue));
     _text(c, 'OwnerPing', cx, h - 36, size: brand, weight: FontWeight.w800, letterEm: 0.02, anchor: TextAlign.center);
     _text(c, StickerCopy.privacy, cx, h - 16, size: 10, opacity: 0.6, anchor: TextAlign.center);
@@ -268,12 +356,21 @@ class StickerPainter extends CustomPainter {
     _rect(c, 4, 4, w - 8, h - 10, 16, _fill(_white));
     _dashed(c, _rrectPath(10, 10, w - 20, h - 22, 12), _navy, 0.28, 1.5, const [6, 4]);
     _qrPanel(c, pad, qrY, qrSize, 10);
-    _text(c, StickerCopy.headline1, textX, qrY + 34, size: title, weight: FontWeight.w800, letterEm: 0.12);
-    _text(c, StickerCopy.headline2, textX, qrY + 34 + 30, size: title, weight: FontWeight.w800, letterEm: 0.12);
-    _text(c, StickerCopy.cta, textX, qrY + 106, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12);
-    _text(c, StickerCopy.trust, textX, qrY + 130, size: body, opacity: 0.65);
     final type = _typeLine;
-    if (type != null) _text(c, type, textX, qrY + 150, size: body + 1, opacity: 0.8);
+    if (_hi) {
+      _hindi(c, HindiLine.headline, textX, qrY + 34, size: 26, maxWidth: w - textX - 22);
+      _text(c, StickerCopy.headline, textX, qrY + 57, size: 14, weight: FontWeight.w800, opacity: 0.8, letterEm: 0.14);
+      _hindi(c, HindiLine.cta, textX, qrY + 91, size: 22, color: _blue);
+      _text(c, StickerCopy.cta, textX, qrY + 111, size: 14, weight: FontWeight.w700, color: _blue, letterEm: 0.14);
+      _hindi(c, HindiLine.trust, textX, qrY + 133, size: 13, opacity: 0.7);
+      if (type != null) _text(c, type, textX, qrY + 152, size: body + 1, opacity: 0.8);
+    } else {
+      _text(c, StickerCopy.headline1, textX, qrY + 34, size: title, weight: FontWeight.w800, letterEm: 0.12);
+      _text(c, StickerCopy.headline2, textX, qrY + 34 + 30, size: title, weight: FontWeight.w800, letterEm: 0.12);
+      _text(c, StickerCopy.cta, textX, qrY + 106, size: scan, weight: FontWeight.w700, color: _blue, letterEm: 0.12);
+      _text(c, StickerCopy.trust, textX, qrY + 130, size: body, opacity: 0.65);
+      if (type != null) _text(c, type, textX, qrY + 150, size: body + 1, opacity: 0.8);
+    }
     _text(c, 'OwnerPing', textX, h - pad - 6, size: brand, weight: FontWeight.w800);
   }
 
@@ -294,9 +391,15 @@ class StickerPainter extends CustomPainter {
     c.restore();
     _qrPanel(c, 88, qrY, qrSize, 9);
     _text(c, StickerCopy.plateTitle, 262, qrY + 62, size: 46, weight: FontWeight.w900, letterEm: 0.06);
-    _text(c, StickerCopy.plateSub, 262, qrY + 94, size: 13, opacity: 0.75);
     final type = _typeLine;
-    if (type != null) _text(c, type, 262, qrY + 118, size: 12, weight: FontWeight.w700, color: _blue);
+    if (_hi) {
+      _hindi(c, HindiLine.plateSub, 262, qrY + 92, size: 16, maxWidth: 270);
+      _text(c, StickerCopy.plateSub, 262, qrY + 112, size: 12, opacity: 0.75);
+      if (type != null) _text(c, type, 262, qrY + 132, size: 12, weight: FontWeight.w700, color: _blue);
+    } else {
+      _text(c, StickerCopy.plateSub, 262, qrY + 94, size: 13, opacity: 0.75);
+      if (type != null) _text(c, type, 262, qrY + 118, size: 12, weight: FontWeight.w700, color: _blue);
+    }
     _text(c, 'OwnerPing', 262, h - 26, size: 12, weight: FontWeight.w800);
     _text(c, StickerCopy.privacy, w - 18, h - 26, size: 11, opacity: 0.6, anchor: TextAlign.right);
   }
@@ -308,7 +411,11 @@ class StickerPainter extends CustomPainter {
     c.drawCircle(const Offset(cx, cx), arrow ? 197 : 198, _fill(_white));
     _dashed(c, _circlePath(cx, cx, arrow ? 187 : 188), _navy, 0.28, 1.5, const [5, 4]);
     if (arrow) {
-      _text(c, StickerCopy.headline, cx, 76, size: 16, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+      if (_hi) {
+        _hindi(c, HindiLine.headline, cx, 80, size: 19, anchor: TextAlign.center, maxWidth: 240);
+      } else {
+        _text(c, StickerCopy.headline, cx, 76, size: 16, weight: FontWeight.w800, letterEm: 0.12, anchor: TextAlign.center);
+      }
       c.drawPath(
         Path()..moveTo(58, 148)..lineTo(116, 191)..lineTo(58, 234),
         Paint()
@@ -320,14 +427,25 @@ class StickerPainter extends CustomPainter {
       );
       _qrPanel(c, 146, 102, qrSize, 10);
     } else {
-      _text(c, StickerCopy.headline, cx, 72, size: 15, weight: FontWeight.w800, letterEm: 0.14, anchor: TextAlign.center);
+      if (_hi) {
+        _hindi(c, HindiLine.headline, cx, 74, size: 19, anchor: TextAlign.center, maxWidth: 230);
+      } else {
+        _text(c, StickerCopy.headline, cx, 72, size: 15, weight: FontWeight.w800, letterEm: 0.14, anchor: TextAlign.center);
+      }
       _qrPanel(c, (s - qrSize) / 2, 88, qrSize, 10);
     }
-    final y = arrow ? 328.0 : 318.0;
-    _text(c, StickerCopy.cta, cx, y, size: 16, weight: FontWeight.w700, color: _blue, letterEm: 0.14, anchor: TextAlign.center);
     final type = _typeLine;
-    if (type != null) _text(c, type, cx, arrow ? 349 : 340, size: 12, opacity: 0.8, anchor: TextAlign.center);
-    _text(c, 'OwnerPing', cx, arrow ? 370 : 362, size: 13, weight: FontWeight.w800, anchor: TextAlign.center);
+    if (_hi) {
+      _hindi(c, HindiLine.cta, cx, arrow ? 318 : 313, size: 17, color: _blue, anchor: TextAlign.center);
+      _text(c, StickerCopy.cta, cx, arrow ? 335 : 331, size: 11, weight: FontWeight.w700, color: _blue, letterEm: 0.16, anchor: TextAlign.center);
+      if (type != null) _text(c, type, cx, arrow ? 352 : 347, size: 11, opacity: 0.8, anchor: TextAlign.center);
+      _text(c, 'OwnerPing', cx, arrow ? 370 : 364, size: 13, weight: FontWeight.w800, anchor: TextAlign.center);
+    } else {
+      final y = arrow ? 328.0 : 318.0;
+      _text(c, StickerCopy.cta, cx, y, size: 16, weight: FontWeight.w700, color: _blue, letterEm: 0.14, anchor: TextAlign.center);
+      if (type != null) _text(c, type, cx, arrow ? 349 : 340, size: 12, opacity: 0.8, anchor: TextAlign.center);
+      _text(c, 'OwnerPing', cx, arrow ? 370 : 362, size: 13, weight: FontWeight.w800, anchor: TextAlign.center);
+    }
     _text(c, StickerCopy.privacyShort, cx, arrow ? 388 : 380, size: 10, opacity: 0.6, anchor: TextAlign.center);
   }
 
@@ -337,11 +455,19 @@ class StickerPainter extends CustomPainter {
 
 /// A sticker at a given width, keeping the design's exact aspect ratio.
 class StickerView extends StatelessWidget {
-  const StickerView({super.key, required this.variant, required this.publicUrl, this.vehicleType, this.shadow = true});
+  const StickerView({
+    super.key,
+    required this.variant,
+    required this.publicUrl,
+    this.vehicleType,
+    this.lang = StickerLang.en,
+    this.shadow = true,
+  });
 
   final StickerVariant variant;
   final String publicUrl;
   final String? vehicleType;
+  final StickerLang lang;
 
   /// Soft drop shadow, like the website preview (`drop-shadow-md`).
   final bool shadow;
@@ -352,7 +478,7 @@ class StickerView extends StatelessWidget {
     final round = variant == StickerVariant.round || variant == StickerVariant.arrow;
     return Semantics(
       image: true,
-      label: '${spec.label} QR sticker, ${spec.sizeLabel}',
+      label: '${spec.label} QR sticker${lang == StickerLang.hi ? ' (Hindi + English)' : ''}, ${spec.sizeLabel}',
       child: AspectRatio(
         aspectRatio: spec.aspect,
         child: DecoratedBox(
@@ -372,6 +498,7 @@ class StickerView extends StatelessWidget {
                 variant: variant,
                 publicUrl: publicUrl,
                 vehicleType: vehicleType,
+                lang: lang,
                 // Theme font, not DefaultTextStyle: outside a Material, MaterialApp's
                 // default style is its (monospace) error style.
                 fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
@@ -391,6 +518,7 @@ Future<List<int>> renderStickerPng({
   required String publicUrl,
   String? vehicleType,
   String? fontFamily,
+  StickerLang lang = StickerLang.en,
   double dpi = 300,
 }) async {
   final spec = kStickerSpecs[variant]!;
@@ -398,7 +526,7 @@ Future<List<int>> renderStickerPng({
   final height = (width / spec.aspect).round(); // keep the design's exact aspect
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  StickerPainter(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, fontFamily: fontFamily)
+  StickerPainter(variant: variant, publicUrl: publicUrl, vehicleType: vehicleType, fontFamily: fontFamily, lang: lang)
       .paint(canvas, Size(width.toDouble(), height.toDouble()));
   final image = await recorder.endRecording().toImage(width, height);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

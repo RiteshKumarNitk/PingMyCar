@@ -23,7 +23,9 @@ const testAuth = betterAuth({
   baseURL: E2E_BASE_URL,
   database: prismaAdapter(testDb, { provider: "postgresql" }),
   // The dev server (NODE_ENV=development) uses non-__Secure- cookie names.
-  advanced: { useSecureCookies: false },
+  // Against a production build (`next start`), set E2E_SECURE_COOKIES=1:
+  // production uses __Secure- names (browsers accept them on localhost).
+  advanced: { useSecureCookies: process.env.E2E_SECURE_COOKIES === "1" },
   user: {
     additionalFields: {
       preferredName: { type: "string", required: false },

@@ -5,6 +5,7 @@ import {
   STICKER_SOURCE_PX,
   type StickerVariant,
 } from "@/lib/qr/sticker";
+import type { StickerLang } from "@/lib/qr/sticker-copy";
 
 const ALL_VARIANTS: StickerVariant[] = ["square", "wide", "plate", "round", "arrow"];
 
@@ -54,10 +55,11 @@ const FONT = "Segoe UI, Helvetica, Arial, sans-serif";
 export function a4StickerSheetSvg(
   publicUrl: string,
   vehicleName: string,
-  vehicleType?: VehicleType | null
+  vehicleType?: VehicleType | null,
+  lang: StickerLang = "en"
 ): string {
   const svgs = new Map(
-    ALL_VARIANTS.map((v) => [v, stickerSvgMarkup(publicUrl, v, vehicleType)] as const)
+    ALL_VARIANTS.map((v) => [v, stickerSvgMarkup(publicUrl, v, vehicleType, lang)] as const)
   );
 
   const stickers = A4_SHEET_LAYOUT.map(({ variant, xMm, yMm, captionDyMm }) => {

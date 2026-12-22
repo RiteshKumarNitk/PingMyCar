@@ -14,9 +14,12 @@ import '../components/components.dart';
 /// crop marks, print-at-100% instructions) — the app only previews, prints,
 /// and shares it. No business logic in the client.
 class StickerPreviewScreen extends ConsumerStatefulWidget {
-  const StickerPreviewScreen({super.key, required this.vehicleId});
+  const StickerPreviewScreen({super.key, required this.vehicleId, this.hindi = false});
 
   final String vehicleId;
+
+  /// The Hindi + English sheet (`?lang=hi`).
+  final bool hindi;
 
   @override
   ConsumerState<StickerPreviewScreen> createState() => _StickerPreviewScreenState();
@@ -29,7 +32,7 @@ class _StickerPreviewScreenState extends ConsumerState<StickerPreviewScreen> {
     try {
       final repo = ref.read(vehicleRepositoryProvider);
       final vehicle = await repo.get(widget.vehicleId);
-      final file = await repo.downloadStickerPdf(vehicle.id, vehicle.publicToken);
+      final file = await repo.downloadStickerPdf(vehicle.id, vehicle.publicToken, hindi: widget.hindi);
       return await file.readAsBytes();
     } on ApiException catch (e) {
       throw Exception(e.message);
@@ -42,7 +45,7 @@ class _StickerPreviewScreenState extends ConsumerState<StickerPreviewScreen> {
     try {
       final bytes = await _fetchPdf();
       final dir = await getTemporaryDirectory();
-      final path = '${dir.path}/ownerping-sticker-a4.pdf';
+      final path = '${dir.path}/ownerping-sticker-a4${widget.hindi ? '-hi' : ''}.pdf';
       await File(path).writeAsBytes(bytes, flush: true);
       await Share.shareXFiles([XFile(path)]);
     } catch (e) {
@@ -101,7 +104,7 @@ class _StickerPreviewScreenState extends ConsumerState<StickerPreviewScreen> {
               canChangeOrientation: false,
               canDebug: false,
               build: (format) => _fetchPdf(),
-              pdfFileName: 'ownerping-sticker-a4.pdf',
+              pdfFileName: widget.hindi ? 'ownerping-sticker-a4-hi.pdf' : 'ownerping-sticker-a4.pdf',
               loadingWidget: const Center(child: CircularProgressIndicator()),
               onError: (context, error) => ErrorState(
                 error: ApiException(ApiErrorKind.unknown, error.toString().replaceFirst('Exception: ', '')),
