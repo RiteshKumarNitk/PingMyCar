@@ -101,9 +101,13 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30,
+    // BR-07: no cookie cache. With it, a browser kept using a signed copy of
+    // the session for up to 5 minutes after the session was deleted, so
+    // "delete account" (and any revocation) didn't sign out other browsers
+    // at once. Every check now reads the session row (one indexed query,
+    // joined with the user). The app's bearer tokens never used the cache.
     cookieCache: {
-      enabled: true,
-      maxAge: 60 * 5,
+      enabled: false,
     },
   },
   advanced: {

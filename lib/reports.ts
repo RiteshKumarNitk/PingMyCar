@@ -8,12 +8,19 @@ import { OPEN_REPORT_STATUSES } from "@/lib/account/deletion";
  * report is resolved/dismissed, a new one can be filed.
  */
 export async function fileReport(conversationId: string, reason: string | undefined): Promise<{ created: boolean }> {
-  const open = await prisma.report.findFirst({
-    where: { conversationId, status: { in: [...OPEN_REPORT_STATUSES] } },
-    select: { id: true },
+  // BR-02: check-then-insert must not interleave. Two taps, or the owner and
+  // the visitor reporting at the same moment, could otherwise both see "no
+  // open report" and both insert. A transaction-scoped advisory lock keyed on
+  // the conversation serializes them; it is released at commit/rollback and
+  // works through Neon's transaction-mode pooler.
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('report'), hashtext(${conversationId}))`;
+    const open = await tx.report.findFirst({
+      where: { conversationId, status: { in: [...OPEN_REPORT_STATUSES] } },
+      select: { id: true },
+    });
+    if (open) return { created: false };
+    await tx.report.create({ data: { conversationId, reason } });
+    return { created: true };
   });
-  if (open) return { created: false };
-
-  await prisma.report.create({ data: { conversationId, reason } });
-  return { created: true };
 }

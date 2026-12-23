@@ -81,3 +81,15 @@ export async function signInWithGoogleAndOnboard(
   await page.waitForURL(/\/dashboard/);
   return owner;
 }
+
+/**
+ * Signs `context` in as an EXISTING user with a new, separate session (a
+ * second browser or phone). Used to prove that deleting the account signs
+ * out every device, not only the one that asked.
+ */
+export async function addSessionFor(context: BrowserContext, userId: string): Promise<void> {
+  assertLocalTestDatabase();
+  const ctx = await testAuth.$context;
+  const cookies = await ctx.test.getCookies({ userId, domain: new URL(E2E_BASE_URL).hostname });
+  await context.addCookies(cookies);
+}

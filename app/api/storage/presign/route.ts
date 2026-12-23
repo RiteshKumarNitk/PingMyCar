@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "@/lib/validation/zod";
-import { requireOwner } from "@/lib/api/http";
+import { rateLimited, requireOwner } from "@/lib/api/http";
+import { rateLimit } from "@/lib/security/rate-limit";
 import { isStorageConfigured, presignUpload, privateObjectKey } from "@/lib/storage/s3";
 
 const presignSchema = z.object({
@@ -14,9 +15,13 @@ const presignSchema = z.object({
  * receives (or needs) any credentials.
  */
 export async function POST(request: NextRequest) {
-  const auth = await requireOwner(request);
+  // BR-06: suspended owners can't upload, and each owner gets a bounded number
+  // of upload URLs (a pre-signed PUT can't cap the file size by itself).
+  const auth = await requireOwner(request, { blockSuspended: true });
   if ("response" in auth) return auth.response;
   const { session } = auth;
+  const rl = await rateLimit({ key: `storage-presign:${session.user.id}`, limit: 30, windowMs: 60 * 60 * 1000 });
+  if (!rl.ok) return rateLimited("Too many uploads. Try again later.");
 
   if (!isStorageConfigured()) {
     return NextResponse.json(

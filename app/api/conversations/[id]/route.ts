@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { isRecordNotFound, prisma } from "@/lib/db";
 import { apiError, notFound, requireOwner } from "@/lib/api/http";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
 import { OPEN_REPORT_STATUSES } from "@/lib/account/deletion";
@@ -67,7 +67,27 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     );
   }
 
-  await prisma.conversation.delete({ where: { id: conversation.id } });
+  try {
+    // BR-04: the open-report rule is part of the delete itself, so a report
+    // filed after the check above still blocks it, and a second (double-tap)
+    // delete finds nothing and gets a 404 instead of a 500.
+    await prisma.conversation.delete({
+      where: {
+        id: conversation.id,
+        vehicle: { ownerId: auth.session.user.id },
+        reports: { none: { status: { in: [...OPEN_REPORT_STATUSES] } } },
+      },
+    });
+  } catch (err) {
+    if (!isRecordNotFound(err)) throw err;
+    const stillThere = await prisma.conversation.count({ where: { id: conversation.id } });
+    if (!stillThere) return notFound();
+    return apiError(
+      409,
+      "This conversation has an open report and can't be deleted until it's reviewed.",
+      "CONFLICT"
+    );
+  }
 
   await writeAudit({
     action: "CONVERSATION_DELETED_BY_OWNER",
