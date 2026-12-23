@@ -22,10 +22,15 @@ class Reading {
 /// (a small phone, large text), the readings stack as label–value rows
 /// instead of truncating.
 class InstrumentRow extends StatelessWidget {
-  const InstrumentRow({super.key, required this.readings, this.onNavy = false});
+  const InstrumentRow({super.key, required this.readings, this.onNavy = false, this.minCellWidth = 96});
 
   final List<Reading> readings;
   final bool onNavy;
+
+  /// Narrowest cell (at 100% text) before the readings stack. The default
+  /// fits a value like "3h ago" or a label like "Conversations"; rows with
+  /// only short labels ("Scans", "Unread") can go lower.
+  final double minCellWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -36,8 +41,8 @@ class InstrumentRow extends StatelessWidget {
       type: MaterialType.transparency,
       child: LayoutBuilder(
         builder: (context, box) {
-          // Room for a value like "3h ago" or a two-word label, at this size.
-          final stacked = box.maxWidth / readings.length < 96 * scale;
+          // Room for the value and the label, at this text size.
+          final stacked = box.maxWidth / readings.length < minCellWidth * scale;
           if (stacked) {
             return Column(
               mainAxisSize: MainAxisSize.min,

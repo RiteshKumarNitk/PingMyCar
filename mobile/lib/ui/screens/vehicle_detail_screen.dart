@@ -127,32 +127,34 @@ class _VehicleDetailScreenState extends ConsumerState<VehicleDetailScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: Layout.page(context),
       children: [
-        Row(
-          children: [
-            VehicleAvatar(vehicle: v, size: 64),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        // The vehicle on its navy stage, as on Home. The emblem is lit while
+        // the QR is on, so the switch below visibly turns it on and off.
+        NavyPanel(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.lg),
+          child: Column(
+            children: [
+              VehicleEmblem(vehicle: v, size: Layout.largeText(context) ? 96 : 120),
+              const SizedBox(height: Space.md),
+              Text(
+                v.name,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: t.headlineSmall?.copyWith(color: c.onNavy),
+              ),
+              const SizedBox(height: Space.xs),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: Space.sm,
+                runSpacing: Space.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(v.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.headlineSmall),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: Space.xs,
-                    runSpacing: Space.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (v.registrationNumber?.isNotEmpty == true) PlateChip(v.registrationNumber!),
-                      Text(
-                        _kindLabel(v),
-                        style: t.bodySmall,
-                      ),
-                    ],
-                  ),
+                  if (v.registrationNumber?.isNotEmpty == true) PlateChip(v.registrationNumber!),
+                  Text(vehicleKindLabel(v), style: t.bodySmall?.copyWith(color: AppColors.navMuted)),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: Space.lg),
         _StatusCard(vehicle: v, busy: _busy, onToggle: _toggleQr),
@@ -366,11 +368,4 @@ class _ScanBreakdown extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "Silver car", or just "Car" without a colour.
-String _kindLabel(Vehicle v) {
-  final colour = v.color?.trim() ?? '';
-  if (colour.isEmpty) return v.typeLabel;
-  return '${colour[0].toUpperCase()}${colour.substring(1)} ${v.typeLabel.toLowerCase()}';
 }

@@ -14,6 +14,7 @@ class NavyPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(Space.lg),
     this.borderRadius = const BorderRadius.all(Radius.circular(Radii.xxl)),
     this.shadow = true,
+    this.edge = true,
   });
 
   final Widget child;
@@ -23,13 +24,17 @@ class NavyPanel extends StatelessWidget {
   /// A soft navy shadow under the section (light theme only).
   final bool shadow;
 
+  /// The dark-theme hairline edge. Off for a navy band inside a card, whose
+  /// own border already frames it.
+  final bool edge;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: shadow && !dark ? Shadows.navy : null),
-      foregroundDecoration: dark ? BoxDecoration(borderRadius: borderRadius, border: Border.all(color: Glass.divider)) : null,
+      foregroundDecoration: dark && edge ? BoxDecoration(borderRadius: borderRadius, border: Border.all(color: Glass.divider)) : null,
       child: ClipRRect(
         borderRadius: borderRadius,
         child: DecoratedBox(

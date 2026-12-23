@@ -6,6 +6,19 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-23 — Production: missing migration applied (B-20)
+
+**Fixed**
+- B-20: in production, every signed-in owner saw "Unable to load your dashboard", and the vehicle list and the visitor page `/v/:token` returned 500. The deployed code reads `Vehicle.qrDisabledByAdminAt`, but migration `20261221090000_admin_qr_hold` had not been applied to the production database (Neon project `PingMyCar`, branch `production`). It was applied with `prisma migrate deploy`, with the owner's approval. The migration adds one nullable column and one index; no rows were changed.
+
+**Docs**
+- KNOWN_ISSUES: the "pending migration" section moved to "Fixed on 2026-12-23"; a new technical-debt item says production migrations are applied by hand. DATABASE_DOCUMENTATION's production note is updated.
+
+**Verification**
+- Before: production `prisma migrate status` listed `20261221090000_admin_qr_hold` as not applied, and `/v/<unknown token>` returned 500 instead of 404.
+- After: `prisma migrate status` reports "Database schema is up to date!" (11 migrations); `/v/<unknown token>` returns 404; `/api/health` and `/api/health?deep=1` return 200; `/api/vehicles` without a session returns 401.
+- Both commands ran from a copy of `prisma/` with no `.env`, with the production URL from the Neon CLI passed for that command only (not written to disk or printed).
+
 ## 2026-12-23 — App redesign: Premium Hybrid Automotive design system
 
 App only (`mobile/`); the website, the API, sign-in, routing and the data the app shows are unchanged. No new packages.

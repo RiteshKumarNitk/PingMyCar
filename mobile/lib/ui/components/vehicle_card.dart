@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../theme.dart';
 import 'format.dart';
 import 'instruments.dart';
-import 'status_badge.dart';
+import 'surfaces.dart';
 
 IconData vehicleTypeIcon(String? type) => switch (type) {
       'BIKE' => Icons.two_wheeler_outlined,
@@ -12,6 +14,162 @@ IconData vehicleTypeIcon(String? type) => switch (type) {
       'VAN' => Icons.airport_shuttle_outlined,
       _ => Icons.directions_car_outlined,
     };
+
+/// "Silver car", or just "Car" without a colour.
+String vehicleKindLabel(Vehicle v) {
+  final colour = v.color?.trim() ?? '';
+  if (colour.isEmpty) return v.typeLabel;
+  return '${colour[0].toUpperCase()}${colour.substring(1)} ${v.typeLabel.toLowerCase()}';
+}
+
+/// The vehicle on a navy stage: its photo, or its type icon on a lit blue
+/// disc, inside a soft cyan halo and a hairline orbit carrying one cyan
+/// "satellite" (the live QR). While the QR is off the light is out (no halo
+/// or satellite, a dim disc); switching it on fades the light back in.
+/// Decorative: the name and status beside it carry the meaning.
+class VehicleEmblem extends StatelessWidget {
+  const VehicleEmblem({super.key, this.vehicle, this.icon, this.size = 120, this.lit})
+      : assert(vehicle != null || icon != null, 'Give a vehicle or an icon');
+
+  /// The vehicle to show: its photo or type icon, and its QR state.
+  final Vehicle? vehicle;
+
+  /// Without a vehicle (an empty garage): this icon, lit.
+  final IconData? icon;
+  final double size;
+
+  /// Defaults to the vehicle's QR state (lit when there is no vehicle).
+  final bool? lit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final on = lit ?? vehicle?.qrActive ?? true;
+    final duration = Motion.of(context, Motion.slow);
+    final disc = size * 0.56;
+    final orbit = size * 0.78;
+    final dot = math.max(6.0, size * 0.065);
+    // The satellite rides the orbit at 45°, top right.
+    final offset = orbit / 2 * math.sqrt1_2;
+    final url = vehicle?.photoUrl;
+
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            AnimatedOpacity(
+              opacity: on ? 1 : 0,
+              duration: duration,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  // Brightest at the disc's rim (56% of the radius), fading
+                  // out just past the orbit.
+                  gradient: RadialGradient(
+                    colors: [c.cyan.withValues(alpha: 0.34), c.cyan.withValues(alpha: 0.13), c.cyan.withValues(alpha: 0)],
+                    stops: const [0.5, 0.76, 1],
+                  ),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            AnimatedContainer(
+              duration: duration,
+              width: orbit,
+              height: orbit,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: on ? c.cyan.withValues(alpha: 0.45) : Glass.edge, width: 1.2),
+              ),
+            ),
+            Positioned(
+              left: size / 2 + offset - dot / 2,
+              top: size / 2 - offset - dot / 2,
+              child: AnimatedOpacity(
+                opacity: on ? 1 : 0,
+                duration: duration,
+                child: Container(
+                  width: dot,
+                  height: dot,
+                  decoration: BoxDecoration(
+                    color: c.cyan,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: c.cyan.withValues(alpha: 0.6), blurRadius: dot)],
+                  ),
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              duration: duration,
+              width: disc,
+              height: disc,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: on ? [c.primary, Color.lerp(c.primary, c.navy, 0.6)!] : [const Color(0xFF26324D), c.navy],
+                ),
+                boxShadow: [BoxShadow(color: c.primary.withValues(alpha: on ? 0.5 : 0), blurRadius: size * 0.18)],
+              ),
+              // In front, so a photo never hides the rim.
+              foregroundDecoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: on ? 0.3 : 0.12)),
+              ),
+              child: ClipOval(
+                child: url != null && url.isNotEmpty
+                    ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _glyph(on, disc))
+                    : _glyph(on, disc),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _glyph(bool on, double disc) => Center(
+        child: Icon(icon ?? vehicleTypeIcon(vehicle?.type), size: disc * 0.46, color: on ? Colors.white : AppColors.navMuted),
+      );
+}
+
+/// QR status on navy: a cyan live dot and "QR active", or a hollow dot and
+/// "QR off".
+class NavyQrStatus extends StatelessWidget {
+  const NavyQrStatus({super.key, required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active ? c.cyan : null,
+            border: active ? null : Border.all(color: AppColors.navMuted, width: 1.5),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            active ? 'QR active' : 'QR off',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: active ? c.onNavy : AppColors.navMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// Vehicle photo, or a type icon on a soft blue tile.
 class VehicleAvatar extends StatelessWidget {
@@ -82,10 +240,11 @@ class PlateChip extends StatelessWidget {
   }
 }
 
-/// Garage card: who the vehicle is (photo, name, plate, QR status), whether
-/// its sticker is working (scans, last scan, conversations — real counts
-/// only, a count that isn't known is left out rather than shown as 0), and
-/// three quick actions. Tapping the top half opens the vehicle.
+/// Garage card: who the vehicle is (emblem, name, plate, QR status) on a
+/// navy band, whether its sticker is working (scans, last scan,
+/// conversations — real counts only, a count that isn't known is left out
+/// rather than shown as 0), and three quick actions. Tapping the navy band
+/// opens the vehicle.
 class VehicleCard extends StatelessWidget {
   const VehicleCard({
     super.key,
@@ -119,6 +278,7 @@ class VehicleCard extends StatelessWidget {
     final count = conversationCount;
     final scans = vehicle.scanCount;
     final plate = vehicle.registrationNumber;
+    final large = Layout.largeText(context);
 
     return Container(
       decoration: BoxDecoration(
@@ -133,49 +293,55 @@ class VehicleCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              button: true,
-              label: 'Open ${vehicle.name}',
-              child: InkWell(
-                onTap: onView,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      VehicleAvatar(vehicle: vehicle, size: 52),
-                      const SizedBox(width: Space.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              vehicle.name,
-                              maxLines: Layout.largeText(context) ? 3 : 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: t.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: Space.xs,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+            NavyPanel(
+              borderRadius: BorderRadius.zero,
+              shadow: false,
+              edge: false,
+              padding: EdgeInsets.zero,
+              // Its own Material: ink on the card's would sit under the navy.
+              child: Material(
+                type: MaterialType.transparency,
+                child: Semantics(
+                  button: true,
+                  label: 'Open ${vehicle.name}',
+                  child: InkWell(
+                    onTap: onView,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.xs, Space.sm),
+                      child: Row(
+                        children: [
+                          VehicleEmblem(vehicle: vehicle, size: large ? 64 : 76),
+                          const SizedBox(width: Space.xs),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (plate != null && plate.isNotEmpty)
-                                  PlateChip(plate)
-                                else
-                                  Text(vehicle.typeLabel, style: t.bodySmall),
-                                StatusBadge(
-                                  vehicle.qrActive ? StatusKind.active : StatusKind.inactive,
-                                  label: vehicle.qrActive ? 'QR active' : 'QR off',
+                                Text(
+                                  vehicle.name,
+                                  maxLines: large ? 3 : 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.titleMedium?.copyWith(color: c.onNavy),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: Space.sm,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (plate != null && plate.isNotEmpty)
+                                      PlateChip(plate)
+                                    else
+                                      Text(vehicle.typeLabel, style: t.bodySmall?.copyWith(color: AppColors.navMuted)),
+                                    NavyQrStatus(active: vehicle.qrActive),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppColors.navMuted),
+                        ],
                       ),
-                      Icon(Icons.chevron_right_rounded, color: c.muted),
-                    ],
+                    ),
                   ),
                 ),
               ),

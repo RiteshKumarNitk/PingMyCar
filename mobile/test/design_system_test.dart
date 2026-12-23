@@ -1,7 +1,8 @@
 // The shared components the redesign is built from: the confirmation
-// dialog, the instrument readings and the tab dock.
+// dialog, the instrument readings, the vehicle emblem and the tab dock.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pingmycar_mobile/models/models.dart';
 import 'package:pingmycar_mobile/ui/components/components.dart';
 
 Widget _app(Widget child, {double textScale = 1}) => MediaQuery(
@@ -95,6 +96,35 @@ void main() {
     testWidgets('a reading still loading says so to screen readers', (tester) async {
       await tester.pumpWidget(_app(const InstrumentRow(readings: [Reading(label: 'Scans', value: null)])));
       expect(find.bySemanticsLabel('Scans: loading'), findsOneWidget);
+    });
+  });
+
+  group('VehicleEmblem', () {
+    Vehicle vehicle({required bool qrActive, String type = 'CAR'}) =>
+        Vehicle(id: 'v1', name: 'Honda City', type: type, publicToken: 'ABCD1234', qrActive: qrActive);
+
+    // The halo and the satellite, in that order.
+    List<double> lights(WidgetTester tester) => tester
+        .widgetList<AnimatedOpacity>(find.descendant(of: find.byType(VehicleEmblem), matching: find.byType(AnimatedOpacity)))
+        .map((w) => w.opacity)
+        .toList();
+
+    testWidgets('lit while the QR is on', (tester) async {
+      await tester.pumpWidget(_app(Center(child: VehicleEmblem(vehicle: vehicle(qrActive: true)))));
+      expect(lights(tester), [1, 1]);
+      expect(find.byIcon(Icons.directions_car_outlined), findsOneWidget);
+    });
+
+    testWidgets('dark while the QR is off; the icon follows the vehicle type', (tester) async {
+      await tester.pumpWidget(_app(Center(child: VehicleEmblem(vehicle: vehicle(qrActive: false, type: 'SCOOTER')))));
+      expect(lights(tester), [0, 0]);
+      expect(find.byIcon(Icons.moped_outlined), findsOneWidget);
+    });
+
+    testWidgets('without a vehicle it shows the given icon, lit', (tester) async {
+      await tester.pumpWidget(_app(const Center(child: VehicleEmblem(icon: Icons.add_rounded))));
+      expect(lights(tester), [1, 1]);
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
     });
   });
 

@@ -1,13 +1,6 @@
 # Known Issues
 
-Updated 2026-12-23 (shared colours and type, visitor dark mode, large-text notes, stale-APK build issue); 2026-12-22 (sticker wording, A4 print fix, mobile app update, pending production migration); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
-
-## Production: pending migration (2026-12-22)
-
-Production (Neon project `PingMyCar`, branch `production`) has 10 of 11 migrations applied. `20261221090000_admin_qr_hold` (adds `Vehicle.qrDisabledByAdminAt` and an index on `Report.assignedAdminId`, no data change) is not applied. Every query that loads whole `Vehicle` rows fails, so the dashboard, the vehicle list and the visitor page `/v/:token` return 500. Messages still load.
-
-- **Fix:** run `npx prisma migrate deploy` against the production database, with `DATABASE_URL` set only for that command. It applies only this migration. Checked read-only with `prisma migrate status` and `migrate diff`: the diff is exactly that column and that index.
-- **Why it happened:** the Vercel build runs `prisma generate && next build` only. No step applies migrations, so every new migration has to be deployed by hand before (or with) the code that uses it.
+Updated 2026-12-23 (production migration applied (B-20), shared colours and type, visitor dark mode, large-text notes, stale-APK build issue); 2026-12-22 (sticker wording, A4 print fix, mobile app update, pending production migration); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
 
 ## Open bugs
 
@@ -43,12 +36,13 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 
 - **Single-sticker print is raster artwork.** The web and app single-sticker PDFs embed the sticker as a PNG (web 24 px/mm, app 600 DPI), like the pack PDF. That is plenty for home and shop printers, but a print shop that wants vector artwork should use the sticker SVG download.
 - **Web dark mode covers the visitor pages only.** `/v`, `/vehicle` and `/c` follow the phone's setting. The owner dashboard, admin and marketing pages are light only; their components were not reviewed for dark colours.
-- **App at 200 % text:** fixed in the 2026-12-23 redesign: readings stack, buttons and filters move onto their own lines, and names wrap, so the Home tiles and buttons, the Messages filters and "Continue with Google" are no longer cut off. Long free text (message previews, a very long vehicle name) still ends in "…" after two or three lines by design. Tab labels and the vehicle card's action labels stop growing at 130 % text, as Material's navigation bar does.
+- **App at 200 % text:** fixed in the 2026-12-23 redesign: readings stack, buttons and filters move onto their own lines, and names wrap, so Home's vehicle cards, the Messages filters and "Continue with Google" are no longer cut off. Long free text (message previews, a very long vehicle name) still ends in "…" after two or three lines by design. Tab labels, Home's quick-control labels and the vehicle card's action labels stop growing at 130 % text, as Material's navigation bar does.
 - **QR style on a few low-end scanners.** Round-dot QRs decoded at least as well as the old square ones in our OpenCV/ZXing tests, but they were not tested on real phones. Try two or three phones (including an older Android camera app) before a large print run.
 
 ## Technical debt
 
 - No ESLint configuration yet (A-07). CI runs typecheck, unit, E2E and integration tests, migrations, build and audit.
+- **Production migrations are applied by hand.** The Vercel build runs `prisma generate && next build` only, so a new migration reaches production only when someone runs `prisma migrate deploy` against it. Run it before (or together with) the push that needs it; B-20 happened because this step was missed. A deploy step or a CI job could do it, but would need the production database URL as a secret.
 - **Still open (need your accounts or a decision):** shared rate limiting needs Upstash credentials in production (PF-09; today limits are per server instance); error tracking needs an account and DSN (e.g. Sentry), plus a decision to add its SDK; staff 2FA (S-13) needs a database migration (Better Auth `twoFactor`: a new table and a `user` column) and enrollment and recovery-code screens.
 - **Mobile release build:** an upload keystore and `google-services.json` now exist on the build machine (both outside git), so local release builds are upload-signed with push on. Still open: the upload key's SHA-1 must be registered on the Android OAuth client in the sign-in project, otherwise Google sign-in fails with code 10. The keystore exists on one computer only until it's backed up. Gradle 8.12 blocks Flutter 3.47+ (needs 8.14).
 - **APK builds can reuse a stale Dart snapshot.** The Flutter Gradle step was skipped as "up to date" twice (2026-12-22 release, 2026-12-23 debug), so an APK lacked the latest code. Workaround in DEVELOPMENT_GUIDE → Troubleshooting. Root cause not investigated (possibly the space in this machine's repo path).
@@ -88,6 +82,12 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 | B-17 | A4 sheet PDF crashed for Hindi/emoji vehicle names | New unit test |
 | B-18 | Mobile Better Auth writes (sign-out, update-user) refused for missing Origin; sign-out never ended the server session | New `tests/integration/mobile-api.spec.ts` (bearer token: 403 without Origin, 200 with it; sign-out then 401) |
 | B-19 | Mobile `theme.dart` failed to compile on Flutter 3.47+ | `flutter analyze` clean, `flutter test` 171/171 |
+
+## Fixed on 2026-12-23
+
+| ID | Fix | Verification |
+|---|---|---|
+| B-20 | Production outage: the signed-in app showed "Unable to load your dashboard", and the vehicle list and the visitor page `/v/:token` returned 500. The code that reads `Vehicle.qrDisabledByAdminAt` was live, but migration `20261221090000_admin_qr_hold` (one nullable column, one index) had never been applied to production. Applied with `prisma migrate deploy`, with the owner's approval; no rows changed. | Before: `prisma migrate status` listed the migration as not applied, and `/v/<unknown token>` returned 500. After: `migrate status` reports "Database schema is up to date", `/v/<unknown token>` returns 404, `/api/health?deep=1` returns 200, and `/api/vehicles` without a session returns 401 |
 
 ## Test failures that pre-date this work
 
