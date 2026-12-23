@@ -99,5 +99,17 @@ benefits too.
 
 ## Production checks (read-only)
 
-Run against the live site after this audit was deployed; results are added
-below once the deployment is live.
+Run against the live site from India on 2026-12-24, about 90 s after the push
+(deployment `7bfb7f7`). Only GET requests; nothing was written.
+
+| Check | Result |
+|---|---|
+| All 7 policy pages | `200`; each names the operator and shows the support email; the privacy policy has the Grievance Officer section |
+| New wording live | delete-account says every device is signed out straight away; the cookie table no longer lists `session_data`; sign-in shows the 18+ consent line |
+| `/api/health?deep=1` | first call `503` after 2.8 s (database waking up, BR-13), then `200` five times in 0.55 to 0.83 s |
+| `/v/<unknown>` | `404` (no schema drift), median 0.72 s |
+| `/api/vehicles` without a session | `401`, median 0.35 s |
+| `/`, `/privacy-policy`, `/refund-policy` | `200`, median 0.13 to 0.14 s to first byte (static pages) |
+| `sitemap.xml`, `robots.txt` | sitemap lists all 7 policy pages on the live domain; robots points to it |
+| Web manifest and icons | manifest `200` (`application/manifest+json`); `icon.png` 512, `apple-icon.png` 180, `icon-192`, `icon-512`, `maskable-512` are real PNGs at the right sizes |
+| Security headers | CSP, HSTS (1 year, subdomains), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` present |
