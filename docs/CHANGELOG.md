@@ -6,6 +6,34 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-23 — App: vehicle-first Home (redesign, second pass)
+
+App only (`mobile/`); the API, sign-in, routing and business logic are unchanged. No new packages. The first pass kept Home's old structure (a navy header with stat tiles, then buttons and lists), so on a phone it looked much like before. This pass changes the layout, in the direction the owner chose ("vehicle first").
+
+**Changed**
+- **Home:** a light greeting with the avatar, then each vehicle on a navy stage card that swipes sideways (page dots): the vehicle's emblem, name, plate, QR status and kind, then its scans, last scan and unread messages on glass. Tap the card to open the vehicle; tap Unread for its messages. Under it, four round quick controls: QR code, Stickers and Messages act on the vehicle in view, Add adds a vehicle. The newest unread message gets its own cyan-edged card with Reply, which opens the thread. The getting-started steps (until the first scan or message) and Latest conversations follow.
+- **Removed from Home:** the navy header with the unread gauge and the totals (vehicles, "1 of 2" QRs active, total scans), the Add vehicle and Stickers buttons, and the "Your vehicles" list. The carousel replaces them: each vehicle's own numbers are on its card, and the unread total is on the new-message card and the Messages tab badge.
+- **No vehicle yet:** an empty navy stage ("Add your first vehicle") with the Add vehicle button; the getting-started card no longer repeats the button.
+- **`VehicleEmblem`:** the vehicle's photo or type icon on a lit blue disc, with a cyan halo and an orbit carrying one cyan "satellite". It is dark while the QR is off, and on the vehicle page it fades out or in as the QR switch is turned.
+- **Vehicles tab:** the top of each card is a navy band with the emblem, name, plate and QR status (`NavyQrStatus`). The readings band and the QR code / Messages / Edit actions are unchanged.
+- **Vehicle page:** a navy header with the emblem, name, plate and kind ("Silver car"), replacing the small photo row.
+- Home also loads the conversation list (`/api/messages?limit=50`, which the Vehicles tab already used) for the unread count per vehicle. If that call fails, the reading is left out rather than shown as 0.
+- Home's status bar: dark icons on the light page (light ones in dark mode). Only the status bar is styled; the navigation bar is left as it was.
+- Shared: `InstrumentRow(minCellWidth:)` (Home's short labels fit three across at 320 dp), `NavyPanel(edge:)`, and `vehicleKindLabel` (moved from the vehicle page).
+
+**Tests (mobile)**
+- New `home_screen_test.dart` (6 tests): the first vehicle's plate, status and readings; swiping to the next vehicle (no plate, QR off) moves the controls to it; the controls open that vehicle's stickers, messages and QR, and Add; tapping the card opens the vehicle and Unread opens its messages; the new-message card and Reply; the empty garage.
+- `design_system_test.dart`: the emblem lit, dark, and without a vehicle (3 tests).
+
+**Docs**
+- DEVELOPMENT_GUIDE: the Home layout, the new components, the carousel sizing (invisible copies size the `PageView`; widget tests should look for card text inside the `PageView`), the motion table, and the test count. KNOWN_ISSUES: the 200 % text note.
+
+**Verification**
+- `flutter test`: 269/269 passed. `flutter analyze`: no issues.
+- `ui_layout_test.dart`: every screen at 320, 360, 390, 412 and 600 dp, plus dark mode, 200 % text, empty and offline states, an open keyboard, and the 48 dp tap-target and label guidelines. All pass. Screenshots reviewed: Home at 320/360/390/600 dp, dark, 200 %, empty, offline and the second vehicle; Vehicles at 320/360 dp, dark and 200 %; the vehicle page at 320/390 dp. Fix found in review: on a 320 dp phone the plate beside the name cut the name to "Honda City VX CVT Aut…", so below 360 dp the plate now goes under the name.
+- Release APK (`OwnerPing-0.1.0-vehicle-first.apk`, upload-signed with the same certificate as the earlier APKs, so it installs over them): built from a clean Dart snapshot. `app.so` was compiled after the last code change (later edits touched only comments in `tokens.dart`, which don't reach the binary); the APK's arm64 `libapp.so` equals the stripped build output; the new strings are present and the old Home strings are gone.
+- Android emulator (API 37), release APK against production in demo mode, at 100 % and 200 % font size: the carousel (Demo Car, then Demo Scooter with its QR off), the quick controls, the new-message card, Latest conversations, the scrolled status-bar band, and the Vehicles tab. All render with production demo data. The emulator's font size was put back to 200 % afterwards.
+
 ## 2026-12-23 — Production: missing migration applied (B-20)
 
 **Fixed**

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 ///
 /// The system is "premium hybrid automotive": a minimal light UI (cool
 /// off-white page, white cards, ink text) with deep-navy sections for
-/// overviews and chrome (the Home hero, the profile header, sign-in, the
+/// overviews and chrome (Home's vehicle stages, the profile header, sign-in, the
 /// floating tab dock), electric blue #2563EB for actions and selection, and
 /// cyan #20C5C5 for the "ping" — anything live or unread. Navy sections glow
 /// softly (blue top-right, cyan bottom-left) and hold frosted glass panels.
@@ -66,7 +66,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color primaryInk;
   final Color primarySoft;
 
-  /// Electric blue for text and active states ON NAVY (tab labels, hero links).
+  /// Electric blue for text and active states ON NAVY (tab labels, links on navy).
   final Color accent;
 
   /// The "ping": live dots, unread counts, ripples, glows. A fill or a mark,
@@ -223,7 +223,7 @@ class AppColors extends ThemeExtension<AppColors> {
   }
 }
 
-/// Frosted glass on navy (the hero instrument panel, the tab dock): a faint
+/// Frosted glass on navy (the readings on Home's vehicle stages, the tab dock): a faint
 /// white fill, a hairline edge and a backdrop blur. Navy is the same in both
 /// themes, so these are too.
 abstract final class Glass {
