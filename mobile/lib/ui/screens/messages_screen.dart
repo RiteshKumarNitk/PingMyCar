@@ -240,23 +240,15 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   /// only once it succeeds.
   Future<void> _delete(ConversationSummary cv) async {
     if (_deleting.contains(cv.id)) return;
-    final c = AppColors.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete conversation?'),
-        content: const Text('This will permanently remove this conversation from your messages.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: 'Delete conversation?',
+      message: 'This will permanently remove this conversation from your messages.',
+      confirmLabel: 'Delete',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     setState(() => _deleting.add(cv.id));
     String? toast;
@@ -309,7 +301,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             const Text('Messages'),
             const SizedBox(height: 2),
             Text(
-              unread > 0 ? 'Your conversations · $unread unread' : 'Your conversations',
+              unread > 0 ? '$unread unread' : 'Your conversations',
               style: t.bodySmall?.copyWith(color: unread > 0 ? c.comm : c.muted, fontWeight: FontWeight.w500),
             ),
           ],
@@ -319,7 +311,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         children: [
           // Static controls — never wait for data.
           Padding(
-            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.sm),
+            padding: EdgeInsets.fromLTRB(Layout.side(context), 0, Layout.side(context), Space.sm),
             child: Column(
               children: [
                 TextField(
@@ -344,33 +336,41 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   ),
                 ),
                 const SizedBox(height: Space.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SegmentedButton<bool>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('All')),
-                          ButtonSegment(value: true, label: Text('Unread')),
-                        ],
-                        selected: {_unreadOnly},
-                        onSelectionChanged: (s) => setState(() => _unreadOnly = s.first),
-                      ),
-                    ),
-                    const SizedBox(width: Space.xs),
-                    Flexible(
-                      child: ActionChip(
-                        avatar: Icon(Icons.directions_car_outlined, size: 18, color: filter != null ? c.primaryInk : c.slate),
-                        label: Text(filter?.name ?? 'All vehicles', overflow: TextOverflow.ellipsis),
-                        labelStyle: t.labelMedium?.copyWith(color: filter != null ? c.primaryInk : c.slate),
-                        side: BorderSide(color: filter != null ? c.primaryInk.withValues(alpha: 0.4) : c.border),
-                        backgroundColor: filter != null ? c.primarySoft : c.surface,
-                        onPressed: _vehicles == null ? null : _pickVehicle,
-                        tooltip: 'Filter by vehicle',
-                      ),
-                    ),
-                  ],
-                ),
+                Builder(builder: (context) {
+                  final segments = SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('All')),
+                      ButtonSegment(value: true, label: Text('Unread')),
+                    ],
+                    selected: {_unreadOnly},
+                    onSelectionChanged: (s) => setState(() => _unreadOnly = s.first),
+                  );
+                  final vehicleChip = ActionChip(
+                    avatar: Icon(Icons.directions_car_outlined, size: 18, color: filter != null ? c.primaryInk : c.slate),
+                    label: Text(filter?.name ?? 'All vehicles', overflow: TextOverflow.ellipsis),
+                    labelStyle: t.labelMedium?.copyWith(color: filter != null ? c.primaryInk : c.slate),
+                    side: BorderSide(color: filter != null ? c.primaryInk.withValues(alpha: 0.4) : c.border),
+                    backgroundColor: filter != null ? c.primarySoft : c.surface,
+                    onPressed: _vehicles == null ? null : _pickVehicle,
+                    tooltip: 'Filter by vehicle',
+                  );
+                  // Large text: one control per line, so "Unread" is never
+                  // broken across two lines.
+                  if (Layout.largeText(context)) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [segments, const SizedBox(height: Space.xs), Align(alignment: AlignmentDirectional.centerStart, child: vehicleChip)],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: segments),
+                      const SizedBox(width: Space.xs),
+                      Flexible(child: vehicleChip),
+                    ],
+                  );
+                }),
               ],
             ),
           ),
@@ -393,7 +393,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         liveRegion: true,
         child: ListView.separated(
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xl),
+          padding: Layout.page(context, bottom: Space.xl),
           itemCount: 5,
           separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
           itemBuilder: (_, __) => const ConversationCardSkeleton(),
@@ -422,8 +422,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           icon: Icons.chat_bubble_outline,
           title: 'No messages yet',
           message: 'When someone scans your OwnerPing QR and contacts you, conversations will appear here.',
-          actionLabel: vehicles.isEmpty ? 'Add Vehicle' : 'View QR',
-          actionIcon: vehicles.isEmpty ? Icons.add : Icons.qr_code_2_outlined,
+          actionLabel: vehicles.isEmpty ? 'Add vehicle' : 'View QR',
+          actionIcon: vehicles.isEmpty ? Icons.add_rounded : Icons.qr_code_2_rounded,
           onAction: () {
             if (vehicles.isEmpty) {
               context.push('/vehicles/new');
@@ -441,7 +441,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     return ListView.separated(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xl),
+      // Bottom padding includes the floating tab dock (see Layout.page).
+      padding: Layout.page(context, bottom: Space.xl),
       itemCount: items.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
       itemBuilder: (context, i) {

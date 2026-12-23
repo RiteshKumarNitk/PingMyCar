@@ -133,19 +133,9 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final t = Theme.of(context).textTheme;
     final v = _vehicle;
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('OWNERPING', style: t.labelSmall?.copyWith(color: c.primaryInk, letterSpacing: 1.6)),
-            Text('QR Sticker', style: t.titleLarge),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: const Text('QR sticker')),
       body: v == null
           ? (_error != null
               ? ScrollableCenter(child: ErrorState(error: _error!, onRetry: _load))
@@ -161,11 +151,11 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
     final size = MediaQuery.sizeOf(context);
     // Large preview, never taller than ~half the screen, never stretched.
     final maxPreviewH = size.height * 0.5;
-    final maxPreviewW = size.width - 2 * Space.page - 2 * Space.lg;
+    final maxPreviewW = size.width - 2 * Layout.side(context) - 2 * Space.lg;
     final previewW = (spec.aspect * maxPreviewH).clamp(0.0, maxPreviewW).toDouble();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+      padding: Layout.page(context),
       children: [
         // Vehicle
         Row(
@@ -255,11 +245,9 @@ class _StickerDesignerScreenState extends ConsumerState<StickerDesignerScreen> {
           ),
         ),
         const SizedBox(height: Space.sm),
-        Text(
-          '${spec.label} · Prints at ${spec.sizeLabel} · ${spec.placement}',
-          textAlign: TextAlign.center,
-          style: t.bodySmall,
-        ),
+        Text('${spec.label}, prints at ${spec.sizeLabel}', textAlign: TextAlign.center, style: t.titleSmall),
+        const SizedBox(height: 2),
+        Text(spec.placement, textAlign: TextAlign.center, style: t.bodySmall),
         const SizedBox(height: Space.lg),
 
         // Actions

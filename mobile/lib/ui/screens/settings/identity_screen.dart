@@ -67,7 +67,7 @@ class _IdentityScreenState extends ConsumerState<IdentityScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.page, Space.xxl),
+          padding: Layout.page(context, top: Space.sm),
           children: [
             Text(
               'Visitors only see these on vehicles where you turn them on in "What visitors see".',

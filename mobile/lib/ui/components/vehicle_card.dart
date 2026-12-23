@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../theme.dart';
+import 'format.dart';
+import 'instruments.dart';
 import 'status_badge.dart';
 
 IconData vehicleTypeIcon(String? type) => switch (type) {
@@ -11,7 +13,7 @@ IconData vehicleTypeIcon(String? type) => switch (type) {
       _ => Icons.directions_car_outlined,
     };
 
-/// Vehicle photo, or a type icon on a soft brand tile.
+/// Vehicle photo, or a type icon on a soft blue tile.
 class VehicleAvatar extends StatelessWidget {
   const VehicleAvatar({super.key, required this.vehicle, this.size = 56});
 
@@ -21,7 +23,7 @@ class VehicleAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final radius = BorderRadius.circular(size * 0.25);
+    final radius = BorderRadius.circular(size * 0.28);
     final fallback = Container(
       width: size,
       height: size,
@@ -80,8 +82,10 @@ class PlateChip extends StatelessWidget {
   }
 }
 
-/// Premium vehicle card: identity + status + message count, with the four
-/// quick actions (View, QR, Messages, Edit) on a quiet action bar.
+/// Garage card: who the vehicle is (photo, name, plate, QR status), whether
+/// its sticker is working (scans, last scan, conversations — real counts
+/// only, a count that isn't known is left out rather than shown as 0), and
+/// three quick actions. Tapping the top half opens the vehicle.
 class VehicleCard extends StatelessWidget {
   const VehicleCard({
     super.key,
@@ -112,13 +116,14 @@ class VehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(Radii.lg);
     final count = conversationCount;
+    final scans = vehicle.scanCount;
+    final plate = vehicle.registrationNumber;
 
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: radius,
+        borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: c.border),
         boxShadow: Shadows.card(context),
       ),
@@ -126,73 +131,87 @@ class VehicleCard extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InkWell(
-              onTap: onView,
-              child: Padding(
-                padding: const EdgeInsets.all(Space.md),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    VehicleAvatar(vehicle: vehicle, size: 56),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(vehicle.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: Space.xs,
-                            runSpacing: Space.xs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (vehicle.registrationNumber?.isNotEmpty == true)
-                                PlateChip(vehicle.registrationNumber!)
-                              else
-                                Text(vehicle.typeLabel, style: t.bodySmall),
-                              StatusBadge(
-                                vehicle.qrActive ? StatusKind.active : StatusKind.inactive,
-                                label: vehicle.qrActive ? 'QR active' : 'QR off',
-                              ),
-                            ],
-                          ),
-                          if (count != null || unreadCount > 0) ...[
-                            const SizedBox(height: Space.xs),
-                            Row(
+            Semantics(
+              button: true,
+              label: 'Open ${vehicle.name}',
+              child: InkWell(
+                onTap: onView,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.sm),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      VehicleAvatar(vehicle: vehicle, size: 52),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              vehicle.name,
+                              maxLines: Layout.largeText(context) ? 3 : 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.titleMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: Space.xs,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Icon(Icons.chat_bubble_outline, size: 14, color: c.muted),
-                                const SizedBox(width: 6),
-                                if (count != null)
-                                  Text(
-                                    '$count${countIsPartial ? '+' : ''} ${count == 1 ? 'conversation' : 'conversations'}',
-                                    style: t.bodySmall,
-                                  ),
-                                if (unreadCount > 0) ...[
-                                  const SizedBox(width: Space.xs),
-                                  StatusBadge(StatusKind.unread, label: '$unreadCount new'),
-                                ],
+                                if (plate != null && plate.isNotEmpty)
+                                  PlateChip(plate)
+                                else
+                                  Text(vehicle.typeLabel, style: t.bodySmall),
+                                StatusBadge(
+                                  vehicle.qrActive ? StatusKind.active : StatusKind.inactive,
+                                  label: vehicle.qrActive ? 'QR active' : 'QR off',
+                                ),
                               ],
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                      Icon(Icons.chevron_right_rounded, color: c.muted),
+                    ],
+                  ),
                 ),
               ),
             ),
-            Container(height: 1, color: c.border),
-            Row(
-              children: [
-                _Action(icon: Icons.visibility_outlined, label: 'View', onTap: onView),
-                _divider(c),
-                _Action(icon: Icons.qr_code_2_outlined, label: 'QR', onTap: onQr),
-                _divider(c),
-                _Action(icon: Icons.chat_bubble_outline, label: 'Messages', onTap: onMessages),
-                _divider(c),
-                _Action(icon: Icons.edit_outlined, label: 'Edit', onTap: onEdit),
-              ],
+            // The readings band runs edge to edge (like an instrument strip),
+            // which also gives three readings room on a 360 dp phone.
+            ColoredBox(
+              color: c.surface2,
+              child: InstrumentRow(
+                readings: [
+                  Reading(label: scans == 1 ? 'Scan' : 'Scans', value: '$scans'),
+                  Reading(
+                    label: 'Last scan',
+                    value: vehicle.lastScanAt == null ? 'None yet' : timeAgo(vehicle.lastScanAt),
+                  ),
+                  if (count != null)
+                    Reading(
+                      label: count == 1 ? 'Conversation' : 'Conversations',
+                      value: '$count${countIsPartial ? '+' : ''}',
+                    ),
+                ],
+              ),
+            ),
+            // Like the tab bar, the action labels stop growing at 130% text so
+            // the three always fit; the screen reader reads them in full.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Row(
+                children: [
+                  _Action(icon: Icons.qr_code_2_rounded, label: 'QR code', onTap: onQr),
+                  _divider(c),
+                  _Action(icon: Icons.chat_bubble_outline_rounded, label: 'Messages', onTap: onMessages, badge: unreadCount),
+                  _divider(c),
+                  _Action(icon: Icons.edit_outlined, label: 'Edit', onTap: onEdit),
+                ],
+              ),
             ),
           ],
         ),
@@ -204,11 +223,14 @@ class VehicleCard extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.icon, required this.label, required this.onTap});
+  const _Action({required this.icon, required this.label, required this.onTap, this.badge = 0});
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// Unread count shown on the icon (cyan, like the tab badge).
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -216,24 +238,31 @@ class _Action extends StatelessWidget {
     return Expanded(
       child: Semantics(
         button: true,
-        label: label,
+        label: badge > 0 ? '$label, $badge unread' : label,
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            height: kMinTouch + 4,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: c.slate),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(fontSize: 12),
-                ),
-              ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kMinTouch + 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Badge(
+                    isLabelVisible: badge > 0,
+                    label: Text(badge > 99 ? '99+' : '$badge'),
+                    child: Icon(icon, size: 20, color: c.slate),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

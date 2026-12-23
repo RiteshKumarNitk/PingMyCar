@@ -36,10 +36,21 @@ class ConversationCard extends StatelessWidget {
     final cv = conversation;
     final unread = cv.unread || cv.unreadCount > 0;
     final when = timeAgo(cv.lastMessageAt);
+    final large = Layout.largeText(context);
+    final body = cv.lastMessageBody ?? 'No messages yet';
+    final nameStyle = t.titleSmall?.copyWith(fontSize: 15, fontWeight: unread ? FontWeight.w700 : FontWeight.w600);
+    final whenStyle = t.bodySmall?.copyWith(color: unread ? c.comm : c.muted); // teal = new message, as on Home
+    final bodyStyle = t.bodyMedium?.copyWith(color: unread ? c.ink : c.slate);
+    final badges = <Widget>[
+      if (cv.status != 'OPEN') StatusBadge.conversation(cv.status),
+      if (cv.unreadCount > 0) CountBadge(cv.unreadCount),
+    ];
 
     return AppCard(
       padding: EdgeInsets.zero,
-      borderColor: unread ? c.comm.withValues(alpha: 0.35) : null,
+      // Unread: a cyan edge and a cyan ping on the avatar (plus bold text and
+      // the count — colour is never the only signal).
+      borderColor: unread ? c.cyan.withValues(alpha: 0.6) : null,
       onTap: onTap,
       semanticLabel: [
         if (unread) cv.unreadCount > 0 ? '${cv.unreadCount} unread' : 'Unread',
@@ -63,59 +74,78 @@ class ConversationCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
+                      SizedBox(
                         width: 44,
                         height: 44,
-                        decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(Radii.md)),
-                        child: Icon(vehicleTypeIcon(vehicleType), color: c.primaryInk, size: 22),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(12)),
+                              child: Icon(vehicleTypeIcon(vehicleType), color: c.primaryInk, size: 22),
+                            ),
+                            if (unread)
+                              Positioned(
+                                top: -3,
+                                right: -3,
+                                child: Container(
+                                  width: 13,
+                                  height: 13,
+                                  decoration: BoxDecoration(
+                                    color: c.cyan,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: c.surface, width: 2.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: Space.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    cv.vehicleName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t.titleSmall?.copyWith(fontSize: 15, fontWeight: unread ? FontWeight.w700 : FontWeight.w600),
+                            // Large text: the name gets the full width (time
+                            // below it) and the badges go under the message, so
+                            // words are never broken to fit beside them.
+                            if (large) ...[
+                              Text(cv.vehicleName, maxLines: 3, overflow: TextOverflow.ellipsis, style: nameStyle),
+                              Text(when, style: whenStyle),
+                            ] else
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(cv.vehicleName, maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle),
                                   ),
-                                ),
-                                const SizedBox(width: Space.xs),
-                                Text(when, style: t.bodySmall?.copyWith(color: unread ? c.comm : c.muted)), // teal = new message, as on Home
-                              ],
-                            ),
+                                  const SizedBox(width: Space.xs),
+                                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(when, style: whenStyle)),
+                                ],
+                              ),
                             const SizedBox(height: 2),
                             Text(
                               cv.reasonLabel,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: t.labelMedium?.copyWith(color: c.primaryInk, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    cv.lastMessageBody ?? 'No messages yet',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t.bodyMedium?.copyWith(color: unread ? c.ink : c.slate),
-                                  ),
-                                ),
-                                if (cv.status != 'OPEN') ...[
-                                  const SizedBox(width: Space.xs),
-                                  StatusBadge.conversation(cv.status),
-                                ],
-                                if (cv.unreadCount > 0) ...[
-                                  const SizedBox(width: Space.xs),
-                                  CountBadge(cv.unreadCount),
-                                ],
+                            if (large) ...[
+                              Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: bodyStyle),
+                              if (badges.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Wrap(spacing: Space.xs, runSpacing: 6, children: badges),
                               ],
-                            ),
+                            ] else
+                              Row(
+                                children: [
+                                  Expanded(child: Text(body, maxLines: 2, overflow: TextOverflow.ellipsis, style: bodyStyle)),
+                                  for (final b in badges) ...[const SizedBox(width: Space.xs), b],
+                                ],
+                              ),
                           ],
                         ),
                       ),

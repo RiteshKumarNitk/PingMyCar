@@ -47,12 +47,21 @@ class QrPreviewCard extends StatelessWidget {
           if (showHeader)
             Container(
               width: double.infinity,
-              color: c.navy,
+              decoration: BoxDecoration(gradient: c.navyGradient),
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: Space.md),
-              child: Text(
-                'SCAN TO CONNECT',
-                textAlign: TextAlign.center,
-                style: t.labelSmall?.copyWith(color: c.onNavy, letterSpacing: 2, fontSize: 11.5),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: c.cyan, shape: BoxShape.circle)),
+                  const SizedBox(width: Space.xs),
+                  Flexible(
+                    child: Text(
+                      'Scan to contact the owner',
+                      textAlign: TextAlign.center,
+                      style: t.labelLarge?.copyWith(color: c.onNavy, fontSize: 13.5),
+                    ),
+                  ),
+                ],
               ),
             ),
           Padding(

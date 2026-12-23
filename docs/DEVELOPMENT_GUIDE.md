@@ -128,7 +128,7 @@ flutter test
 
 See `mobile/README.md` for Google and Firebase setup.
 
-- `flutter test` was last run on the project's Flutter **3.35.7** (2026-12-23): 204/204. `flutter analyze` there reports 2 SDK-dependent warnings in `lib/ui/theme.dart`; earlier it was clean on 3.47.9. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- `flutter test` was last run on the project's Flutter **3.35.7** (2026-12-23): 260/260, and `flutter analyze` is clean. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen (also set `FLUTTER_ROOT` to the SDK so the Material icon font is found).
 - **Release builds:** `flutter build apk --release` (or `appbundle` for Play) works with Flutter **3.35.x**, which produced `pubspec.lock`. Flutter 3.47 and newer refuse the project's Gradle 8.12 (they need 8.14+): bump `android/gradle/wrapper/gradle-wrapper.properties` before switching SDKs. Flutter's migrator may also add `android.newDsl=false` / `android.builtInKotlin=false` to `android/gradle.properties`.
 - **Signing:** release builds are signed with the **upload key** named in `android/key.properties` (`storeFile`, `storePassword`, `keyAlias=upload`, `keyPassword`). The keystore (PKCS12, RSA 4096, valid 10,000 days) lives **outside the repo**; `key.properties` and `*.jks` are git-ignored. Without `key.properties` the build falls back to the debug key: fine for sideloading, rejected by Google Play.
   - **Back up the keystore and its password** (password manager plus an offline copy). With Play App Signing a lost upload key can be reset through Play support, but that takes days. Without Play App Signing a lost key means the app can never be updated.
@@ -164,7 +164,7 @@ The font is Noto Sans Devanagari (SIL Open Font License 1.1, `scripts/sticker-hi
 
 ### Colours, type and shape (web and app)
 
-The website and the app share one look. Colours are defined only in `app/globals.css` (web) and `mobile/lib/ui/theme/tokens.dart` (app, `AppColors`); change both together.
+The website and the app share the brand colours and type. Colours are defined only in `app/globals.css` (web) and `mobile/lib/ui/theme/tokens.dart` (app, `AppColors`); change the shared ones together. Since the app redesign (2026-12-23, see "App design system" below) the app's neutrals (page, inset panel, text, navy) follow the redesign palette and differ from the web's by a hair; brand blue, teal, success, warning and danger are still identical.
 
 | Role | Web token | App token | Light | Dark (app, visitor pages) |
 |---|---|---|---|---|
@@ -177,15 +177,17 @@ The website and the app share one look. Colours are defined only in `app/globals
 | Success | `--success` / `-bg` | `success` / `successSoft` | `#137D41` / `#D9FAE3` | `#4CCB7E` / `#10291C` |
 | Warning | `--warning` / `-bg` | `warning` / `warningSoft` | `#985B0B` / `#FFF2CE` | `#F0B54A` / `#2D2310` |
 | Danger | `--danger` / `-bg` | `danger` / `dangerSoft` | `#CC2827` / `#FFE9E6` | `#F2766E` / `#331719` |
-| Page background | `--background` | `background` | `#F4F7FA` | `#070E1E` |
+| Page background | `--background` | `background` | web `#F4F7FA`, app `#F4F7FB` | `#070E1E` |
 | Card | `--card` | `surface` | `#FFFFFF` | `#0F1A31` |
-| Inset panel | `--surface-2` | `surface2` | `#ECF1F5` | `#16233F` |
+| Inset panel | `--surface-2` | `surface2` | web `#ECF1F5`, app `#ECF1F7` | `#16233F` |
 | Border / input border | `--border` / `--input` | `border` / `inputBorder` | `#DEE3EA` / `#CED5DD` | `#213155` / `#2C3D63` |
-| Text / muted text | `--foreground` / `--muted-foreground` | `ink` / `muted` | `#121A2B` / `#586474` | `#E8EDF5` / `#7F8BA0` (visitor pages `#AAB5C6`) |
+| Text / muted text | `--foreground` / `--muted-foreground` | `ink` / `muted` | text: web `#121A2B`, app `#172033`; muted `#586474` | `#E8EDF5` / `#7F8BA0` (visitor pages `#AAB5C6`) |
+| Navy sections, tab dock | `--navy` | `navy` | web `#0B1524`, app `#0B1730` | same as light |
+| Cyan accent (app only) | — | `cyan` | `#20C5C5` | `#20C5C5` |
 
 - The web's light tokens are written in `oklch()`; the app's hex values were converted from them. Brand blue, teal and warning are written as hex on both sides, so they match exactly. The brand blue is also the stickers' blue.
 - The main text pairs meet WCAG AA (4.5:1), checked when these values were set: white on blue 5.2, white on teal 5.2, teal on the page 4.8, muted on white 6.0, warning on its tint 4.9; in dark mode muted 8.4, blue text 8.3, navy on teal 9.3. Re-check before changing a value.
-- Navy chrome (`--navy` `#0B1524` on the web, `navy` `#0B1630` in the app, the logo tile colour) still differs by a hair.
+- Navy chrome (`--navy` `#0B1524` on the web, `navy` `#0B1730` in the app, close to the logo tile colour) differs by a hair.
 - **Dark mode on the web is limited to the visitor pages** (`/v`, `/vehicle`, `/c`): a QR is often scanned at night. They carry `.theme-auto`, which follows `prefers-color-scheme` (the `:root:has(.theme-auto)` rule also darkens the body). Fills stay brand blue; blue text and icons switch to `#8AB4FF`. The owner dashboard stays light. The app follows the system theme everywhere.
 - **Visitor readability:** `.visitor-readable` (same pages) makes `.supporting` text 16 px, `.meta` 13 px and muted text darker (7.4:1 on white), because the page is read outside, often in sunlight. Reason chips are 15 px text and at least 56 px tall (76 px in the two-column grid), and Send is full width.
 
@@ -203,11 +205,28 @@ The website and the app share one look. Colours are defined only in `app/globals
   # repeat for wght=400/500/700 (Regular/Medium/Bold)
   ```
 
-**Shape:** buttons and inputs have 10 px corners (web `rounded-[10px]`, app `Radii.md`); cards 16 px (`.surface` / `Radii.lg`); sheets 20 px. Cards are flat, separated by a hairline border (`.surface`, `Shadows.card`). Only cards that float over other content (the visitor card, QR previews, hero cards) add the raised shadow.
+**Shape:** buttons and inputs have 10 px corners (web `rounded-[10px]`, app `Radii.md`); cards 16 px (`.surface` / `Radii.lg`); sheets 20 px on the web, dialogs, sheets and the tab dock 24 px in the app (`Radii.xl`); the app's navy sections 28 px (`Radii.xxl`). Cards are flat, separated by a hairline border (`.surface`, `Shadows.card`). Only cards that float over other content (the visitor card, QR previews) add the raised shadow; the app's navy sections and dock use `Shadows.navy`.
 
 **Number plate:** always shown with the plate chip: web `components/vehicles/PlateChip.tsx`, app `PlateChip` in `mobile/lib/ui/components/vehicle_card.dart`. Both use Inter semibold 12 px (13 px on the visitor card), capitals, 0.12 em tracking, tabular digits, 6 px corners and a 15 % ink border on the inset colour. It appears in vehicle lists and details, the visitor card (only when the owner shows the plate), conversation headers, QR previews and the sticker designer. Indian plate series skip I and O, so no slashed zero is needed.
 
-Tests: `mobile/test/theme_test.dart` (the shared colour values, AA contrast of the text pairs in both themes, Inter with zero tracking, the plate chip), `tests/e2e/theme.spec.ts` (visitor dark/light, dashboard stays light, identical plate chips), the 200 % text thread test in `ui_layout_test.dart`, and the whole `flutter test` suite with Inter loaded.
+Tests: `mobile/test/theme_test.dart` (the shared colour values, the redesign palette, AA contrast of the text pairs in both themes including cyan and navy, the dock, Inter with zero tracking, the plate chip), `tests/e2e/theme.spec.ts` (visitor dark/light, dashboard stays light, identical plate chips), the 200 % text tests in `ui_layout_test.dart`, and the whole `flutter test` suite with Inter loaded.
+
+### App design system (Premium Hybrid Automotive)
+
+The app (2026-12-23) pairs a minimal light working area with premium navy sections, electric-blue actions, a cyan accent and subtle glass. The web is unchanged. Everything is built from Flutter's own widgets: no new packages.
+
+- **Not added, on purpose:** `google_fonts` (Inter is already bundled; the package would download fonts at run time), `flutter_animate` (`motion.dart` already covers entrances, pops, highlights and reduced motion), Phosphor/Lucide icons (Material's rounded and outlined icons cover every symbol used).
+- **Palette:** navy `#0B1730`, primary `#2563EB`, cyan `#20C5C5`, background `#F4F7FB`, card `#FFFFFF`, text `#172033` (`AppColors`, light; dark mode keeps navy and cyan). **Cyan is a fill, never text on a light surface** (2.1:1 on white): unread badges and dots, with navy text on them (`onCyan`, 8.35:1). Teal `comm` stays for teal text such as unread times.
+- **Navy sections** (`NavyPanel` in `components/surfaces.dart`): the Home hero (full width, under the status bar), the sign-in top, the Profile account card. A navy gradient lit by a soft blue glow (top right) and a faint cyan one (bottom left). Text on navy is white (17.8:1) or `AppColors.navMuted` (`#A3B1CC`, 8.2:1, and 6.2:1 on the dock glass over a white page).
+- **Glass:** `GlassPanel` is a white sheen and hairline edge on navy, without blur (blur over a smooth gradient costs GPU and shows nothing). Only the tab dock and Home's scrolled status-bar band blur for real, because content moves behind them.
+- **Tab dock** (`PrimaryBottomNavigation`): the same four tabs, now a floating navy-glass bar inset 12 px from the edges, 520 px wide at most. `HomeShell` sets `extendBody`, so pages scroll under it and fade out behind it. Tab pages must add the bottom padding: use `Layout.page(context)` for list padding (it adds `MediaQuery.paddingOf(context).bottom`). Don't put a `FloatingActionButton` on a tab page; the dock would cover it (Vehicles has its Add button in the app bar).
+- **Components** (`lib/ui/components/`): `NavyPanel`, `GlassPanel`, `IconBadge`, `PingDot` (one cyan ripple when an unread count first appears or grows); `InstrumentRow` + `Reading` (instrument-style readings with tabular figures, stacked as label–value rows when narrow or at large text); `ListGroup` + `ListRow` (settings and link rows with icon badges, at least 56 px tall, titles wrap); `InfoBanner` (info, success, warning, danger); `confirmDialog` (every confirmation: names the action on its button, red when destructive); `AppButton` (primary, secondary, tonal, ghost, danger; 52 px, compact 48 px).
+- **Layout** (`Layout` in `theme/tokens.dart`): side gutters 16 px below 360 dp, 20 px on phones, 24 px from 600 dp; content at most 640 px wide, centred (`Layout.side`); `Layout.largeText` is true from 130 % text.
+- **Text that never cuts words:** names get two lines (three at large text) before "…"; at large text the Home buttons stack, Messages puts each filter on its own line, and conversation badges move under the message. Big numbers grow only to 1.5× (the unread count) or 1.4× (the sign-in headline); the tab labels and the vehicle card's action labels stop at 1.3×, as Material's navigation bar does.
+- **Touch targets:** 48 dp minimum (`kMinTouch`); `ui_layout_test.dart` runs Flutter's `androidTapTargetGuideline` and `labeledTapTargetGuideline` on Home, Vehicles, Messages, Profile and sign-in.
+- **Copy:** sentence case ("Add vehicle", "QR sticker"), no all-caps labels, and no "A · B" strings (the thread shows a tick for Delivered and two green ticks for Seen).
+
+Tests: `mobile/test/design_system_test.dart` (confirmation dialog, readings side by side and stacked, the dock), `theme_test.dart` (palette and contrast), and `ui_layout_test.dart` at 320, 360, 390, 412 and 600 dp, dark mode, 200 % text and an open keyboard.
 
 ### Motion
 
@@ -216,6 +235,7 @@ Motion is reserved for moments that tell the user something happened: a message 
 | | Web (`app/globals.css`) | App (`mobile/lib/ui/components/motion.dart`) |
 |---|---|---|
 | New item / list entrance | `.stagger` on a list (35 ms apart, first 6 only), `.animate-enter`, `.animate-rise` | `EnterMotion(index:, animate:)` |
+| New unread message | — | `PingDot` (one cyan ripple, 1.2 s, on Home's unread count) |
 | Success tick | `.animate-pop`, `.check-draw` (draws a lucide circle-check) | `AppButton(done: true)` |
 | New message highlight | — | `FlashHighlight(trigger:)`, `PopOnIncrease` (unread badges) |
 | Press feedback | `.press` (scale 0.97) | Material ink + `Haptics.selection()` |

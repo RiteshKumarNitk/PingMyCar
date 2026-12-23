@@ -68,7 +68,7 @@ class _StickersScreenState extends ConsumerState<StickersScreen> {
                   onRefresh: _load,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+                    padding: Layout.page(context),
                     children: [
                       Text(
                         'Each A4 sheet has every design below, with your QR. Print at 100% (actual size).',

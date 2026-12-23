@@ -188,7 +188,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
           AppCard(
             padding: const EdgeInsets.all(Space.lg),

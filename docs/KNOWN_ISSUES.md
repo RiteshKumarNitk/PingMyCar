@@ -43,7 +43,7 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 
 - **Single-sticker print is raster artwork.** The web and app single-sticker PDFs embed the sticker as a PNG (web 24 px/mm, app 600 DPI), like the pack PDF. That is plenty for home and shop printers, but a print shop that wants vector artwork should use the sticker SVG download.
 - **Web dark mode covers the visitor pages only.** `/v`, `/vehicle` and `/c` follow the phone's setting. The owner dashboard, admin and marketing pages are light only; their components were not reviewed for dark colours.
-- **App at 200 % text:** nothing overflows (a layout test covers the thread, and the splash was fixed), but short labels still end in "…": the Home tiles ("Vehi…", "Activ…") and the two Home buttons ("Add V…", "Messa…"), as before this change.
+- **App at 200 % text:** fixed in the 2026-12-23 redesign: readings stack, buttons and filters move onto their own lines, and names wrap, so the Home tiles and buttons, the Messages filters and "Continue with Google" are no longer cut off. Long free text (message previews, a very long vehicle name) still ends in "…" after two or three lines by design. Tab labels and the vehicle card's action labels stop growing at 130 % text, as Material's navigation bar does.
 - **QR style on a few low-end scanners.** Round-dot QRs decoded at least as well as the old square ones in our OpenCV/ZXing tests, but they were not tested on real phones. Try two or three phones (including an older Android camera app) before a large print run.
 
 ## Technical debt

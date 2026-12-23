@@ -106,7 +106,7 @@ class _StickerPreviewScreenState extends ConsumerState<StickerPreviewScreen> {
         children: [
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.sm),
+            margin: EdgeInsets.fromLTRB(Layout.side(context), 0, Layout.side(context), Space.sm),
             padding: const EdgeInsets.all(Space.sm),
             decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(Radii.md)),
             child: Row(

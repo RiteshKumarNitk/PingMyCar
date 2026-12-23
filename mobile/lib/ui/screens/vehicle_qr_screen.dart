@@ -76,10 +76,10 @@ class _VehicleQrScreenState extends ConsumerState<VehicleQrScreen> {
     final t = Theme.of(context).textTheme;
     final actions = QrActions(ref, context);
     final width = MediaQuery.sizeOf(context).width;
-    final qrSize = (width - 2 * Space.page - 2 * Space.lg).clamp(180.0, 280.0).toDouble();
+    final qrSize = (width - 2 * Layout.side(context) - 2 * Space.lg).clamp(180.0, 280.0).toDouble();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+      padding: Layout.page(context),
       children: [
         Semantics(header: true, child: Text('Let people contact you privately', style: t.headlineSmall)),
         const SizedBox(height: Space.xs),

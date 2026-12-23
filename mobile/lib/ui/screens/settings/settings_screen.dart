@@ -24,86 +24,88 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Account')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
           AppCard(
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(guest ? 'Demo account' : 'Google account', style: t.labelMedium),
-                const SizedBox(height: Space.xs),
-                Text(guest ? 'Guest / Demo Account' : (user?.hasRealName == true ? user!.name : 'Signed in'), style: t.titleMedium),
-                if (!guest) Text(user?.email ?? '', style: t.bodyMedium),
-                const SizedBox(height: Space.sm),
-                Text(
-                  guest
-                      ? 'You are exploring OwnerPing with sample data. Sign in with Google to use it with your own vehicles.'
-                      : 'You sign in with Google. OwnerPing never shows your name, email or phone number to visitors unless you choose to show your name on a vehicle page.',
-                  style: t.bodySmall,
+                IconBadge(guest ? Icons.visibility_outlined : Icons.account_circle_outlined, size: 44),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(guest ? 'Demo account' : 'Google account', style: t.labelMedium?.copyWith(color: c.slate)),
+                      const SizedBox(height: 2),
+                      Text(guest ? 'Guest / Demo Account' : (user?.hasRealName == true ? user!.name : 'Signed in'), style: t.titleMedium),
+                      if (!guest && (user?.email ?? '').isNotEmpty) Text(user!.email, style: t.bodyMedium),
+                      const SizedBox(height: Space.sm),
+                      Text(
+                        guest
+                            ? 'You are exploring OwnerPing with sample data. Sign in with Google to use it with your own vehicles.'
+                            : 'You sign in with Google. OwnerPing never shows your name, email or phone number to visitors unless you choose to show your name on a vehicle page.',
+                        style: t.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: Space.md),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                if (!guest) ...[
-                  ListTile(
-                    leading: const Icon(Icons.notifications_outlined),
-                    title: const Text('Notifications'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/settings/notifications'),
-                  ),
-                  const Divider(indent: 56),
-                ],
-                ListTile(
-                  leading: const Icon(Icons.shield_outlined),
-                  title: const Text('Privacy'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/settings/privacy'),
+          ListGroup(
+            children: [
+              if (!guest)
+                ListRow(
+                  icon: Icons.notifications_outlined,
+                  title: 'Notifications',
+                  subtitle: 'New message alerts on this device',
+                  onTap: () => context.push('/settings/notifications'),
                 ),
-              ],
-            ),
+              ListRow(
+                icon: Icons.shield_outlined,
+                title: 'Privacy',
+                subtitle: 'What visitors can and cannot see',
+                onTap: () => context.push('/settings/privacy'),
+              ),
+            ],
           ),
           if (!guest) ...[
             const SizedBox(height: Space.md),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Icon(Icons.delete_forever_outlined, color: c.danger),
-                title: Text('Delete account', style: TextStyle(color: c.danger)),
-                subtitle: const Text('Permanently delete your account and data'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/settings/delete-account'),
-              ),
-            ),
-          ],
-          const SizedBox(height: Space.md),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
+            ListGroup(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.mail_outline),
-                  title: const Text('Contact us'),
-                  subtitle: const Text('info@innovatex-technology.com'),
-                  onTap: () => launchUrl(_email),
-                ),
-                const Divider(indent: 56),
-                ListTile(
-                  leading: const Icon(Icons.language_outlined),
-                  title: const Text('Developed by InnovateX Technology'),
-                  subtitle: const Text('innovatex-technology.com'),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => launchUrl(_website, mode: LaunchMode.externalApplication),
+                ListRow(
+                  icon: Icons.delete_forever_outlined,
+                  title: 'Delete account',
+                  subtitle: 'Permanently delete your account and data',
+                  danger: true,
+                  onTap: () => context.push('/settings/delete-account'),
                 ),
               ],
             ),
+          ],
+          const SizedBox(height: Space.md),
+          ListGroup(
+            children: [
+              ListRow(
+                icon: Icons.mail_outline_rounded,
+                title: 'Contact us',
+                subtitle: 'info@innovatex-technology.com',
+                trailing: const SizedBox.shrink(),
+                onTap: () => launchUrl(_email),
+              ),
+              ListRow(
+                icon: Icons.language_rounded,
+                title: 'Developed by InnovateX Technology',
+                subtitle: 'innovatex-technology.com',
+                trailing: Icon(Icons.open_in_new_rounded, size: 18, color: c.muted),
+                onTap: () => launchUrl(_website, mode: LaunchMode.externalApplication),
+              ),
+            ],
           ),
           const SizedBox(height: Space.xl),
-          Center(child: Text('OwnerPing · v0.1.0', style: t.bodySmall)),
+          Center(child: Text('OwnerPing version 0.1.0', style: t.bodySmall)),
           const SizedBox(height: 2),
           Center(child: Text('Developed by InnovateX Technology', style: t.bodySmall)),
         ],

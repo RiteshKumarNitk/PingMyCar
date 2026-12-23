@@ -106,7 +106,7 @@ class _ContactProfileScreenState extends ConsumerState<ContactProfileScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+      padding: Layout.page(context),
       children: [
         _VisitorPreview(
           vehicle: v,

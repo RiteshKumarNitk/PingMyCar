@@ -5,6 +5,7 @@ import '../../core/api_error.dart';
 import '../../providers.dart';
 import '../theme.dart';
 import 'app_button.dart';
+import 'surfaces.dart';
 
 /// Useful empty state: what this list is for + the one action that fills it.
 class EmptyState extends StatelessWidget {
@@ -38,12 +39,7 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(Radii.lg)),
-            child: Icon(icon, color: c.primaryInk, size: 28),
-          ),
+          IconBadge(icon, size: 56, color: c.primaryInk, background: c.primarySoft),
           const SizedBox(height: Space.md),
           Text(title, textAlign: TextAlign.center, style: t.titleMedium),
           const SizedBox(height: Space.xs),
@@ -117,12 +113,7 @@ class ErrorState extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(Radii.lg)),
-              child: Icon(icon, color: c.slate, size: 28),
-            ),
+            IconBadge(icon, size: 56, color: c.slate, background: c.surface2),
             const SizedBox(height: Space.md),
             Text(this.title ?? title, textAlign: TextAlign.center, style: t.titleMedium),
             const SizedBox(height: Space.xs),
@@ -137,18 +128,26 @@ class ErrorState extends ConsumerWidget {
 
 /// A scrollable centered wrapper so empty/error states still support
 /// pull-to-refresh and never overflow on small screens or with the keyboard.
+/// Centres in the visible area: above the tab dock or the gesture bar.
 class ScrollableCenter extends StatelessWidget {
   const ScrollableCenter({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: bottom),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(child: child),
+          constraints: BoxConstraints(minHeight: (constraints.maxHeight - bottom).clamp(0.0, double.infinity)),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Layout.maxContentWidth),
+              child: child,
+            ),
+          ),
         ),
       ),
     );
@@ -217,7 +216,7 @@ class LoadingSkeleton extends StatelessWidget {
       liveRegion: true,
       child: ListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(Space.page),
+        padding: Layout.page(context, top: Space.md),
         children: [
           if (header) ...[
             const SkeletonBox(width: 160, height: 18),
@@ -275,56 +274,6 @@ class PrivacyLabel extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
       ],
-    );
-  }
-}
-
-/// Compact metric tile for the dashboard.
-class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.icon, required this.label, required this.value, this.tone, this.onTap});
-
-  final IconData icon;
-  final String label;
-  final int value;
-
-  /// Accent color (defaults to primary).
-  final Color? tone;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final t = Theme.of(context).textTheme;
-    final accent = tone ?? c.primaryInk;
-    return Semantics(
-      button: onTap != null,
-      label: '$label: $value',
-      excludeSemantics: true,
-      child: Material(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.lg),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(Space.sm + 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Radii.lg),
-              border: Border.all(color: c.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 20, color: accent),
-                const SizedBox(height: Space.sm),
-                Text('$value', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, height: 1)),
-                const SizedBox(height: 4),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.slate)),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

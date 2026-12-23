@@ -51,7 +51,7 @@ class StatusBadge extends StatelessWidget {
       label: 'Status: $text',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Radii.pill)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -69,7 +69,8 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Small blue count pill (unread messages).
+/// The ping count: a cyan pill with navy digits (8:1) — the same mark as the
+/// Messages tab badge, so an unread count looks the same everywhere.
 class CountBadge extends StatelessWidget {
   const CountBadge(this.count, {super.key});
   final int count;
@@ -86,13 +87,19 @@ class CountBadge extends StatelessWidget {
       label: '$count unread',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: c.comm, borderRadius: BorderRadius.circular(Radii.pill)),
+        constraints: const BoxConstraints(minWidth: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: c.cyan, borderRadius: BorderRadius.circular(Radii.pill)),
         child: Text(
           count > 99 ? '99+' : '$count',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.onComm, letterSpacing: 0, fontSize: 12),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: c.onCyan,
+                letterSpacing: 0,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
         ),
       ),
     );

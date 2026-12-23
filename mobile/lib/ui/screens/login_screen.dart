@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config.dart';
 import '../../core/api_error.dart';
@@ -60,84 +61,94 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
+    final pad = MediaQuery.paddingOf(context);
+    final side = Layout.side(context) + Space.xs;
+    // Navy above (what OwnerPing does), light below (how to start).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: Space.xl),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: IntrinsicHeight(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: Space.xl),
-                    const Align(alignment: Alignment.centerLeft, child: BrandLogo(markSize: 36)),
-                    const Spacer(),
-                    Text(
-                      'Get messages about your vehicle without sharing your number.',
-                      style: t.headlineMedium,
-                    ),
-                    const SizedBox(height: Space.sm),
-                    Text(
-                      'People who scan your QR sticker can message you privately. You reply from here.',
-                      style: t.bodyLarge?.copyWith(color: c.slate),
-                    ),
-                    const SizedBox(height: Space.xxl),
-                    if (!AppConfig.googleConfigured) ...[
-                      Container(
-                        padding: const EdgeInsets.all(Space.sm + 2),
-                        decoration: BoxDecoration(
-                          color: c.warningSoft,
-                          borderRadius: BorderRadius.circular(Radii.md),
-                        ),
-                        child: Text(
-                          "Google sign-in isn't configured for this build. Run:\n"
-                          'flutter run --dart-define=PINGMYCAR_GOOGLE_CLIENT_ID=<web-client-id>\n'
-                          'See mobile/lib/config.dart for the full setup.',
-                          style: t.bodySmall?.copyWith(color: c.warning, height: 1.45),
-                        ),
-                      ),
-                      const SizedBox(height: Space.md),
-                    ],
-                    _GoogleButton(loading: _loading, onPressed: _guestLoading ? () {} : _signIn),
-                    const SizedBox(height: Space.xs),
-                    // The demo is a quiet text link, not a second big button,
-                    // so owners don't land in demo mode by mistake.
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: _loading || _guestLoading ? null : _continueAsGuest,
-                        icon: _guestLoading
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.visibility_outlined, size: 18),
-                        label: Text(
-                          'Just looking? Explore the demo',
-                          semanticsLabel: 'Continue as Guest: explore OwnerPing with demo data, no account needed',
-                        ),
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: Space.sm),
-                      Semantics(
-                        liveRegion: true,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 10),
-                          decoration: BoxDecoration(color: c.dangerSoft, borderRadius: BorderRadius.circular(Radii.md)),
-                          child: Row(
-                            children: [
-                              Icon(Icons.error_outline, size: 18, color: c.danger),
-                              const SizedBox(width: Space.xs),
-                              Expanded(child: Text(_error!, style: t.bodyMedium?.copyWith(color: c.danger))),
-                            ],
+                    NavyPanel(
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(Radii.xxl)),
+                      padding: EdgeInsets.fromLTRB(side, pad.top + Space.lg, side, Space.xl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const BrandLogo(markSize: 36, inverse: true),
+                          const SizedBox(height: Space.xxl),
+                          // A headline is large already: it grows with the
+                          // text size up to 1.4×, so sign-in stays near.
+                          MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: 1.4,
+                            child: Text(
+                              'Get messages about your vehicle without sharing your number.',
+                              style: t.headlineMedium?.copyWith(color: c.onNavy),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: Space.sm),
+                          Text(
+                            'People who scan your QR sticker can message you privately. You reply from here.',
+                            style: t.bodyLarge?.copyWith(color: AppColors.navMuted),
+                          ),
+                          // Decorative: left out at large text sizes.
+                          if (!Layout.largeText(context)) ...[
+                            const SizedBox(height: Space.lg),
+                            const _PingPreview(),
+                          ],
+                        ],
                       ),
-                    ],
-                    const SizedBox(height: Space.md),
-                    const PrivacyLabel('Your contact details are never shared with visitors.', center: true),
+                    ),
                     const Spacer(),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: Space.lg, top: Space.xl),
+                      padding: EdgeInsets.fromLTRB(side, Space.xl, side, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!AppConfig.googleConfigured) ...[
+                            const InfoBanner(
+                              "Google sign-in isn't configured for this build. Run:\n"
+                              'flutter run --dart-define=PINGMYCAR_GOOGLE_CLIENT_ID=<web-client-id>\n'
+                              'See mobile/lib/config.dart for the full setup.',
+                              tone: BannerTone.warning,
+                              icon: Icons.build_outlined,
+                            ),
+                            const SizedBox(height: Space.md),
+                          ],
+                          _GoogleButton(loading: _loading, onPressed: _guestLoading ? () {} : _signIn),
+                          const SizedBox(height: Space.xs),
+                          // The demo is a quiet text link, not a second big button,
+                          // so owners don't land in demo mode by mistake.
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: _loading || _guestLoading ? null : _continueAsGuest,
+                              icon: _guestLoading
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.visibility_outlined, size: 18),
+                              label: Text(
+                                'Just looking? Explore the demo',
+                                semanticsLabel: 'Continue as Guest: explore OwnerPing with demo data, no account needed',
+                              ),
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: Space.sm),
+                            InfoBanner(_error!, tone: BannerTone.danger),
+                          ],
+                          const SizedBox(height: Space.md),
+                          const PrivacyLabel('Your contact details are never shared with visitors.', center: true),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(side, Space.xl, side, Space.lg + pad.bottom),
                       child: Text(
                         "Scanned a sticker? Visitors don't need this app — just send your message from the page that opened.",
                         textAlign: TextAlign.center,
@@ -149,6 +160,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What OwnerPing does, in one picture: a sticker's QR on the left, the
+/// private message it brings on the right, with the cyan ping. Decorative —
+/// the headline above says the same in words.
+class _PingPreview extends StatelessWidget {
+  const _PingPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return ExcludeSemantics(
+      child: GlassPanel(
+        padding: const EdgeInsets.all(Space.sm),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(Radii.md)),
+              child: Icon(Icons.qr_code_2_rounded, size: 34, color: c.navy),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 10),
+                decoration: BoxDecoration(
+                  color: c.onNavy.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(Radii.sm / 2),
+                    topRight: Radius.circular(Radii.lg),
+                    bottomLeft: Radius.circular(Radii.lg),
+                    bottomRight: Radius.circular(Radii.lg),
+                  ),
+                  border: Border.all(color: Glass.edge),
+                ),
+                child: Row(
+                  children: [
+                    const PingDot(count: 1, size: 8),
+                    const SizedBox(width: Space.xs),
+                    Expanded(
+                      child: Text(
+                        'Your lights are on',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodyMedium?.copyWith(color: c.onNavy, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    Text('now', style: t.bodySmall?.copyWith(color: AppColors.navMuted)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -189,9 +260,11 @@ class _GoogleButton extends StatelessWidget {
             ),
             const SizedBox(width: Space.sm),
             Flexible(
+              // Wraps onto a second line at large text sizes, never cut off.
               child: Text(
                 loading ? 'Signing in…' : 'Continue with Google',
-                maxLines: 1,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

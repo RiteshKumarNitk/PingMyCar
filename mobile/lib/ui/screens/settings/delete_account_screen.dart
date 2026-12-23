@@ -25,25 +25,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   Future<void> _delete() async {
     if (_deleting) return;
-    final c = AppColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete your OwnerPing account?'),
-        content: const Text(
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Delete your OwnerPing account?',
+      message:
           'Your account and associated personal data will be permanently removed according to our deletion policy.\n\nThis action cannot be undone.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete Account'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete Account',
+      icon: Icons.delete_forever_outlined,
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _deleting = true;
@@ -85,7 +76,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Delete account')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
           AppCard(
             borderColor: c.danger.withValues(alpha: 0.35),

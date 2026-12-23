@@ -31,7 +31,7 @@ Core product rule (from the root README): *vehicle → private contact profile �
 | Storage | S3-compatible object storage via AWS SDK v3 (Neon object storage) |
 | QR / print | `qrcode`, `pdf-lib` |
 | Rate limiting | Upstash Redis REST (optional) with in-memory fallback |
-| Mobile | Flutter app in `mobile/` (consumes the same `/api/*`) |
+| Mobile | Flutter app in `mobile/` (consumes the same `/api/*`); Material 3 with its own design system, no UI packages (DEVELOPMENT_GUIDE → App design system) |
 | Tests | Playwright (unit, e2e, integration, scan suites); Flutter tests in `mobile/test` |
 | Deploy | Dockerfile (standalone output) + docker-compose + Nginx; code also targets Vercel |
 

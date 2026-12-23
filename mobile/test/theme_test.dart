@@ -35,6 +35,13 @@ void main() {
           'success on successSoft': (c.success, c.successSoft),
           'warning on warningSoft': (c.warning, c.warningSoft),
           'danger on dangerSoft': (c.danger, c.dangerSoft),
+          'primaryInk on primarySoft (tonal buttons)': (c.primaryInk, c.primarySoft),
+          'slate on surface2 (reading labels)': (c.slate, c.surface2),
+          'ink on surface2 (reading values)': (c.ink, c.surface2),
+          'onCyan on cyan (unread badges)': (c.onCyan, c.cyan),
+          'onNavy on navy (navy sections)': (c.onNavy, c.navy),
+          'navMuted on navy (secondary text on navy)': (AppColors.navMuted, c.navy),
+          'cyan on navy (pills on navy)': (c.cyan, c.navy),
         };
         for (final MapEntry(key: label, value: (fg, bg)) in pairs.entries) {
           expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name $label is ${contrast(fg, bg).toStringAsFixed(2)}:1');
@@ -42,9 +49,34 @@ void main() {
       });
     }
 
-    test('the Messages tab badge sits on navy in both themes and stays AA', () {
-      expect(contrast(AppColors.dark.onComm, AppColors.dark.comm), greaterThanOrEqualTo(4.5));
-      expect(contrast(AppColors.dark.comm, AppColors.light.navy), greaterThanOrEqualTo(3));
+    test('the redesign palette is exact', () {
+      final c = AppColors.light;
+      expect(c.navy, const Color(0xFF0B1730));
+      expect(c.primary, const Color(0xFF2563EB));
+      expect(c.cyan, const Color(0xFF20C5C5));
+      expect(c.background, const Color(0xFFF4F7FB));
+      expect(c.surface, const Color(0xFFFFFFFF));
+      expect(c.ink, const Color(0xFF172033));
+      // Navy sections and the cyan accent are the same in dark mode.
+      expect(AppColors.dark.navy, c.navy);
+      expect(AppColors.dark.cyan, c.cyan);
+    });
+
+    test('cyan is a fill, never text on a light surface', () {
+      // 2.1:1 on white: badges and dots only, with navy text on them.
+      expect(contrast(AppColors.light.cyan, AppColors.light.surface), lessThan(3));
+      expect(contrast(AppColors.light.onCyan, AppColors.light.cyan), greaterThanOrEqualTo(4.5));
+    });
+
+    test('the tab dock (navy glass) keeps labels and the cyan badge readable', () {
+      for (final page in [AppColors.light.background, AppColors.dark.background]) {
+        // Worst case: 90% navy over the page behind it.
+        final dock = Color.alphaBlend(AppColors.light.navy.withValues(alpha: 0.9), page);
+        expect(contrast(AppColors.navMuted, dock), greaterThanOrEqualTo(4.5));
+        expect(contrast(Colors.white, dock), greaterThanOrEqualTo(4.5));
+        // The badge as a graphic against the dock (WCAG 1.4.11: 3:1).
+        expect(contrast(AppColors.light.cyan, dock), greaterThanOrEqualTo(3));
+      }
     });
   });
 

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Grouping surface: white, 16px radius, hairline border, flat (no shadow).
-/// Use only where grouping helps — not around every section.
+/// Grouping surface: white (navy-tinted in dark mode), 16px radius, hairline
+/// border, flat (no shadow). Use only where grouping helps — not around
+/// every section.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -12,6 +13,7 @@ class AppCard extends StatelessWidget {
     this.color,
     this.borderColor,
     this.semanticLabel,
+    this.radius = Radii.lg,
   });
 
   final Widget child;
@@ -20,14 +22,15 @@ class AppCard extends StatelessWidget {
   final Color? color;
   final Color? borderColor;
   final String? semanticLabel;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final radius = BorderRadius.circular(Radii.lg);
+    final r = BorderRadius.circular(radius);
     Widget content = Padding(padding: padding, child: child);
     if (onTap != null) {
-      content = InkWell(borderRadius: radius, onTap: onTap, child: content);
+      content = InkWell(borderRadius: r, onTap: onTap, child: content);
     }
     return Semantics(
       container: true,
@@ -36,11 +39,11 @@ class AppCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: color ?? c.surface,
-          borderRadius: radius,
+          borderRadius: r,
           border: Border.all(color: borderColor ?? c.border),
           boxShadow: Shadows.card(context),
         ),
-        child: Material(type: MaterialType.transparency, borderRadius: radius, child: content),
+        child: Material(type: MaterialType.transparency, borderRadius: r, clipBehavior: Clip.antiAlias, child: content),
       ),
     );
   }

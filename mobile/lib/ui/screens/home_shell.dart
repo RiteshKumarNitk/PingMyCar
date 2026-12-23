@@ -93,6 +93,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         if (!didPop) _onBack(location);
       },
       child: Scaffold(
+        // The floating glass dock overlays the page; each tab screen pads its
+        // scroll content by MediaQuery's bottom padding (= dock height) so
+        // the last item scrolls clear of it.
+        extendBody: true,
         body: widget.child,
         bottomNavigationBar: PrimaryBottomNavigation(
           selectedIndex: index < 0 ? 0 : index,

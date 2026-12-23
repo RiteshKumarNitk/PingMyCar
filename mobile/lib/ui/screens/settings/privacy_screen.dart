@@ -13,7 +13,7 @@ class PrivacyScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Privacy')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
           Text('Visitors reach you through OwnerPing — never directly.', style: t.bodyLarge?.copyWith(color: c.slate)),
           const SizedBox(height: Space.lg),

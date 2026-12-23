@@ -1,8 +1,10 @@
 // Responsive/overflow QA for every owner screen.
 //
 // Drives the REAL router, auth redirect, repositories and models against an
-// in-memory backend, at 360×800, 390×844 and 412×915 (plus dark mode and an
-// open keyboard). Any RenderFlex overflow / layout exception fails the test.
+// in-memory backend, from a small 320×640 phone through 360×800, 390×844 and
+// 412×915 to a 600×960 small tablet (plus dark mode, 200% text and an open
+// keyboard). Any RenderFlex overflow / layout exception fails the test, and
+// the main screens must meet Android's 48 dp tap-target guideline.
 //
 // Set PMC_SHOTS=<dir> to also write PNG screenshots (real Roboto + Material
 // Icons fonts from the Flutter SDK cache) for visual review.
@@ -109,7 +111,13 @@ void main() {
     await loadRealFonts();
   });
 
-  const sizes = {'360x800': Size(360, 800), '390x844': Size(390, 844), '412x915': Size(412, 915)};
+  const sizes = {
+    '320x640': Size(320, 640),
+    '360x800': Size(360, 800),
+    '390x844': Size(390, 844),
+    '412x915': Size(412, 915),
+    '600x960': Size(600, 960),
+  };
   const ownerScreens = {
     'home': '/home',
     'messages': '/messages',
@@ -146,7 +154,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // Guests are redirected to Google sign-in — never shown owner screens.
       expect(find.text('Continue with Google'), findsOneWidget);
-      expect(find.text('Add Vehicle'), findsNothing);
+      expect(find.text('Add vehicle'), findsNothing);
       await _shot(tester, 'login-${size.key}');
     });
   }
@@ -193,14 +201,47 @@ void main() {
       });
     }
 
-    // The thread header carries vehicle, plate chip and status on one row:
-    // at 200% text the plate ellipsizes instead of overflowing.
+    // The thread header puts the vehicle name on its own line and wraps the
+    // plate chip and status below it, so 200% text never overflows.
     testWidgets('large text (200%) thread', (tester) async {
       await _pumpApp(tester, path: '/messages/c1', size: const Size(360, 800), textScale: 2);
       expect(tester.takeException(), isNull);
       expect(find.byType(PlateChip), findsOneWidget);
       await _shot(tester, 'large-text-thread-360x800');
     });
+
+    // The tab screens and sign-in at 200% text: instrument readings stack,
+    // names wrap, nothing overflows.
+    for (final screen in {'home': '/home', 'vehicles': '/vehicles', 'messages': '/messages', 'profile': '/profile'}.entries) {
+      testWidgets('large text (200%) ${screen.key}', (tester) async {
+        await _pumpApp(tester, path: screen.value, size: const Size(360, 800), textScale: 2);
+        expect(tester.takeException(), isNull);
+        await _shot(tester, 'large-text-${screen.key}-360x800');
+      });
+    }
+    testWidgets('large text (200%) login', (tester) async {
+      await _pumpApp(tester, path: '/home', size: const Size(360, 800), status: AuthStatus.unauthenticated, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      await _shot(tester, 'large-text-login-360x800');
+    });
+
+    // Every tappable thing on the main screens is at least 48×48 dp and has
+    // a label for screen readers.
+    for (final screen in {'home': '/home', 'vehicles': '/vehicles', 'messages': '/messages', 'profile': '/profile', 'login': '/login'}.entries) {
+      testWidgets('touch targets ${screen.key}', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpApp(
+          tester,
+          path: screen.value,
+          size: const Size(360, 800),
+          status: screen.key == 'login' ? AuthStatus.unauthenticated : AuthStatus.authenticated,
+        );
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        semantics.dispose();
+      });
+    }
 
     for (final screen in {'thread': '/messages/c1', 'vehicle-new': '/vehicles/new'}.entries) {
       testWidgets('keyboard open ${screen.key}', (tester) async {

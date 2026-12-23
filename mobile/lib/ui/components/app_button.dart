@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-enum AppButtonVariant { primary, secondary, success, danger, ghost }
+/// primary: filled electric blue — the one main action on a screen.
+/// tonal: soft blue fill — a second, still-positive action next to it.
+/// secondary: white with a hairline — neutral actions.
+/// success / danger: filled green / red. ghost: text only.
+enum AppButtonVariant { primary, tonal, secondary, success, danger, ghost }
 
-/// The one button. Consistent height/radius per variant; `loading` swaps the
-/// icon for a spinner and disables the button, so a mutation can never be
+/// The one button. Consistent height/radius per variant (52 px, or 48 px
+/// compact — never below the 48 px touch target); `loading` swaps the icon
+/// for a spinner and disables the button, so a mutation can never be
 /// submitted twice. `done` briefly shows a ✓ after an action succeeded. The
 /// icon ↔ spinner ↔ ✓ swap is a short fade + scale (none for reduced motion).
 class AppButton extends StatelessWidget {
@@ -30,7 +35,7 @@ class AppButton extends StatelessWidget {
   /// Full width (default) or intrinsic width.
   final bool expand;
 
-  /// 44px instead of 52px — for secondary rows of actions.
+  /// 48px instead of 52px — for secondary rows of actions.
   final bool compact;
   final String? semanticLabel;
 
@@ -41,9 +46,9 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final enabled = onPressed != null && !loading;
-    final size = Size(expand ? double.infinity : 64, compact ? 44 : 52);
+    final size = Size(expand ? double.infinity : 64, compact ? kMinTouch : 52);
     // Compact buttons sit in pairs; tighter side padding keeps labels whole at 360px.
-    final padding = compact ? const EdgeInsets.symmetric(horizontal: 16) : null;
+    final padding = compact ? const EdgeInsets.symmetric(horizontal: 14) : null;
 
     final Color spinnerColor = switch (variant) {
       AppButtonVariant.primary => c.onPrimary,
@@ -90,6 +95,18 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.primary => FilledButton(
           onPressed: action,
           style: FilledButton.styleFrom(minimumSize: size, padding: padding),
+          child: child,
+        ),
+      AppButtonVariant.tonal => FilledButton(
+          onPressed: action,
+          style: FilledButton.styleFrom(
+            minimumSize: size,
+            padding: padding,
+            backgroundColor: c.primarySoft,
+            foregroundColor: c.primaryInk,
+            disabledBackgroundColor: c.surface2,
+            disabledForegroundColor: c.muted,
+          ),
           child: child,
         ),
       AppButtonVariant.success => FilledButton(

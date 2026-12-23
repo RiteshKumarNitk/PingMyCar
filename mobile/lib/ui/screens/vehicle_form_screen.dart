@@ -94,22 +94,15 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   }
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete vehicle?'),
-        content: const Text('Its QR stops working and its messages are removed. This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.of(context).danger),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Delete vehicle?',
+      message: 'Its QR stops working and its messages are removed. This cannot be undone.',
+      confirmLabel: 'Delete',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
     );
-    if (confirmed != true || _saving) return;
+    if (!confirmed || _saving) return;
     setState(() => _saving = true);
     try {
       await ref.read(vehicleRepositoryProvider).delete(widget.vehicleId!);
@@ -145,9 +138,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
               // Rides above the keyboard; respects the gesture bar.
               padding: EdgeInsets.fromLTRB(
-                Space.page,
+                Layout.side(context),
                 Space.sm,
-                Space.page,
+                Layout.side(context),
                 Space.sm + MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: SafeArea(
@@ -167,7 +160,7 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xl),
+                  padding: Layout.page(context, bottom: Space.xl),
                   children: [
                     if (!_isEdit) ...[
                       Text(

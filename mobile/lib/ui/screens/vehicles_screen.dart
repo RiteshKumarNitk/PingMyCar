@@ -72,22 +72,33 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
       appBar: AppBar(
         title: const Text('Vehicles'),
         actions: [
-          if (showActions)
+          if (showActions) ...[
             IconButton(
               tooltip: 'Stickers',
               icon: const Icon(Icons.sell_outlined),
               onPressed: () => context.push('/stickers'),
             ),
-          const SizedBox(width: Space.xs),
+            // In the header, not a floating button: the tab dock floats at the
+            // bottom and would cover one.
+            Semantics(
+              label: 'Add vehicle',
+              button: true,
+              excludeSemantics: true,
+              child: FilledButton.icon(
+                onPressed: () => _open('/vehicles/new'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                  textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 14),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Add'),
+              ),
+            ),
+          ],
+          SizedBox(width: Layout.side(context) - Space.xs),
         ],
       ),
-      floatingActionButton: showActions
-          ? FloatingActionButton.extended(
-              onPressed: () => _open('/vehicles/new'),
-              icon: const Icon(Icons.add),
-              label: const Text('Add Vehicle'),
-            )
-          : null,
       body: RefreshIndicator(
         onRefresh: _load,
         child: vehicles == null
@@ -100,17 +111,16 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                       icon: Icons.directions_car_outlined,
                       title: 'No vehicles yet',
                       message: 'Add your vehicle to create your first private contact QR.',
-                      actionLabel: 'Add Vehicle',
-                      actionIcon: Icons.add,
+                      actionLabel: 'Add vehicle',
+                      actionIcon: Icons.add_rounded,
                       onAction: () => _open('/vehicles/new'),
                     ),
                   )
                 : ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    // Bottom padding clears the extended FAB.
-                    padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, 96),
+                    padding: Layout.page(context),
                     itemCount: vehicles.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
+                    separatorBuilder: (_, __) => const SizedBox(height: Space.md),
                     itemBuilder: (context, i) {
                       final v = vehicles[i];
                       final isNew = _shown.add(v.id);

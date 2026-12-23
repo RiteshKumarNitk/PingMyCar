@@ -44,7 +44,7 @@ class MessagePreview extends StatelessWidget {
                 child: Container(
                   width: 8,
                   height: 8,
-                  decoration: BoxDecoration(color: unread ? c.comm : Colors.transparent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: unread ? c.cyan : Colors.transparent, shape: BoxShape.circle),
                 ),
               ),
               Expanded(
@@ -58,7 +58,7 @@ class MessagePreview extends StatelessWidget {
                         Expanded(
                           child: Text(
                             conversation.reasonLabel,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: t.titleSmall?.copyWith(
                               fontSize: 15,
@@ -71,12 +71,12 @@ class MessagePreview extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(conversation.vehicleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                    Text(conversation.vehicleName, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                     if (conversation.lastMessageBody != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         conversation.lastMessageBody!,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: t.bodyMedium?.copyWith(color: unread ? c.ink : c.slate),
                       ),

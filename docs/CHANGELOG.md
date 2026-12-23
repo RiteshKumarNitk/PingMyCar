@@ -6,6 +6,46 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-23 — App redesign: Premium Hybrid Automotive design system
+
+App only (`mobile/`); the website, the API, sign-in, routing and the data the app shows are unchanged. No new packages.
+
+**Changed: design system**
+- Palette from the brief: navy `#0B1730`, primary `#2563EB`, cyan `#20C5C5`, background `#F4F7FB`, card `#FFFFFF`, text `#172033`, in central light and dark `ThemeData` (`lib/ui/theme.dart`, `lib/ui/theme/tokens.dart`). Brand blue, teal, success, warning and danger still equal the web's. Cyan is used only as a fill (unread badges and dots, with navy text on them).
+- New shared components: `NavyPanel` and `GlassPanel` (navy sections and glass on them), `IconBadge`, `PingDot`, `InstrumentRow` / `Reading`, `ListGroup` / `ListRow`, `InfoBanner`, `confirmDialog`, a `tonal` `AppButton`, and `Layout` (responsive gutters, 640 px content width, large-text check).
+- Theme: type scale retuned (tighter headlines, untracked body text as before), 24 px dialogs and sheets, navy snackbars and tooltips, cyan badges, stadium chips, 2 px input focus ring.
+
+**Changed: screens**
+- **Tab bar:** the same four tabs as a floating navy-glass dock (blurred, inset from the edges). Pages scroll under it and fade out behind it; tab pages pad their lists by its height.
+- **Home:** a full-width navy hero with the greeting and a glass instrument panel: unread messages (big number, cyan ping, opens Messages), vehicles, live QRs ("1 of 2") and total scans (the sum of the vehicles' own scan counts). The status bar gets a frosted navy band once the page scrolls. Quick actions are Add vehicle and Stickers (the Messages button repeated the tab bar). A new owner without vehicles sees the getting-started guide only, without an empty inbox card.
+- **Vehicle cards:** name (two lines), plate and QR status, then an edge-to-edge readings band (scans, last scan, conversations) and the actions QR code, Messages (cyan unread badge) and Edit. The separate View action is gone; the card header still opens the vehicle.
+- **Vehicles:** the Add button moved from a floating button (the dock would cover it) to the app bar.
+- **Sign-in:** navy top with the headline and a small picture of what the app does (a QR and the message it brings), light bottom with Continue with Google and the demo link.
+- **Profile and Account:** the account on a navy card; settings as icon-badge rows (`ListRow`).
+- **Messages and thread:** names, reasons and previews get two lines before "…"; the thread header wraps (plate and status under the name). Read receipts show a tick (Delivered) or two green ticks (Seen) instead of "You · 4:25 PM · Seen". The unread line reads "2 unread".
+- All confirmations (log out, delete conversation, report, block, delete vehicle, regenerate QR, delete account) use `confirmDialog`; the wording and the button labels are unchanged.
+- Copy: "Add vehicle" and "QR sticker" in sentence case, no all-caps "OWNERPING" label, fewer "A · B" strings.
+
+**Fixed**
+- **Text cut off at 200 %** (listed in KNOWN_ISSUES): the Home tiles and buttons, vehicle names, "None yet", conversation names, the Messages filters ("Unre/ad" was split in two), "Continue with Google". Headlines and big numbers now grow to at most 1.4–1.5×; tab and card action labels stop at 1.3×, like Material's navigation bar.
+- **Small phones and tablets:** gutters are 16 px below 360 dp and 24 px from 600 dp, and content stays at most 640 px wide. On a 320 dp phone the Home buttons stack instead of cutting "Add vehicle".
+- The last items on the Messages list could not scroll above the tab bar (no bottom padding).
+- `flutter analyze` is clean: an unused `cupertino.dart` import in `theme.dart` caused its 2 warnings.
+
+**Tests (mobile)**
+- `ui_layout_test.dart`: two more sizes (320×640 and 600×960) for every screen, 200 % text on Home, Vehicles, Messages, Profile and sign-in, and Flutter's tap-target (48 dp) and labelled-target guidelines on Home, Vehicles, Messages, Profile and sign-in.
+- New `design_system_test.dart`: `confirmDialog`, readings side by side and stacked, the dock and its badge.
+- `theme_test.dart`: the brief's palette, contrast of the new pairs (navy, cyan, tonal buttons, readings), the dock glass.
+- Two tests that check guests never see the owner dashboard now look for "Add vehicle" (sentence case); before, they would have passed even on the dashboard.
+
+**Docs:** DEVELOPMENT_GUIDE → "App design system", colour table and shape notes; KNOWN_ISSUES.
+
+**Verification**
+- `flutter analyze`: no issues. `flutter test`: 260/260 (204 before).
+- Screenshots of every screen at 320, 360, 390, 412 and 600 dp, dark mode and 200 % text (`PMC_SHOTS`), reviewed.
+- Release APK built after deleting `build/app/intermediates/flutter/release`: the compiled `app.so` is newer than the last source change, the APK's `libapp.so` equals the stripped build output, and it contains strings that exist only in the new code (e.g. "Your contact details are hidden from the visitor.").
+- Emulator (Android, 411 dp), that APK against production in the guest demo: Home (hero, instrument panel with 1 unread, 2 vehicles, "1 of 2", 15 scans; frosted status band on scroll), Vehicles, Messages, a thread and Profile at 100 % text, and Home and Vehicles at 200 % text. Signed-in owner screens were not checked on production, which still lacks the 2026-12-22 migration (see KNOWN_ISSUES).
+
 ## 2026-12-23 — One look on web and app: colours, Inter, plate chip, visitor dark mode
 
 **Changed: colours (web and app)**

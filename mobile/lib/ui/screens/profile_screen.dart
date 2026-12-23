@@ -25,18 +25,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _signOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('You\'ll need to continue with Google again. This device will stop receiving notifications.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Log out')),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Log out?',
+      message: 'You\'ll need to continue with Google again. This device will stop receiving notifications.',
+      confirmLabel: 'Log out',
+      icon: Icons.logout_rounded,
     );
-    if (confirmed != true || !mounted || _signingOut) return;
+    if (!confirmed || !mounted || _signingOut) return;
     setState(() => _signingOut = true);
     await ref.read(authControllerProvider.notifier).signOut();
     // The router redirects to sign-in; no need to reset state here.
@@ -51,25 +47,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = auth.user;
     final name = user?.hasRealName == true ? user!.name : 'OwnerPing owner';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    final email = user?.email ?? '';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
-          // Google account on the brand gradient (logo tile colours).
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(
-              gradient: c.brandGradient,
-              borderRadius: BorderRadius.circular(Radii.xl),
-              boxShadow: Shadows.raised(context),
-            ),
+          // The Google account, on a navy section like Home's overview.
+          NavyPanel(
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.accent, width: 2)),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.cyan.withValues(alpha: 0.7), width: 2)),
                   child: CircleAvatar(
                     radius: 30,
                     backgroundColor: c.primary,
@@ -82,22 +73,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(color: c.onNavy)),
-                      const SizedBox(height: 2),
-                      Text(
-                        user?.email ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.bodyMedium?.copyWith(color: c.onNavy.withValues(alpha: 0.72)),
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Row(
-                        children: [
-                          Icon(Icons.verified_outlined, size: 16, color: c.accent),
-                          const SizedBox(width: 6),
-                          Text('Signed in with Google', style: t.labelMedium?.copyWith(color: c.accent)),
-                        ],
-                      ),
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(color: c.onNavy)),
+                      if (email.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(email, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: AppColors.navMuted)),
+                      ],
+                      const SizedBox(height: Space.sm),
+                      _OnNavyPill(icon: Icons.verified_outlined, label: 'Signed in with Google'),
                     ],
                   ),
                 ),
@@ -108,51 +90,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const PrivacyLabel('Your contact details are never shared with visitors.', icon: Icons.shield_outlined),
           const SizedBox(height: Space.xl),
           const SectionHeader(title: 'Settings'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _Row(
-                  icon: Icons.badge_outlined,
-                  title: 'Name & photo',
-                  subtitle: 'Your name, preferred name and photo',
-                  onTap: () => context.push('/settings/identity'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.notifications_outlined,
-                  title: 'Notifications',
-                  subtitle: 'New message alerts on this device',
-                  onTap: () => context.push('/settings/notifications'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.shield_outlined,
-                  title: 'Privacy',
-                  subtitle: 'What visitors can and cannot see',
-                  onTap: () => context.push('/settings/privacy'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.sell_outlined,
-                  title: 'Stickers',
-                  subtitle: 'Designs, sizes and printing',
-                  onTap: () => context.push('/stickers'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.manage_accounts_outlined,
-                  title: 'Account',
-                  subtitle: 'Google account and app info',
-                  onTap: () => context.push('/settings'),
-                ),
-              ],
-            ),
+          ListGroup(
+            children: [
+              ListRow(
+                icon: Icons.badge_outlined,
+                title: 'Name & photo',
+                subtitle: 'Your name, preferred name and photo',
+                onTap: () => context.push('/settings/identity'),
+              ),
+              ListRow(
+                icon: Icons.notifications_outlined,
+                title: 'Notifications',
+                subtitle: 'New message alerts on this device',
+                onTap: () => context.push('/settings/notifications'),
+              ),
+              ListRow(
+                icon: Icons.shield_outlined,
+                title: 'Privacy',
+                subtitle: 'What visitors can and cannot see',
+                onTap: () => context.push('/settings/privacy'),
+              ),
+              ListRow(
+                icon: Icons.sell_outlined,
+                title: 'Stickers',
+                subtitle: 'Designs, sizes and printing',
+                onTap: () => context.push('/stickers'),
+              ),
+              ListRow(
+                icon: Icons.manage_accounts_outlined,
+                title: 'Account',
+                subtitle: 'Google account and app info',
+                onTap: () => context.push('/settings'),
+              ),
+            ],
           ),
           const SizedBox(height: Space.xl),
           AppButton(
             label: 'Log out',
-            icon: Icons.logout_outlined,
+            icon: Icons.logout_rounded,
             variant: AppButtonVariant.secondary,
             loading: _signingOut,
             onPressed: _signOut,
@@ -172,80 +147,63 @@ extension on _ProfileScreenState {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+        padding: Layout.page(context),
         children: [
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(
-              gradient: c.brandGradient,
-              borderRadius: BorderRadius.circular(Radii.xl),
-              boxShadow: Shadows.raised(context),
-            ),
-            child: Row(
+          NavyPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: c.onNavy.withValues(alpha: 0.12),
-                  child: Icon(Icons.visibility_outlined, color: c.accent, size: 28),
+                Row(
+                  children: [
+                    IconBadge(Icons.visibility_outlined, size: 52, color: c.cyan, background: c.onNavy.withValues(alpha: 0.10)),
+                    const SizedBox(width: Space.md),
+                    Expanded(child: Text('Guest / Demo Account', style: t.titleLarge?.copyWith(color: c.onNavy))),
+                  ],
                 ),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Guest / Demo Account', style: t.titleMedium?.copyWith(color: c.onNavy)),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Demo mode — you're exploring OwnerPing with sample data. Nothing you see belongs to a real owner.",
-                        style: t.bodySmall?.copyWith(color: c.onNavy.withValues(alpha: 0.75)),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: Space.sm),
+                Text(
+                  "You're exploring OwnerPing with sample data. Nothing you see belongs to a real owner.",
+                  style: t.bodyMedium?.copyWith(color: AppColors.navMuted),
                 ),
+                const SizedBox(height: Space.md),
+                AppButton(label: 'Sign in with Google', icon: Icons.login_rounded, loading: _signingOut, onPressed: _endDemo),
               ],
             ),
           ),
-          const SizedBox(height: Space.lg),
-          AppButton(label: 'Sign in with Google', icon: Icons.login_outlined, loading: _signingOut, onPressed: _endDemo),
-          const SizedBox(height: Space.xs),
+          const SizedBox(height: Space.sm),
           Text(
-            'Sign in with Google to add your own vehicles, get your QR stickers and receive messages.',
+            'Sign in to add your own vehicles, get your QR stickers and receive messages.',
             textAlign: TextAlign.center,
             style: t.bodySmall,
           ),
           const SizedBox(height: Space.xl),
           const SectionHeader(title: 'Explore'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _Row(
-                  icon: Icons.shield_outlined,
-                  title: 'Privacy',
-                  subtitle: 'What visitors can and cannot see',
-                  onTap: () => context.push('/settings/privacy'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.sell_outlined,
-                  title: 'Stickers',
-                  subtitle: 'Designs, sizes and printing',
-                  onTap: () => context.push('/stickers'),
-                ),
-                const Divider(indent: 56),
-                _Row(
-                  icon: Icons.info_outline,
-                  title: 'About',
-                  subtitle: 'App info and contact',
-                  onTap: () => context.push('/settings'),
-                ),
-              ],
-            ),
+          ListGroup(
+            children: [
+              ListRow(
+                icon: Icons.shield_outlined,
+                title: 'Privacy',
+                subtitle: 'What visitors can and cannot see',
+                onTap: () => context.push('/settings/privacy'),
+              ),
+              ListRow(
+                icon: Icons.sell_outlined,
+                title: 'Stickers',
+                subtitle: 'Designs, sizes and printing',
+                onTap: () => context.push('/stickers'),
+              ),
+              ListRow(
+                icon: Icons.info_outline_rounded,
+                title: 'About',
+                subtitle: 'App info and contact',
+                onTap: () => context.push('/settings'),
+              ),
+            ],
           ),
           const SizedBox(height: Space.xl),
           AppButton(
             label: 'Exit demo',
-            icon: Icons.logout_outlined,
+            icon: Icons.logout_rounded,
             variant: AppButtonVariant.secondary,
             onPressed: _signingOut ? null : _endDemo,
           ),
@@ -255,22 +213,32 @@ extension on _ProfileScreenState {
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.title, required this.subtitle, required this.onTap});
+/// A small status pill on a navy section (e.g. "Signed in with Google").
+class _OnNavyPill extends StatelessWidget {
+  const _OnNavyPill({required this.icon, required this.label});
 
   final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.cyan.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: c.cyan.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: c.cyan),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: t.labelMedium?.copyWith(color: c.cyan))),
+        ],
+      ),
     );
   }
 }

@@ -64,23 +64,15 @@ class _VehicleDetailScreenState extends ConsumerState<VehicleDetailScreen> {
   }
 
   Future<void> _regenerate() async {
-    final c = AppColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Generate a new QR?'),
-        content: const Text('Old stickers stop working and need to be reprinted. Use this if a sticker was shared by mistake.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: c.danger),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Regenerate'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Generate a new QR?',
+      message: 'Old stickers stop working and need to be reprinted. Use this if a sticker was shared by mistake.',
+      confirmLabel: 'Regenerate',
+      icon: Icons.autorenew_rounded,
+      destructive: true,
     );
-    if (confirmed != true || _busy) return;
+    if (!confirmed || _busy) return;
     setState(() => _busy = true);
     try {
       final v = await ref.read(vehicleRepositoryProvider).update(widget.vehicleId, regenerateToken: true);
@@ -126,14 +118,14 @@ class _VehicleDetailScreenState extends ConsumerState<VehicleDetailScreen> {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
     final actions = QrActions(ref, context);
-    final qrSize = (MediaQuery.sizeOf(context).width - 2 * Space.page - 2 * Space.lg).clamp(150.0, 200.0);
+    final qrSize = (MediaQuery.sizeOf(context).width - 2 * Layout.side(context) - 2 * Space.lg).clamp(150.0, 200.0);
     const divider = Divider(indent: Space.md, endIndent: Space.md);
 
     // Layout, top to bottom: who/what → is it working (status + scans) →
     // the sticker (main job) → everyday links → rarely-used danger zone.
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(Space.page, Space.xs, Space.page, Space.xxl),
+      padding: Layout.page(context),
       children: [
         Row(
           children: [
@@ -152,7 +144,7 @@ class _VehicleDetailScreenState extends ConsumerState<VehicleDetailScreen> {
                     children: [
                       if (v.registrationNumber?.isNotEmpty == true) PlateChip(v.registrationNumber!),
                       Text(
-                        [v.typeLabel, if (v.color?.isNotEmpty == true) v.color!].join(' · '),
+                        _kindLabel(v),
                         style: t.bodySmall,
                       ),
                     ],
@@ -276,7 +268,7 @@ class _StatusCard extends StatelessWidget {
     final scans = vehicle.scanCount;
     final scanLine = scans == 0
         ? 'Not scanned yet'
-        : '$scans ${scans == 1 ? 'scan' : 'scans'}${vehicle.lastScanAt != null ? ' · last ${timeAgo(vehicle.lastScanAt)}' : ''}';
+        : '$scans ${scans == 1 ? 'scan' : 'scans'}${vehicle.lastScanAt != null ? ', last ${timeAgo(vehicle.lastScanAt)}' : ''}';
     return AppCard(
       color: on ? c.successSoft : c.surface2,
       borderColor: on ? c.success.withValues(alpha: 0.35) : c.border,
@@ -374,4 +366,11 @@ class _ScanBreakdown extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Silver car", or just "Car" without a colour.
+String _kindLabel(Vehicle v) {
+  final colour = v.color?.trim() ?? '';
+  if (colour.isEmpty) return v.typeLabel;
+  return '${colour[0].toUpperCase()}${colour.substring(1)} ${v.typeLabel.toLowerCase()}';
 }

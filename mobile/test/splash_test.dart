@@ -123,7 +123,7 @@ void main() {
     await _launch(tester, status: AuthStatus.unauthenticated);
     await _advance(tester, const Duration(milliseconds: 3800));
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Add Vehicle'), findsNothing);
+    expect(find.text('Add vehicle'), findsNothing);
   });
 
   testWidgets('waits for a slow session restore, then routes', (tester) async {

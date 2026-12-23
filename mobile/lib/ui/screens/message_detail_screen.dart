@@ -165,29 +165,14 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     required String body,
     required String confirm,
     bool destructive = false,
-  }) async {
-    final c = AppColors.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: destructive ? FilledButton.styleFrom(backgroundColor: c.danger) : null,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(confirm),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
+    IconData? icon,
+  }) =>
+      confirmDialog(context, title: title, message: body, confirmLabel: confirm, destructive: destructive, icon: icon);
 
   Future<void> _report() async {
     if (!await _confirm(
       title: 'Report this conversation?',
+      icon: Icons.flag_outlined,
       body: 'Our team will review it. You can also block the conversation to stop further messages.',
       confirm: 'Report',
     )) {
@@ -199,6 +184,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   Future<void> _block() async {
     if (!await _confirm(
       title: 'Block this conversation?',
+      icon: Icons.block_rounded,
       body: 'The visitor won\'t be able to send more messages here, and you won\'t be able to reply.',
       confirm: 'Block',
       destructive: true,
@@ -212,6 +198,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   Future<void> _delete() async {
     if (!await _confirm(
       title: 'Delete this conversation?',
+      icon: Icons.delete_outline_rounded,
       body: 'All messages are permanently deleted, and the visitor\'s link stops working.',
       confirm: 'Delete',
       destructive: true,
@@ -342,40 +329,39 @@ class _ThreadHeader extends StatelessWidget {
     final started = conversation.messages.isEmpty ? null : conversation.messages.first.createdAt;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.sm),
+      padding: EdgeInsets.fromLTRB(Layout.side(context), 0, Layout.side(context), Space.sm),
       decoration: BoxDecoration(color: c.background, border: Border(bottom: BorderSide(color: c.border))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The plate may take at most 40% of the row, so a long plate at a
-          // large text size ellipsizes instead of overflowing.
-          LayoutBuilder(
-            builder: (context, box) => Row(
-              children: [
-                Icon(Icons.directions_car_outlined, size: 16, color: c.slate),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    [conversation.vehicleName, if (started != null) 'Started ${DateFormat('d MMM').format(started.toLocal())}'].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodyMedium,
-                  ),
-                ),
-                if (conversation.registrationNumber?.isNotEmpty == true) ...[
-                  const SizedBox(width: Space.xs),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
-                    child: PlateChip(conversation.registrationNumber!),
-                  ),
-                ],
-                const SizedBox(width: Space.xs),
-                StatusBadge.conversation(conversation.status),
-              ],
-            ),
+          // Name on its own line (two lines before it is cut), then plate,
+          // status and start date, wrapping as the text size grows.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(Icons.directions_car_outlined, size: 16, color: c.slate),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(conversation.vehicleName, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: c.ink)),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
-          const PrivacyLabel('Private conversation · Contact details hidden'),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (conversation.registrationNumber?.isNotEmpty == true) PlateChip(conversation.registrationNumber!),
+              StatusBadge.conversation(conversation.status),
+              if (started != null) Text('Started ${DateFormat('d MMM').format(started.toLocal())}', style: t.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const PrivacyLabel('Your contact details are hidden from the visitor.'),
         ],
       ),
     );
@@ -442,16 +428,28 @@ class _Bubble extends StatelessWidget {
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
               children: [...previous, ?current],
             ),
+            // Time, then (on the owner's latest reply) a tick: one for
+            // delivered, two in green for seen.
             child: Text.rich(
               key: ValueKey(showReceipt ? message.seen : null),
               TextSpan(
-                text: '${mine ? 'You · ' : ''}${messageTime(message.createdAt)}',
+                text: messageTime(message.createdAt),
                 children: [
-                  if (mine && showReceipt && message.seen != null)
+                  if (mine && showReceipt && message.seen != null) ...[
+                    const TextSpan(text: '   '),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        message.seen! ? Icons.done_all_rounded : Icons.done_rounded,
+                        size: 14,
+                        color: message.seen! ? c.success : c.muted,
+                      ),
+                    ),
                     TextSpan(
-                      text: message.seen! ? ' · Seen' : ' · Delivered',
+                      text: message.seen! ? ' Seen' : ' Delivered',
                       style: message.seen! ? TextStyle(color: c.success, fontWeight: FontWeight.w600) : null,
                     ),
+                  ],
                 ],
               ),
               style: t.bodySmall?.copyWith(fontSize: 11),
