@@ -6,6 +6,46 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-24 — Full audit: leaked credentials, races, account deletion, legal pages, icons, docs
+
+Findings and evidence: [BUG_REPORT.md](BUG_REPORT.md). No database migration, no new package.
+
+**Security**
+
+- **Leaked production credentials removed from the repo (BR-01 / S-15).** `NEON_SETUP.md` (root and `docs/`) held the production database owner password, storage keys and database identifiers since 2026-09-23, in a public repository. Rewritten with placeholders; root duplicate deleted. **The credentials are still valid and must be rotated by the owner** (steps in SECURITY_AUDIT S-15).
+- **Account deletion signs out every device at once (BR-07 / S-16).** Better Auth's 5-minute cookie cache kept other browsers signed in after deletion; it is now off.
+- **Upload-URL endpoint limited (BR-06 / S-17):** suspended owners refused, 30 per owner per hour.
+
+**Fixed**
+
+- Simultaneous reports no longer create duplicate open reports (BR-02, advisory lock).
+- Double-tapped vehicle or conversation delete returns 404 instead of 500 (BR-03, BR-04); a report filed mid-delete still blocks it.
+- Owner QR activation can't override an admin hold set during the request (BR-05).
+- Web icons were JPEGs named `.png`; app icons had a white frame; no adaptive, monochrome or Play icon (BR-08, BR-09). New `scripts/generate-icons.mjs` builds all of them from `mobile/assets/icon.png`; old `flutter_launcher_icons` config removed.
+- Setup doc no longer suggests `prisma db push` on production (BR-11).
+- Sitemap and robots fall back to the live site URL, never localhost.
+- On 320 px phones the marketing header no longer makes every page scroll sideways (BR-14): below 360 px the button reads "Get Free QR".
+- Delete-account and cookie pages describe the new behaviour: every device is signed out at once, and the short-lived `session_data` cookie is gone.
+- E2E assertions wait up to 15 s (was 5 s) so a page's first compile on a slow machine doesn't fail the run; no assertion changed.
+
+**Added**
+
+- `config/business.json`: one source for operator, contact, Grievance Officer and promises. Website via `lib/business.ts`; app via generated `mobile/lib/core/business.dart` (`scripts/sync-business-details.mjs`, `--check` in tests).
+- Policy pages on a shared layout: Privacy Policy (operator, Grievance Officer, providers, retention, rights, children, changes), Terms & Conditions (eligibility 18+, acceptable use, liability, Jaipur courts), new Refund & Cancellation, Shipping & Delivery and Cookie Policy pages, Contact (email, phone, address, Grievance Officer, sales email), Delete account (web, app and email routes, no app needed).
+- Footer links to every policy plus phone and address; sitemap lists the new pages; web app manifest.
+- Sign-in consent ("18 or older", Terms, Privacy) on `/login`, `/signup` and the app's sign-in screen.
+- App Settings: Help & Support (email, call) and Legal (Privacy Policy, Terms); Android `DIAL` intent query for "Call support".
+
+**Docs**
+
+- New: BUG_REPORT, QA_TEST_REPORT, PRODUCTION_READINESS, PROJECT_OVERVIEW. Renamed to the requested names: PROJECT_ARCHITECTURE → ARCHITECTURE (the old MVP plan → MVP_PLAN), UI_UX_REVIEW → UI_UX_AUDIT, PERFORMANCE_AUDIT → PERFORMANCE_REPORT (now with live measurements), play-store-launch → RELEASE (permissions, icons, build steps, policy URLs, closed-testing rule). Updated SECURITY_AUDIT, API_DOCUMENTATION, DATABASE_DOCUMENTATION, KNOWN_ISSUES, DEVELOPMENT_GUIDE, PROJECT_STRUCTURE, NEON_SETUP.
+
+**Not changed (needs the owner):** Vercel function region (BR-10, measured `iad1` vs a Singapore database), Neon cold starts (BR-13), credential rotation.
+
+**Verification:** type check and production build pass; unit 124/124, integration 25/25 (including 6 concurrency and 5 account-deletion tests), e2e 49/49, QR scan 19/19, Flutter analyzer clean, Flutter 271/271. Bugs BR-02, BR-03, BR-04, BR-07 and BR-14 were reproduced by a failing test first. Details, and what was not verified: [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
+
+---
+
 ## 2026-12-23 — App: vehicle-first Home (redesign, second pass)
 
 App only (`mobile/`); the API, sign-in, routing and business logic are unchanged. No new packages. The first pass kept Home's old structure (a navy header with stat tiles, then buttons and lists), so on a phone it looked much like before. This pass changes the layout, in the direction the owner chose ("vehicle first").

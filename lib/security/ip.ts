@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 /**
  * Client IP for rate limiting and audit hashing.
  *
- * Never log or store the raw IP (per ARCHITECTURE.md) — callers hash it.
+ * Never log or store the raw IP (per docs/ARCHITECTURE.md) — callers hash it.
  *
  * Header trust (S-02): the leftmost X-Forwarded-For entry is whatever the
  * client sent, so it is never used. Instead:

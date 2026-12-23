@@ -39,23 +39,26 @@ Core product rule (from the root README): *vehicle → private contact profile �
 
 | Document | Contents |
 |---|---|
-| [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) | Frontend, backend, database, auth and integration architecture |
+| [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) | What OwnerPing is, who uses it, where everything lives, current status |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture map: routes, APIs, auth and roles, data, integrations, env vars |
 | [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) | Directory and file responsibilities |
 | [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Every HTTP endpoint and server action, with assessment |
 | [DATABASE_DOCUMENTATION.md](DATABASE_DOCUMENTATION.md) | Schema, relationships, indexes, migrations, important queries |
 | [SECURITY_AUDIT.md](SECURITY_AUDIT.md) | Security findings by severity, with remediation |
-| [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md) | Performance bottlenecks and optimizations |
-| [UI_UX_REVIEW.md](UI_UX_REVIEW.md) | Screen-by-screen UI/UX review |
+| [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) | Performance bottlenecks and optimizations |
+| [UI_UX_AUDIT.md](UI_UX_AUDIT.md) | Screen-by-screen UI/UX review |
 | [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md) | Master prioritized issue list (P0–P3) with status |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Confirmed bugs, limitations, technical debt |
 | [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | Setup, env vars, commands, workflow |
 | [CHANGELOG.md](CHANGELOG.md) | Record of implemented changes |
+| [BUG_REPORT.md](BUG_REPORT.md) | 2026-12-24 audit findings: file, cause, severity, fix, reproduced |
+| [QA_TEST_REPORT.md](QA_TEST_REPORT.md) | What was tested, how, and the results (and what was not run) |
+| [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | Go-live checklist: env vars, migrations, backups, health, monitoring, rollback, blockers |
+| [RELEASE.md](RELEASE.md) | Android build and signing, Google Play listing, Data safety answers, closed testing |
+| [NEON_SETUP.md](NEON_SETUP.md) | Neon database and storage setup (no real values) |
+| [MVP_PLAN.md](MVP_PLAN.md) | The original MVP plan (historical) |
 
-Pre-existing documents (kept, not rewritten):
-
-- [ARCHITECTURE.md](ARCHITECTURE.md): the original MVP design record, now marked historical at the top. Parts are outdated (for example, it says "no Redis" and lists a `phone` column). Where it disagrees with the code, `PROJECT_ARCHITECTURE.md` describes the current implementation.
-- [NEON_SETUP.md](NEON_SETUP.md): Neon setup notes. **Differs from the root `NEON_SETUP.md`**; see A-04 in the roadmap.
-- [play-store-launch.md](play-store-launch.md): mobile store launch checklist.
+Business and legal details (operator, contact, Grievance Officer, promises such as reply times) live in one file, [`config/business.json`](../config/business.json), used by the website and the app.
 
 ## How this audit was performed
 

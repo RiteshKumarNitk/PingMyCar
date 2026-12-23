@@ -1,6 +1,6 @@
 # Security Audit
 
-Baseline: commit `2776ba8`, 2026-12-21. The audit is a source review plus `pnpm audit --prod`. No penetration testing or live exploitation was performed. No credentials or secrets appear in this report.
+Baseline: commit `2776ba8`, 2026-12-21, updated by the 2026-12-24 audit (S-15 to S-18, see [BUG_REPORT.md](BUG_REPORT.md)). The audit is a source review plus `pnpm audit --prod`. No penetration testing or live exploitation was performed. No credentials or secrets appear in this report.
 
 Severity uses the requested scale (Critical / High / Medium / Low). Each finding links to a roadmap ID in [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md).
 
@@ -22,8 +22,12 @@ Severity uses the requested scale (Critical / High / Medium / Low). Each finding
 | S-12 | Low | Custom API routes rely only on SameSite cookies for CSRF | Completed (unit-tested) |
 | S-13 | Low | Staff password sign-in brute-force protection is per instance | In Progress: sign-in limited to 5/min; shared limiter storage and staff 2FA Deferred |
 | S-14 | Low | Expired guest sessions are never purged | Completed: traffic-triggered cleanup, no scheduler (`lib/maintenance/cleanup.ts`) |
+| S-15 | **Critical** | Production database password and storage keys committed to the public repository (BR-01) | In Progress: removed from the repo 2026-12-24; **rotation pending (owner)** |
+| S-16 | Medium | Revoked sessions stayed valid in other browsers for up to 5 minutes (cookie cache, BR-07) | Completed: cookie cache off; integration-tested |
+| S-17 | Medium | Upload-URL endpoint unlimited and open to suspended owners (BR-06) | In Progress: rate limit + suspension check; size cap impossible with pre-signed PUT, removal recommended |
+| S-18 | Low | Check-then-act races: duplicate reports, admin QR hold overwrite (BR-02, BR-05) | Completed: advisory lock / conditional update; integration-tested |
 
-Checked with **no finding**: SQL injection (all queries go through Prisma; the single `$executeRaw` is a parameterized tagged template), stored XSS (React escapes text; every `dangerouslySetInnerHTML` renders server-generated SVG or JSON-LD, and user-controlled vehicle names are XML-escaped in `lib/qr/a4Sheet.ts` and `print-sheet.ts`), IDOR on owner APIs (every lookup is scoped by `ownerId`), privilege escalation in RBAC (the role is read from the DB per request, role changes are SUPER_ADMIN only, and the last admin is protected), storage key traversal (`/api/storage/read` enforces the caller's prefix), secrets committed to git (`.env*` ignored; `.env.example` has empty secret values), CORS (no permissive CORS headers are set anywhere).
+Checked with **no finding**: SQL injection (all queries go through Prisma; the single `$executeRaw` is a parameterized tagged template), stored XSS (React escapes text; every `dangerouslySetInnerHTML` renders server-generated SVG or JSON-LD, and user-controlled vehicle names are XML-escaped in `lib/qr/a4Sheet.ts` and `print-sheet.ts`), IDOR on owner APIs (every lookup is scoped by `ownerId`), privilege escalation in RBAC (the role is read from the DB per request, role changes are SUPER_ADMIN only, and the last admin is protected), storage key traversal (`/api/storage/read` enforces the caller's prefix), secrets committed to git (**wrong in the 2026-12-21 audit**: `.env*` is ignored and `.env.example` is clean, but `NEON_SETUP.md` held real production credentials; see S-15), CORS (no permissive CORS headers are set anywhere).
 
 ---
 
@@ -177,6 +181,67 @@ Guest rows are deleted only when an expired token is presented. Combined with S-
 **Remediation:** a periodic `DELETE FROM "Verification" WHERE identifier LIKE 'guest-session:%' AND "expiresAt" < now()` (cron or opportunistic on create).
 
 ---
+
+## S-15 — Production credentials in the public repository (Critical)
+
+`NEON_SETUP.md` and `docs/NEON_SETUP.md` (commit `eaf8e46`, 2026-09-23) held a
+Postgres connection string with the production owner role's password, the Neon
+project and endpoint identifiers, and a storage access key pair. The repository
+is public. A comparison script (values never printed) confirmed on 2026-12-24
+that the password still works for production. The 2026-12-21 history check
+missed it because it looked only for `.env` files.
+
+Done: both files replaced by a placeholder-only `docs/NEON_SETUP.md`; whole
+history scanned with value-free scripts. No other real secret was found
+(local Docker and CI database URLs use throwaway local passwords; the keystore
+and `key.properties` were never committed).
+
+**Owner actions (in this order; Neon and Vercel menu names may differ slightly):**
+
+1. Neon console → project → branch `production` → Roles → `neondb_owner` →
+   Reset password. Then Vercel → Settings → Environment Variables → update
+   `DATABASE_URL` (and any other variable that holds the old URL) → Redeploy.
+   Check `https://ping-my-car.vercel.app/api/health?deep=1` returns 200.
+2. In the Neon console, open the project's object storage settings and create
+   new access keys (menu names may differ slightly); update
+   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in Vercel; redeploy; then
+   delete the old keys.
+3. Update your local `.env` with the new values.
+4. Optional, after rotation: remove the old values from git history
+   (`git filter-repo`, then force-push). Not required once the values are dead.
+
+Until step 1 is done, anyone can read and change the production database.
+
+## S-16 — Session revocation delay (Medium)
+
+Better Auth's cookie cache let a browser trust a signed session copy for 5
+minutes. Deleting the account (or any session revocation) therefore didn't
+sign other browsers out at once; with an open report the anonymized account
+could still read the kept conversation. Cache disabled in `lib/auth/index.ts`;
+`tests/integration/account-deletion.spec.ts` proves web and app sessions get
+`401` immediately. Bearer (app) sessions were never cached.
+
+## S-17 — Upload-URL endpoint (Medium)
+
+`POST /api/storage/presign` has no client in the web or the app. It now
+refuses suspended owners and allows 30 URLs per owner per hour. A pre-signed
+PUT can't cap the object size; if no client will use the endpoint, delete it
+(KNOWN_ISSUES).
+
+## S-18 — Check-then-act races (Low)
+
+Report filing now runs under a transaction-scoped advisory lock per
+conversation; owner QR activation includes the admin-hold condition in the
+update itself; vehicle and conversation deletes are conditional. Tests:
+`tests/integration/concurrency.spec.ts`.
+
+## Account deletion and "password confirmation"
+
+Owners sign in only with Google, so there is no password to re-enter. Both
+clients require two explicit steps ("I understand" plus a final confirmation)
+and block double submits; the server derives the account from the session
+only and refuses cross-site requests. A stronger step-up (sign in with Google
+again before deleting) is a possible follow-up.
 
 ## Positive controls observed
 

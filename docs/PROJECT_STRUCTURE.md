@@ -82,11 +82,16 @@ PingMyCar-1/
 │   ├── scan/                 Sticker scannability (jsQR)
 │   └── helpers/              auth (test sessions via Better Auth test-utils), db guards
 ├── .github/workflows/ci.yml  CI: install, typecheck, unit tests, migrations on Postgres, build, audit
+├── config/business.json      Business and legal details (operator, contact, Grievance Officer,
+│                             promises). Read by lib/business.ts; copied into the app by
+│                             scripts/sync-business-details.mjs
+├── scripts/generate-icons.mjs  Builds every Android, iOS, Play and web icon from mobile/assets/icon.png
+├── scripts/sync-business-details.mjs  Writes mobile/lib/core/business.dart (--check verifies it)
 ├── scripts/test-owner-api.mjs  Manual end-to-end script for the mobile API flow (not wired to npm)
 ├── scripts/sticker-hindi/    Noto Sans Devanagari (OFL) + generate.mjs: writes the pre-shaped Hindi
 │                             sticker outlines (lib/qr/hindi-glyphs.ts, mobile/…/hindi_glyphs.dart)
 ├── mobile/                   Flutter owner app (Android/iOS/web/desktop scaffolds)
-│   ├── lib/core/             ApiClient, token store, API errors
+│   ├── lib/core/             ApiClient, token store, API errors, business.dart (generated)
 │   ├── lib/repositories/     The only HTTP consumer of the web API
 │   ├── lib/services/         FCM, Google sign-in, sign-out, account deletion
 │   ├── lib/ui/               Screens, components, theme tokens, router
@@ -98,7 +103,6 @@ PingMyCar-1/
 ├── replace_brand.js          One-off rebrand script (now a no-op — A-05)
 ├── playwright*.config.ts     Test suite configs
 ├── components.json           shadcn config
-├── NEON_SETUP.md             Neon notes (diverged from docs/NEON_SETUP.md)
 └── docs/                     This documentation
 ```
 

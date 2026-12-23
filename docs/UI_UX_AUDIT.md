@@ -1,4 +1,40 @@
-# UI / UX Review
+# UI / UX audit
+
+## 2026-12-24 pass (rendered in a headless browser)
+
+**Method:** the new and changed screens were rendered in headless Chromium at
+320, 360, 768 and 1280 px wide (`tests/e2e/legal.spec.ts`, screenshots with
+`PMC_WEB_SHOTS=<dir>`), and the app screens in Flutter widget tests at
+320 to 600 dp, dark mode and 200 % text (`mobile/test/ui_layout_test.dart`).
+
+| Screen | Change | Why |
+|---|---|---|
+| Policy pages (privacy, terms, refund, shipping, cookies, delete account) | One shared layout: title, effective date, short sections, plain language, a "More policies" box linking the others | Consistent, readable on phones; every page answers one question |
+| Contact | Four cards: email (reply time), call, postal address, Grievance Officer; sales email below | Was email only; Play and Indian rules expect phone, address and a grievance contact |
+| Footer | "Legal" column with every policy, "Support" column with email, phone, Grievance Officer link and address; operator named in the bottom line | Required links reachable from every page |
+| Web sign-in / sign-up | "By continuing, you confirm you are 18 or older and agree to the Terms & Conditions and Privacy Policy" | A first Google sign-in creates the account, so consent belongs there |
+| App sign-in | Same consent line; links are real 48 dp buttons that open the website | Screen-reader friendly and big enough to tap |
+| App Settings | New "Help & Support" (Email support with reply time, Call support) and "Legal" (Privacy Policy, Terms & Conditions, developer) groups; footer names the operator | Store requirement; users can reach a human |
+| App icon | No white frame; adaptive icon with a themed (monochrome) layer | Looks native on every launcher, including Android 13+ themed icons |
+
+**Checked:** no sideways scrolling on the home, sign-in, sign-up and policy
+pages at 320, 360, 768 and 1280 px (the cookie table scrolls inside its own
+box); focus rings visible on the contact buttons; the app's 128 layout cases
+still pass, including the sign-in screen at 320 dp with 200 % text.
+
+**Found and fixed while checking (BR-14):** at 320 px the marketing header's
+logo, "Get Your Free QR" button and menu button did not fit, so every
+marketing page scrolled sideways by 6 px. Below 360 px the button now reads
+"Get Free QR". On local and test setups without Google sign-in, the
+configuration notice on `/login` and `/signup` was 12 px too wide; its long
+variable name now wraps.
+
+**Not done in this pass:** a full visual re-review of the dashboard and admin
+screens (last reviewed 2026-12-21/23, below); manual testing on real phones.
+
+---
+
+# Earlier review (2026-12-21)
 
 **Method:** a code review of pages, components and design tokens at commit `2776ba8`. The app was **not** run in a browser for this review. Responsive behaviour is inferred from Tailwind classes, and contrast from token values. Every recommendation should be confirmed visually (mobile 375 px, tablet 768 px, desktop 1280 px) before implementation.
 

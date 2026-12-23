@@ -1,256 +1,195 @@
-# OwnerPing — MVP Architecture
+# Architecture
 
-> **Historical document.** This is the original MVP plan. Parts of it (for
-> example phone-OTP sign-in) no longer match the code. For the current system
-> see [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) and the rest of
-> [docs/README.md](README.md).
+Updated 2026-12-24 (see "Changes in the 2026-12-24 audit" at the end). For a
+short, non-technical summary see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).
 
-A privacy-first **vehicle contact profile**. The QR sticker is only the physical entry point. The product is owner-controlled public information + anonymous messaging.
+Describes the implementation as of commit `2776ba8`, updated for the 2026-12-21 implementation pass (branch `audit/improvements-2026-12`). Issue IDs (e.g. `S-02`) refer to [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md).
 
-This document is the source of truth for Phases 1–14. Flutter (Phase 15) is out of scope until the web MVP is stable.
+## 1. System overview
 
----
+```text
+                    ┌────────────────────────── Next.js 15 app (single deployable) ───────────────────────────┐
+ Visitor browser ──►│ /v/<publicToken>  /c/<visitorToken>        → /api/public/*  (no auth, IP rate-limited)    │
+ Owner browser ────►│ /dashboard/*  (RSC + client components)    → /api/*         (Better Auth cookie)          │
+ Flutter app ──────►│                                             → /api/*         (Bearer session token)        │
+ Guest/reviewer ───►│                                             → /api/guest/*   (Bearer guest_ token, demo)   │
+ Staff browser ────►│ /admin/*  (RSC + server actions)            → lib/admin/actions.ts (RBAC + audit)         │
+                    │ /api/auth/*  (Better Auth handler)                                                         │
+                    └───────┬───────────────┬──────────────┬──────────────┬───────────────┬────────────────────┘
+                            │               │              │              │               │
+                      PostgreSQL       Upstash Redis    Resend       Web Push (VAPID)   Firebase FCM
+                      (Prisma)         (rate limit,     (email)      browser push       mobile push
+                                        optional)                    services
+                            │
+                      S3-compatible object storage (Neon) — private bucket `userprofile`
+```
 
-## Conflicts and missing decisions (resolved)
+There is one Next.js application. It serves the marketing site, auth, owner dashboard, admin console, public visitor pages and the JSON API. There is no separate backend service, queue or worker. All side effects (notifications, analytics) run inline in the request.
 
-| Topic | Tension | Decision |
+Deployment targets found in the code:
+
+- **Docker**: `Dockerfile` builds a `standalone` image when `DOCKER_BUILD=1`. `docker-compose.yml` runs `postgres`, a one-shot `migrate`, `web`, and optionally `nginx` (profile `prod`, HTTP only, with TLS expected upstream).
+- **Vercel**: implied by `VERCEL_*` handling in `lib/auth/index.ts` and `lib/security/rate-limit.ts`. There is no `vercel.json`.
+- **Neon**: `neon.ts` declares auth, a private `userprofile` bucket, and a placeholder function `hello.ts`.
+
+## 2. Frontend architecture
+
+| Concern | Implementation |
+|---|---|
+| Routing | App Router route groups: `(marketing)`, `(auth)`, plus `dashboard/`, `admin/`, `print/`, `v/`, `vehicle/`, `c/` |
+| Rendering | Mostly React Server Components that query Prisma directly. Client components handle forms, polling, modals and navigation state |
+| Data fetching | Server pages call Prisma directly (not the API). Client components call `/api/*` with `fetch` and then `router.refresh()` |
+| State management | No global store. Local `useState` plus server re-render (`router.refresh()`). One-shot `sessionStorage` flag for the "message sent" banner |
+| Real-time | Polling only. The visitor page polls `GET /api/public/conversations/:token` every 10 s. The owner thread calls `router.refresh()` on an interval and pauses when the tab is hidden |
+| Design system | Tokens in `app/globals.css` (oklch colors, navy and electric-blue brand, semantic success/warning/danger/comm). shadcn primitives in `components/ui/`. Shared states in `components/shared/` (`EmptyState`, `ErrorState`, `ConfirmModal`, `PageHeader`, `StatCard`) |
+| Error vocabulary | `lib/ui/errors.ts` maps status → user-facing copy (`friendlyError`) |
+| Service worker | `public/sw.js` handles web-push display and click-through |
+
+## 3. Backend architecture
+
+### 3.1 Layers
+
+```text
+app/api/**/route.ts          HTTP handlers (auth check → validate → Prisma → respond)
+app/**/page.tsx (RSC)        Server-rendered pages querying Prisma directly
+lib/admin/actions.ts         "use server" admin mutations (guard → mutate → audit → revalidate)
+lib/*                        Domain helpers: auth, security, validation, notifications, qr, storage, guest, account
+lib/db                       Prisma client singleton
+```
+
+There is no service or repository layer. Route handlers and pages call Prisma directly, so ownership filters (`vehicle: { ownerId }`) appear in every handler. A thin shared layer in `lib/api/http.ts` handles the session/CSRF guard, body parsing and the error shape (A-01). Small domain helpers live in `lib/reports.ts`, `lib/vehicles/` and `lib/conversations/`.
+
+### 3.2 Authentication
+
+- **Better Auth** (`lib/auth/index.ts`) with the Prisma adapter. Sessions last 30 days. There is **no cookie cache** (since 2026-12-24, BR-07): every request checks the session row, so deleting an account or a session signs that browser or phone out at once.
+- **Owners**: Google OAuth only. Email+password is enabled **for sign-in only** (`disableSignUp: true`) so pre-provisioned staff can use `/login/staff`.
+- **Mobile**: the `bearer()` plugin. The app receives the session token in `set-auth-token` and sends `Authorization: Bearer <token>`. It uses the same `Session` table.
+- **Guests**: a separate mechanism (`lib/guest/session.ts`). A `guest_`-prefixed random token is stored as a SHA-256 hash in the `Verification` table with a 24 h expiry. `getSession()` never recognises it, so it only unlocks `/api/guest/*`.
+- **Visitors**: no identity. A conversation is addressed by a 256-bit random `visitorToken`. Only its SHA-256 (`Conversation.visitorTokenHash`) is stored.
+- `lib/auth/session.ts`: `getSession()` returns the session or null (used by APIs). `requireSession()` redirects to `/login` (used by pages).
+- Post-login routing (`lib/onboarding.ts → postLoginPath`): staff → `/admin`, no real name or no vehicle → `/onboarding`, otherwise → `/dashboard`.
+
+### 3.3 Authorization
+
+| Subject | Rule | Where |
 |---|---|---|
-| Auth | Owners need an account; visitors must not. | **Better Auth**, owners are **Google-only** ("Continue with Google"). No phone/OTP, email OTP, magic link, or public email/password sign-up. Visitors (guests) use the public QR + visitor-token flow with no account. Email stays on `User` for alerts and is **never public**. |
-| Product name | Repo is OwnerPing; landing currently says CarPing. | **OwnerPing** is the product name. Unify marketing copy in Phase 2. |
-| Public IDs | Spec forbids database IDs in public URLs. Dashboard uses `/dashboard/messages/[id]`. | Public: `/v/[publicToken]`, `/c/[visitorToken]`. Owner dashboard IDs are session-gated UUIDs, never given to visitors. |
-| Visitor token storage | Spec lists `visitorToken` on Conversation. Storing raw tokens in Postgres leaks conversation URLs if the DB is dumped. | Store **SHA-256 hash only** (`visitorTokenHash`). Raw token is shown once to the visitor. |
-| Rate limiting | Spec wants limits without Redis. | In-process limiter (single Node instance). Configurable via env. Revisit Redis only if we run multiple app instances. |
-| Photos | Spec allows Cloudinary later. | `photoUrl` string on Vehicle / User. No Cloudinary in MVP. Optional local/remote URL later. |
-| Call / WhatsApp | Contact settings include them, but they must stay off and unimplemented. | Boolean flags on `VehicleProfile`, default **false**. No telephony, no WhatsApp API. |
-| Emergency | Category vs emergency service. | `URGENT` / emergency alert is a **message reason**, plus a visible disclaimer to use local emergency numbers. No SOS routing. |
-| Encryption at rest | Older notes mentioned encrypting registration numbers. Spec does not require it. | Do **not** encrypt in MVP. Never return registration unless `showRegistrationNumber` is true. |
-| Existing landing | Repo already has marketing UI (Phase 2 content). | Keep it in `app/(marketing)` as-is. Do not expand it until Phase 2 is approved. |
-| FCM | In the stack, Flutter is later. | `Device` table now. Web push / FCM send in Phase 12. Flutter consumes the same APIs later. |
+| Owner resources | Every query filters by `ownerId = session.user.id` (directly or via `vehicle.ownerId`). A foreign ID returns 404 | Each route handler |
+| Suspended owners | `suspendedOwnerGuard()` returns 403 on vehicle CRUD, profile update and reply. It is not applied to block, report, devices or read | `lib/admin/guards.ts` |
+| Admin RBAC | 7 roles (`USER < SUPPORT < MODERATOR < OPERATIONS < ANALYST < ADMIN < SUPER_ADMIN`) and 21 permissions. The role is re-read from the DB on every check. `SUPER_ADMIN` holds every permission | `lib/admin/permissions.ts`, `lib/admin/auth.ts` |
+| Admin pages | The layout requires `ANALYTICS_READ`. Each page re-guards with its own permission | `app/admin/**` |
+| Admin mutations | Server actions call `guard(permission)`, then mutate, then write an audit row | `lib/admin/actions.ts` |
+| Super-admin bootstrap | A Google-verified account whose email equals `INITIAL_SUPER_ADMIN_EMAIL` is elevated once, with an audit row | `lib/admin/bootstrap.ts` |
 
----
+### 3.4 Request flows
 
-## 1. Final architecture
+**Visitor sends first message:** `POST /api/public/messages`
 
-One Next.js 15 App Router application. One PostgreSQL database. Prisma. pnpm.
+1. Rate limit per hashed IP (`RATE_LIMIT_VISITOR_PER_MINUTE`, default 5/min), then per vehicle (`RATE_LIMIT_VEHICLE_PER_HOUR`, default 30/h).
+2. Zod validation (`publicToken`, `reason`, `body` ≤ `MESSAGE_MAX_CHARS`).
+3. Vehicle lookup by `publicToken`. Checks `qrActive`, owner not suspended, `allowMessages`, and that the reason is enabled.
+4. Create `Conversation` (expires in 30 days) and its first `Message` in one nested write.
+5. `after(() => notifyOwner())`: web push, FCM and email in parallel via `Promise.allSettled`, **after** the response is sent (PF-04).
+6. Return `{ visitorToken }`. The client navigates to `/c/<visitorToken>`.
 
-```text
-Internet
-   │
-   ▼
-Nginx (TLS / reverse proxy in production)
-   │
-   ▼
-Next.js (website + API routes)
-   │
-   ├── Marketing, auth, dashboard (owners, browser)
-   ├── Public profile  /v/[publicToken]  (visitors, no account)
-   ├── Conversation    /c/[visitorToken] (visitors, no account)
-   └── Prisma ──► PostgreSQL
-```
+**Owner replies:** `POST /api/conversations/:id/reply`. Session + origin check → suspension guard → ownership → open and not expired → one nested write (message + `updatedAt`). The visitor is not notified; they see the reply on their next poll.
 
-Future Flutter owner app talks to the same `/api/*` routes. Visitors never need an app.
+**Public page view:** `/v/<publicToken>` → `PublicVehicleScreen`. Demo tokens render static data. Otherwise: vehicle + profile + owner → inactive screen, or `buildPublicVehicleView()` (the privacy boundary). A fire-and-forget `scanCount++` runs, plus a per-variant JSONB increment when `?s=<variant>` is present. Bots, link previews and the owner's own visits are not counted (B-07).
 
-**Not used in MVP:** NestJS, Redis, queues, Kafka, Kubernetes, GraphQL, WebSockets, separate notification/media services.
+### 3.5 Notifications
 
----
+`lib/notifications/index.ts → notifyOwner()` fans out to:
 
-## 2. Database ER diagram
+- `push.ts`: web push to `Device` rows with `platform=WEB`. The subscription JSON is stored in `fcmToken`. Rows are pruned on 404/410.
+- `fcm.ts`: FCM HTTP v1 via `firebase-admin` to `ANDROID`/`IOS` rows. The lock-screen text is privacy-safe. Dead tokens are pruned.
+- `email.ts`: Resend. Without `RESEND_API_KEY`, development logs the email and production logs only that it was skipped (S-08). Web push uses the short, privacy-safe `pushBody`.
 
-```text
-User 1──* Vehicle 1──1 VehicleProfile
-  │            │
-  │            └──* Conversation 1──* Message
-  └──* Device
+Failures never fail the visitor's request.
 
-Better Auth (same DB): Session, Account, Verification
-```
+### 3.6 Storage
 
-```text
-User
-  id PK
-  name, email, emailVerified, image
-  phone? UNIQUE
-  preferredName?
-  createdAt, updatedAt
+`lib/storage/s3.ts` is a singleton S3 client and a no-op when `AWS_*` is unset. It mints pre-signed PUT URLs (5 min; at most 30 per owner per hour, never for suspended owners) and GET URLs (60 s) under `userprofile/<userId>/…`. No web or app screen uploads through it today. Account deletion removes that prefix. The sticker-asset route also writes inside it (B-04 fixed).
 
-Vehicle
-  id PK
-  ownerId FK User
-  type?
-  name
-  registrationNumber?     -- private unless profile flag
-  photoUrl?
-  publicToken UNIQUE      -- QR payload only
-  qrActive
-  createdAt, updatedAt
+### 3.7 Rate limiting
 
-VehicleProfile
-  id PK
-  vehicleId UNIQUE FK
-  showVehicleName / Type / Photo / RegistrationNumber
-  showOwnerName / OwnerPhoto / PreferredName
-  allowMessages, allowParkingAlerts, allowVehicleIssues,
-  allowDamageReports, allowEmergencyAlerts
-  allowCallRequest, allowWhatsApp          -- stored, unused
+`lib/security/rate-limit.ts` uses a fixed-window counter in Upstash Redis (pipeline `INCR`, `PEXPIRE NX`, `PTTL`, 1.5 s timeout). It falls back to a per-process `Map` and reports `degraded: true`. IP keys are a SHA-256 of the client IP from `lib/security/ip.ts`: `x-vercel-forwarded-for` on Vercel, otherwise the X-Forwarded-For entry `TRUSTED_PROXY_HOPS` from the right (S-02). Public posting is also keyed per vehicle and per conversation, which a client can't rotate.
 
-Conversation
-  id PK
-  vehicleId FK
-  visitorTokenHash UNIQUE
-  reason (first contact)
-  status OPEN | CLOSED | BLOCKED
-  expiresAt
-  createdAt, updatedAt
+### 3.8 Background work
 
-Message
-  id PK
-  conversationId FK
-  senderType VISITOR | OWNER
-  reason?
-  body
-  createdAt
+`after()` (from `next/server`) runs owner notifications and expired-data cleanup after the response. There is no cron: `scheduleCleanup()` (`lib/maintenance/cleanup.ts`) is called from the dashboard and guest-session creation and runs at most once every 6 hours per server instance.
 
-Device
-  id PK
-  userId FK
-  fcmToken
-  platform WEB | ANDROID | IOS
-  createdAt
-```
+### 3.8 Logging and audit
 
-**Later (Phase 13+), not now:** Report, BlockedConversation, AuditLog, Subscription.
+- Logs use `console.*` only. There is no structured logger, log levels or request IDs, except inside audit rows.
+- `AuditLog` (`lib/admin/audit.ts`): best-effort writes, a metadata key allowlist, IP stored as SHA-256, user agent truncated to 300 characters, and a per-write `requestId` (random, not correlated with any log line).
 
----
+## 4. Database
 
-## 3. Prisma schema
-
-Canonical file: `prisma/schema.prisma`.
-
-Defaults that encode product privacy:
-
-- Vehicle fields the owner typically wants on a sticker: name/type/photo **visible**.
-- Registration number **hidden**.
-- All owner identity fields **hidden**.
-- Anonymous messages and standard alerts **on**.
-- Call request and WhatsApp **off**.
-
----
-
-## 4. User flows
-
-### Owner (web)
+PostgreSQL via Prisma, with 11 models and 10 migrations. See [DATABASE_DOCUMENTATION.md](DATABASE_DOCUMENTATION.md).
 
 ```text
-Landing → Get Your QR → Continue with Google
-  → Add vehicle → Contact profile + live preview
-  → Activate QR → Download / print
-  → Dashboard inbox → Reply (no visitor identity)
+User 1─* Session, Account, Device, Notification, Vehicle, AuditLog(actor), Report(assignee)
+Vehicle 1─1 VehicleProfile
+Vehicle 1─* Conversation 1─* Message
+                          1─* Report
+Verification (Better Auth tokens + guest sessions)
 ```
 
-### Visitor (browser only)
+## 5. Integrations
 
-```text
-Sticker → camera → /v/[publicToken]
-  → only owner-approved fields
-  → tap reason → optional message → Send
-  → /c/[visitorToken] for follow-up
-```
+| Integration | Purpose | Config | Behaviour when unset |
+|---|---|---|---|
+| Google OAuth | Owner sign-in | `GOOGLE_CLIENT_ID/SECRET` | Button hidden; warns in production |
+| Resend | Email alerts | `RESEND_API_KEY`, `ALERT_EMAIL_FROM` | Logs email to stdout |
+| Web Push | Browser alerts | `VAPID_*`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Skipped |
+| Firebase Admin | Mobile push | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | Skipped |
+| Upstash Redis | Shared rate limit | `UPSTASH_REDIS_REST_*` or `KV_REST_API_*` | Per-instance memory limiter |
+| S3 storage | Uploads / sticker assets | `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | Presign returns 503; sticker SVG streams inline |
 
-No install, no account, no phone/email required from the visitor.
+## 6. Mobile client (consumer of the API)
 
----
+`mobile/` is a Flutter app. `mobile/lib/repositories/repositories.dart` is the single API consumer. Endpoints it uses: `auth/get-session`, `auth/sign-in/social`, `auth/sign-out`, `guest/session`, `guest/*`, `account`, `dashboard/summary`, `vehicles` (+ `:id`, `qr.png`, `sticker-a4` (print screen without a design; the single-design print is built on the device)), `messages`, `conversations/:id` (+ `read`, `report`, `reply`, `block`, DELETE), `devices/mobile`. **Any contract change to these endpoints must stay backward compatible with released app builds.**
 
-## 5. Page structure
+## 7. Architecture assessment
 
-```text
-app/
-  (marketing)/          /                 landing
-  (auth)/               /login /signup    Phase 3
-  dashboard/            /dashboard/*      Phases 4–11
-  v/[publicToken]/      public profile    Phase 8
-  c/[visitorToken]/     visitor thread    Phases 9–10
-  api/                  JSON + auth       throughout
-```
+**Strengths**
 
-Owner dashboard (Phase 4+):
+- Clear privacy boundary (`buildPublicVehicleView`). Visitor tokens are hashed at rest. Mobile push text is privacy-safe.
+- Consistent ownership scoping. Foreign IDs return 404, never 403, so they don't leak existence.
+- Well-designed RBAC: the role is read from the DB on every check, permissions are least-privilege, content access requires a reason and is audited, and there is a last-admin safeguard.
+- Thoughtful degradation: every external integration is optional and non-fatal.
+- Good test coverage of pure logic (96 unit tests), and e2e/integration suites that refuse non-local databases. CI runs typecheck, unit tests, migrations and the build.
 
-```text
-/dashboard
-/dashboard/vehicles
-/dashboard/vehicles/new
-/dashboard/vehicles/[id]
-/dashboard/vehicles/[id]/profile
-/dashboard/messages
-/dashboard/messages/[id]
-/dashboard/settings
-```
+**Weaknesses**
 
----
+- Status codes stay inconsistent for compatibility (e.g. closed conversation → 400); the additive `code` field disambiguates (A-01, A-02).
+- Expired-data cleanup needs some traffic to run (no scheduler), and conversation retention is undecided (D-04).
+- Rate limits still need Upstash in production to be shared across instances (PF-09). The CSP is Report-Only (S-06).
+- Dead or legacy artifacts: phone-login fields, the unused `Notification` table, `keptAt`, unused permissions, stray scripts (A-04, A-05, D-03).
+- The original MVP plan is kept as a historical design document in [MVP_PLAN.md](MVP_PLAN.md).
 
-## 6. API structure
+## 8. Changes in the 2026-12-24 audit
 
-All JSON. Zod validation. No GraphQL.
+| Area | Change |
+|---|---|
+| Business details | One source, [`config/business.json`](../config/business.json): read by `lib/business.ts` (website: policy pages, footer, contact, sign-in consent, sitemap/robots fallback, web manifest) and generated into `mobile/lib/core/business.dart` by `scripts/sync-business-details.mjs` (app: Settings, sign-in consent). Tests fail if the two drift. |
+| Legal pages | `/privacy-policy`, `/terms`, `/refund-policy`, `/shipping-policy`, `/cookie-policy`, `/contact`, `/delete-account`, all on the shared `components/site/LegalPage.tsx`. |
+| Sessions | Cookie cache off (BR-07). Cost: one indexed query per web request. |
+| Races | Report filing serialized per conversation with `pg_advisory_xact_lock`; vehicle and conversation deletes and QR activation are conditional writes (`isRecordNotFound` in `lib/db`). |
+| Icons | `scripts/generate-icons.mjs` builds Android (legacy, adaptive, monochrome), iOS, Play and web icons from `mobile/assets/icon.png`. |
+| Hosting (measured) | Requests enter Vercel at Mumbai (`bom1`), functions run in Washington DC (`iad1`), the database is in Singapore. Moving functions to `sin1` is proposed (BR-10). |
 
-**Public (no session)**
+### Route map (pages)
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/v/:publicToken` | HTML profile (not JSON) |
-| POST | `/api/public/messages` | Start conversation |
-| GET | `/api/public/conversations/:visitorToken` | Thread for that token only |
-| POST | `/api/public/conversations/:visitorToken` | Visitor reply |
-| POST | `/api/public/conversations/:visitorToken/report` | Abuse report (Phase 13) |
+- Public: `/`, `/how-it-works`, `/for-owners`, `/stickers`, `/faq`, `/about`,
+  `/privacy` (explainer), the legal pages above, `/login`, `/signup`,
+  `/login/staff`.
+- Visitor: `/v/[publicToken]` (vehicle page), `/vehicle/[qrCode]` (old alias),
+  `/c/[visitorToken]` (private conversation).
+- Owner (Google session): `/onboarding`, `/dashboard`, `/dashboard/vehicles/*`,
+  `/dashboard/messages/*`, `/dashboard/stickers`, `/dashboard/profile`,
+  `/dashboard/settings`, `/print/[id]`.
+- Staff (role from the database): `/admin/*`.
 
-**Owner (session)**
-
-| Method | Path | Purpose |
-|---|---|---|
-| `*` | `/api/auth/*` | Better Auth |
-| GET/POST | `/api/vehicles` | List / create |
-| GET/PATCH/DELETE | `/api/vehicles/:id` | Manage + QR active/regenerate |
-| GET/PATCH | `/api/vehicles/:id/profile` | Visibility + contact settings |
-| GET | `/api/messages` | Inbox |
-| GET | `/api/conversations/:id` | Owner thread |
-| POST | `/api/conversations/:id/reply` | Owner reply |
-| POST | `/api/conversations/:id/block` | Block |
-| POST | `/api/devices` | Register FCM token (Phase 12) |
-
-Public responses **must not** include `ownerId`, email, phone, user id, or hidden profile fields. Unknown tokens return generic 404.
-
----
-
-## 7. Security model
-
-- Cryptographically random `publicToken` (short Crockford-style alphabet for stickers) and visitor tokens (`base64url` 32 bytes).
-- Visitor access = possession of the conversation token. Tokens are not enumerable.
-- Owner access = Better Auth session cookie (`httpOnly`, `secure` in production, `sameSite=lax`).
-- Authorization: vehicle and conversation rows always scoped to `session.user.id`.
-- Input: Zod; message max length env (`MESSAGE_MAX_CHARS`, default 500).
-- Rate limit (Phase 13, config now): `RATE_LIMIT_VISITOR_PER_MINUTE` default 5, keyed by visitor token or IP hash — **never log raw IPs, tokens, or PII**.
-- HTTPS at Nginx. No secrets in the client except `NEXT_PUBLIC_APP_URL` and optional Turnstile site key later.
-- Deactivate QR: public page shows inactive, cannot start new threads. Existing threads remain until expiry/block.
-- Regenerate QR: new `publicToken`; old sticker URLs 404.
-
----
-
-## 8. Development plan
-
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Next.js, TS, Tailwind, shadcn, pnpm, Prisma, Postgres, Docker, Nginx | **this change** |
-| 2 | Landing page | already drafted — wait for approval to iterate |
-| 3 | Owner authentication (Google-only) | done |
-| 4 | Vehicle management | not started |
-| 5 | Contact profile builder | not started |
-| 6 | Live public preview | not started |
-| 7 | QR generate / download / activate | not started |
-| 8 | Public `/v/[token]` page | not started |
-| 9 | Anonymous visitor session | not started |
-| 10 | Messaging | not started |
-| 11 | Owner inbox + replies | not started |
-| 12 | Email + browser/FCM notifications | not started |
-| 13 | Rate limit, report, block | not started |
-| 14 | Production deploy (Docker + Nginx) | not started |
-| 15 | Flutter owner app | **after** web MVP |
-
-Stop after each major phase and wait for approval.
+API routes are listed in [API_DOCUMENTATION.md](API_DOCUMENTATION.md);
+environment variables in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+There are no payments, webhooks or cron jobs.

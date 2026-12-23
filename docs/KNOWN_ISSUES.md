@@ -4,7 +4,16 @@ Updated 2026-12-23 (production migration applied (B-20), shared colours and type
 
 ## Open bugs
 
-None of the bugs found in the audit remain open in code. Two have caveats:
+From the 2026-12-24 audit ([BUG_REPORT.md](BUG_REPORT.md)), open because they need the owner:
+
+| ID | Summary | What is needed |
+|---|---|---|
+| BR-01 / S-15 | **Production database password and storage keys are in the public git history** (removed from the files, still valid) | Rotate both, update Vercel, redeploy ([SECURITY_AUDIT.md](SECURITY_AUDIT.md) S-15) |
+| BR-10 | Server functions run in the USA (`iad1`), the database in Singapore: about 0.2 s per database round trip | Approve moving the function region to `sin1` |
+| BR-13 | First request after an idle period waits 2 to 3 s for the database to wake up | Neon plan / scale-to-zero setting |
+| BR-06 / S-17 | `POST /api/storage/presign` can't cap upload size and nothing uses it | Decide: delete it, or switch to a POST policy when uploads are built |
+
+None of the bugs found in the 2026-12-21 audit remain open in code. Two have caveats:
 
 | ID | Summary | Remaining caveat |
 |---|---|---|
@@ -51,8 +60,9 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 - **Hindi vehicle names in the A4 PDF.** The sticker's own Hindi lines are fixed outlines, but a vehicle name typed in Hindi still can't be drawn by the PDF's built-in font, so it is left out of the sheet's instruction line (the download no longer fails). Showing arbitrary Hindi names would need a shaping engine on the server.
 - Legacy phone-login code paths remain: `lib/auth/tempEmail.ts` and `User.phoneNumber*` (A-04). The admin users list no longer shows a Phone column.
 - Unused files and permissions; see A-05 (removal needs owner confirmation).
-- Two divergent `NEON_SETUP.md` copies (root and `docs/`).
 - Prisma config in `package.json` is deprecated ahead of Prisma 7 (A-09).
+- `flutter_launcher_icons` is still a dev dependency in `mobile/pubspec.yaml` but no longer configured (icons come from `scripts/generate-icons.mjs`). Remove it at the next `pub get`.
+- Account deletion asks for two explicit confirmations but not a fresh Google sign-in (there is no password to re-enter). A step-up sign-in before deletion is a possible improvement.
 - `GET /api/vehicles` returns full `Vehicle` rows. That's fine for an owner-only route, but trim it carefully because the mobile app reads named fields.
 
 ## Fixed in the 2026-12-21 pass
@@ -88,6 +98,18 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 | ID | Fix | Verification |
 |---|---|---|
 | B-20 | Production outage: the signed-in app showed "Unable to load your dashboard", and the vehicle list and the visitor page `/v/:token` returned 500. The code that reads `Vehicle.qrDisabledByAdminAt` was live, but migration `20261221090000_admin_qr_hold` (one nullable column, one index) had never been applied to production. Applied with `prisma migrate deploy`, with the owner's approval; no rows changed. | Before: `prisma migrate status` listed the migration as not applied, and `/v/<unknown token>` returned 500. After: `migrate status` reports "Database schema is up to date", `/v/<unknown token>` returns 404, `/api/health?deep=1` returns 200, and `/api/vehicles` without a session returns 401 |
+
+## Fixed on 2026-12-24
+
+| ID | Fix | Verification |
+|---|---|---|
+| BR-02 | Simultaneous reports created duplicate open reports; now serialized with an advisory lock | `tests/integration/concurrency.spec.ts`, failing first (two created), then passing |
+| BR-03 / BR-04 | Double-tapped vehicle or conversation delete returned 500; now 404 (409 if a report appeared) | Same spec, failing first (`[200, 500]`), then passing |
+| BR-05 | Admin QR hold is part of the owner's update condition | Same spec (regression; race not reproducible) |
+| BR-07 | Other browsers stayed signed in for up to 5 min after account deletion; cookie cache off | `tests/integration/account-deletion.spec.ts`, failing first (200), then passing |
+| BR-08 / BR-09 | Icons: real PNGs, no white frame, adaptive + monochrome Android icons, Play 512 icon | Generated files checked visually on circle, rounded and themed masks |
+| BR-11 | Setup doc no longer suggests `db push` on production; root duplicate removed | Doc review |
+| BR-12 | Refund, Shipping, Cookie pages; operator and Grievance Officer in the policies; consent text on sign-in; app Help & Support and Legal links | `tests/e2e/legal.spec.ts`, `tests/unit/business-details.spec.ts`, `mobile/test/business_details_test.dart` |
 
 ## Test failures that pre-date this work
 

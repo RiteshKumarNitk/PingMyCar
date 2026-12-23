@@ -253,6 +253,26 @@ Rules:
 
 Tests: `mobile/test/motion_test.dart` and `tests/e2e/motion.spec.ts` (stagger cap and reduced motion).
 
+## Business details, policies and icons
+
+- **Business and legal details** (operator, emails, phone, address, Grievance
+  Officer, reply times, minimum age, notice periods) live only in
+  `config/business.json`. The website reads it through `lib/business.ts`.
+  After editing it, regenerate the app's copy and commit both:
+
+  ```bash
+  node scripts/sync-business-details.mjs          # writes mobile/lib/core/business.dart
+  node scripts/sync-business-details.mjs --check  # what the tests run
+  ```
+
+- **Policy pages** (`app/(marketing)/{privacy-policy,terms,refund-policy,shipping-policy,cookie-policy,contact,delete-account}`)
+  describe what the code does. When a data flow changes (a new provider, a new
+  field, a new retention rule), update the pages in the same change.
+- **Icons:** `node scripts/generate-icons.mjs` rebuilds every Android
+  (legacy, adaptive, monochrome), iOS, Play (`mobile/store/play-icon-512.png`)
+  and web icon from `mobile/assets/icon.png`. Uses the `sharp` that Next.js
+  already installs.
+
 ## Development workflow
 
 1. Branch from `main` (`feature/<topic>` or `fix/<issue-id>`).

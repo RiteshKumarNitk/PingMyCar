@@ -63,10 +63,11 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - **Body (all optional):** `name`, `type`, `registrationNumber`, `color`, `photoUrl` (**https only**, ≤ 2048), `qrActive: boolean`, `regenerateToken: boolean` (rotates `publicToken`, so old stickers return 404).
 - **Clearing (B-02, changed 2026-12):** for `registrationNumber`, `color` and `photoUrl`: omitted → unchanged; `null` or `""` → cleared; text → set. The mobile app already sends `""` to mean "clear", which now works as its code intends. Web sends `null`.
 - **Response 200:** `{ "vehicle": Vehicle }`. Errors: 400, 401, 403, 404.
-- **Admin hold (S-03):** if support deactivated the QR (`qrDisabledByAdminAt` set), `qrActive: true` → `403 {"code":"FORBIDDEN","error":"This QR code was turned off by OwnerPing support and can't be re-activated here. Contact support."}`. `Vehicle` responses include the additive `qrDisabledByAdminAt` field.
+- **Admin hold (S-03):** if support deactivated the QR (`qrDisabledByAdminAt` set), `qrActive: true` → `403 {"code":"FORBIDDEN","error":"This QR code was turned off by OwnerPing support and can't be re-activated here. Contact support."}`. `Vehicle` responses include the additive `qrDisabledByAdminAt` field. Since 2026-12-24 the hold is also part of the update's condition (BR-05), so a hold set during the request still wins with the same 403.
 
 ### `DELETE /api/vehicles/:id` 📱
 - Deletes the vehicle; profile, conversations, messages and reports cascade. **Response 200** `{ "ok": true }`. Errors: 401, 403, 404. Writes audit `VEHICLE_DELETED_BY_OWNER` (D-09).
+- **Double submit (BR-03, 2026-12-24):** a second delete of the same vehicle (double tap, retry) now gets **404** instead of 500. Clients already treat 404 as "gone"; no client change needed.
 
 ### `GET /api/vehicles/:id/profile` 📱
 - **Response 200:** `{ "profile": VehicleProfile }`. Used by the app's "What visitors see" screen since 2026-12-22.
@@ -121,6 +122,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 
 ### `DELETE /api/conversations/:id` 📱
 - Permanently deletes the conversation (messages cascade). **409** while a report is `NEW` or `INVESTIGATING`. Writes audit `CONVERSATION_DELETED_BY_OWNER`.
+- **Double submit (BR-04, 2026-12-24):** the second of two simultaneous deletes gets **404** (was 500); a report filed during the delete still blocks it (**409**).
 
 ### `PATCH /api/conversations/:id/read` 📱
 - Marks unread VISITOR messages as read. **Response 200** `{ ok: true, markedRead: number }`.
@@ -135,7 +137,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 
 ### `POST /api/conversations/:id/report` 📱
 - **Body:** `{ reason?: string(≤500) }`. Rate limited to 10/hour per owner. Creates a `Report` (`NEW`) unless an open (`NEW`/`INVESTIGATING`) report already exists for the conversation.
-- **Response:** **201** `{ ok: true, alreadyReported: false }` when created, **200** `{ ok: true, alreadyReported: true }` for a duplicate (S-11). `alreadyReported` is additive; both are 2xx.
+- **Response:** **201** `{ ok: true, alreadyReported: false }` when created, **200** `{ ok: true, alreadyReported: true }` for a duplicate (S-11). `alreadyReported` is additive; both are 2xx. Since 2026-12-24 simultaneous reports (owner and/or visitor) are serialized, so exactly one is created (BR-02).
 
 ### `GET /api/dashboard/summary` 📱
 - **Response 200:** `{ vehicleCount, activeQrCount, unreadMessageCount, totalMessageCount, recentConversations: [{ id, vehicleId, vehicleName, reason, reasonLabel, status, unread, lastMessageBody, lastMessageAt }] }` (4 most recent).
@@ -162,10 +164,12 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 ### `DELETE /api/account` 📱
 - Deletes the caller's account (see `lib/account/deletion.ts`). Staff accounts get **409**. Open reports keep an anonymized, suspended shell plus the reported conversations. Writes audit `ACCOUNT_DELETED_BY_OWNER` and clears auth cookies (both plain and `__Secure-` names).
 - **Response 200** `{ ok: true }`. 500 on failure, with the session preserved.
+- **Every device is signed out at once** (2026-12-24, BR-07): all session rows are deleted and sessions are no longer cached in cookies, so other browsers and the app get 401 on their next request. Cross-site requests get 403 (CSRF check). Tested in `tests/integration/account-deletion.spec.ts`.
 
 ### `POST /api/storage/presign`
 - **Body:** `{ filename: string(1–200), contentType: image/png|image/jpeg|image/webp }`.
 - **Response 201** `{ uploadUrl, key, expiresIn: 300 }`, with key `userprofile/<userId>/<ts>-<sanitized>`. **503** if storage is not configured.
+- **Since 2026-12-24 (BR-06):** suspended owners get **403** `SUSPENDED`; more than 30 URLs per owner per hour get **429** `RATE_LIMITED`. Additive for well-behaved clients; there are none in this repo.
 - Note: the content type is bound into the signature, but there is **no size limit**. A presigned PUT cannot enforce one; a presigned POST policy could. No client in this repo (web or mobile) calls `/api/storage/presign` or `/api/storage/read`. Photo fields currently take pasted URLs instead (S-05).
 
 ### `GET /api/storage/read?key=…`
@@ -252,7 +256,7 @@ Status after the 2026-12 implementation pass (see [IMPROVEMENT_ROADMAP.md](IMPRO
 | A-02 | Errors were free text only; raw Zod messages reached users | **Done.** Additive `code` + `fieldErrors`; custom messages in every schema | Additive |
 | A-03 | No versioning | Current shapes are v1. Add `/api/v2/...` only for a breaking change | None |
 | B-03 | Default `limit` bug | **Fixed** (`lib/api/pagination.ts`) | None (mobile always sends `limit`) |
-| PF-02/03/04 | Over-fetching and inline notifications | **Fixed.** See PERFORMANCE_AUDIT.md | None |
+| PF-02/03/04 | Over-fetching and inline notifications | **Fixed.** See PERFORMANCE_REPORT.md | None |
 | — | `GET /api/vehicles` returns full rows, including `ownerId` and analytics JSON | Unchanged (owner-only). If trimmed, keep every field the mobile `Vehicle.fromJson` reads | Breaking if fields used by mobile are removed |
 | — | No pagination on `/api/vehicles` | Unchanged; admin pages now paginate (U-03) | Additive when added |
 | S-02 | Rate limiting depended on a spoofable header | **Fixed.** See SECURITY_AUDIT.md | None |

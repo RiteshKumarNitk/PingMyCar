@@ -118,3 +118,13 @@ Workflow: `pnpm db:migrate` (dev, creates migrations) and `pnpm db:deploy` (appl
 | D-09 | Soft delete is not used. Deletions are hard deletes, with audit rows for admin and owner conversation deletes, but **not** for vehicle deletes | Add an audit row for vehicle deletion (`VEHICLE_DELETED_BY_OWNER`) | P3 | Completed: `VEHICLE_DELETED_BY_OWNER` audit row |
 
 **Production data rule:** none of the recommendations above should be applied to a production database except through reviewed Prisma migrations run with `pnpm db:deploy`. The 2026-12 implementation pass added one additive migration (`20261221090000_admin_qr_hold`), verified locally against an embedded Postgres (PGlite): all 11 migrations apply and `prisma migrate diff` against `schema.prisma` is empty. The code that needs it reached production before the migration did, so vehicle queries returned 500 until it was applied there on 2026-12-23 with `prisma migrate deploy`, with the owner's approval (KNOWN_ISSUES B-20). Production `prisma migrate status` now reports the schema up to date. No production rows were changed.
+
+**2026-12-24 audit:** no schema change and no new migration. Two behaviours
+changed at the query level: report filing takes a transaction-scoped advisory
+lock (`pg_advisory_xact_lock(hashtext('report'), hashtext(<conversationId>))`)
+so check-and-insert can't interleave; vehicle and conversation deletes and QR
+activation use conditional `WHERE` clauses (ownership, admin hold, "no open
+report") instead of read-then-write. Sessions are now read from the `Session`
+table on every web request (cookie cache off), one indexed lookup on
+`Session.token` joined with `User`. Existing indexes cover every new filter
+(BUG_REPORT "Checked with no new finding").

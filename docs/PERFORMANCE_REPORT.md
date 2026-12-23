@@ -1,22 +1,67 @@
-# Performance Audit
+# Performance report
+
+## 2026-12-24: measured on the live site
+
+Read-only requests from a client in India to `https://ping-my-car.vercel.app`,
+5 to 6 requests each, time to first byte. No data was changed.
+
+| Request | What it does | Median | Min | Max |
+|---|---|---|---|---|
+| `/` | Static page, served from the Vercel cache (`x-vercel-cache: HIT`) | 0.27 s | 0.10 s | 0.59 s |
+| `/privacy-policy` | Static page | 0.30 s | 0.27 s | 0.56 s |
+| `/api/health` | Function, no database | 0.50 s | 0.32 s | 1.47 s (cold function) |
+| `/api/vehicles` without a session | Function, session check only | 0.45 s | 0.33 s | 0.76 s |
+| `/api/health?deep=1` | Function + one `SELECT 1` | 0.56 s | 0.54 s | 0.80 s |
+| `/v/<unknown token>` | Function + one vehicle lookup (404) | 0.74 s | 0.57 s | 3.44 s (database waking up) |
+
+**What the numbers show**
+
+1. **Region mismatch (BR-10, High).** Every function response carries
+   `x-vercel-id: bom1::iad1::…`: the request enters Vercel in Mumbai but the
+   function runs in Washington DC (`iad1`), while the database is in Singapore.
+   A request with no database work already costs about 0.5 s from India; each
+   database round trip adds roughly 0.2 to 0.25 s on top (iad1 ↔ Singapore).
+   A dashboard load needs 3 to 5 sequential round trips.
+   **Proposed fix (owner approval needed, infrastructure):** Vercel → Settings
+   → Functions → Function Region → Singapore (`sin1`), then redeploy. Expected
+   (NOT VERIFIED until done): database round trips drop to a few
+   milliseconds and India ↔ function latency to about 60 ms, so most API calls
+   should fall well under 0.3 s.
+2. **Cold starts (BR-13).** After an idle period the first deep health check
+   returned 503 (2 s timeout) and the next took 2.2 s: the Neon compute was
+   waking up. A paid Neon plan can keep the production compute awake.
+3. **Session check cost (BR-07).** The session cookie cache is now off for
+   security, so each web request does one more indexed query (session joined
+   with user). In the current region setup that is one more 0.2 to 0.25 s round
+   trip per web request; after the region move it is about 1 to 3 ms. The
+   mobile app is unaffected (bearer tokens never used the cache). Not measured
+   on production yet, because the change is not deployed: re-run the table
+   above after deploying.
+
+**How to re-measure:** `curl -s -o /dev/null -w '%{http_code} %{time_starttransfer}\n' <url>`,
+five times per URL, and read `x-vercel-id` from `curl -D -` to see the
+function region.
+
+## 2026-12-21 audit
+
 
 Baseline: commit `2776ba8`. Findings come from code review and the production build output (`pnpm build`, run with placeholder env). **No load testing or runtime profiling was performed.** Query counts are derived from the code, not from query logs. Items marked *verify* should be confirmed with Prisma query logging (`new PrismaClient({ log: ["query"] })`) before optimizing.
 
-## Build output (2026-12-21)
+### Build output (2026-12-21)
 
 - 53 app routes. Shared first-load JS is **103 kB**.
 - Most dashboard and marketing pages: **184–211 kB** first load.
 - **`/print/[id]`: 189 kB page JS, 395 kB first load.** This is the outlier (PF-07).
 - `/v/[publicToken]` (the visitor's first screen, usually opened on mobile data right after a scan): **199 kB**.
 
-## Build output after the 2026-12 changes
+### Build output after the 2026-12 changes
 
 Same command and placeholder env:
 - Marketing pages (`/`, `/about`, `/faq`, `/for-owners`, `/how-it-works`, `/privacy`, `/privacy-policy`, `/stickers`, `/terms`, `/contact`, `/delete-account`) are now **static** (`○`), at 185 kB first load (+1 kB for the auth island).
 - `/print/[id]`: **2.88 kB page JS, 197 kB first load** (was 189 kB / 395 kB).
 - `/admin/users`, `/admin/stickers`: 185 kB. They now share the Button/Link chunk the other admin list pages already used.
 
-## Findings
+### Findings
 
 | ID | Area | Finding | Recommendation | Expected benefit | Priority | Status (2026-12) |
 |---|---|---|---|---|---|---|
@@ -34,7 +79,7 @@ Same command and placeholder env:
 | PF-12 | Images | No `next/image`. Avatars and vehicle photos are raw `<img>` from arbitrary hosts, without width, height or lazy loading | Add `loading="lazy"`, explicit sizes and `decoding="async"`. If S-05 restricts hosts, `next/image` with `remotePatterns` becomes viable (after the S-01 upgrade) | Better CLS/LCP | P3 | Completed: width/height, lazy, async decoding, `no-referrer` |
 | PF-13 | Background work | None exists. Retention cleanup, guest-session purge and notification retries have nowhere to run | Add a single cron entry point (Vercel Cron or a compose cron container) calling an authenticated `/api/cron/*` route | Enables D-04 and S-14 | P3 | Completed: traffic-triggered cleanup in `lib/maintenance/cleanup.ts` (no scheduler needed; the cron route was removed on 2026-12-22) |
 
-## Things that are already efficient
+### Things that are already efficient
 
 - Unread counts per page use one `groupBy`, not per-row counts (no N+1 in the inbox).
 - Composite indexes match the inbox (`vehicleId, updatedAt`) and unread (`conversationId, senderType, readAt`) access paths.
