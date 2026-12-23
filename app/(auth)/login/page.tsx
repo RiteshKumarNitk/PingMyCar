@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { postLoginPath } from "@/lib/onboarding";
 import { GoogleSignInSection } from "@/components/auth/GoogleSignInSection";
+import { business, legalPaths } from "@/lib/business";
 import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -54,6 +55,18 @@ export default async function LoginPage({
       <div className="mt-7">
         <GoogleSignInSection />
       </div>
+
+      <p className="meta mt-4 leading-relaxed">
+        By continuing, you confirm you are {business.legal.minimumAge} or older and agree to the{" "}
+        <Link href={legalPaths.terms} className="underline underline-offset-4 hover:text-foreground">
+          Terms &amp; Conditions
+        </Link>{" "}
+        and{" "}
+        <Link href={legalPaths.privacy} className="underline underline-offset-4 hover:text-foreground">
+          Privacy Policy
+        </Link>
+        .
+      </p>
 
       <div className="mt-6 flex items-start gap-3 rounded-lg bg-surface-2 px-3.5 py-3">
         <ScanLine className="mt-0.5 size-4 shrink-0 text-comm" aria-hidden />

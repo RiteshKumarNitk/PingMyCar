@@ -80,7 +80,7 @@ export function GoogleSignInSection({ label = "Continue with Google" }: { label?
     return (
       <div className="rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm text-warning">
         Google sign-in isn&apos;t configured on this deployment yet. Set{" "}
-        <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> and the server-side Google
+        <code className="break-all">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> and the server-side Google
         credentials to enable it.
       </div>
     );

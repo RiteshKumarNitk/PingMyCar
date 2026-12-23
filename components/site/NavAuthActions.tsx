@@ -33,7 +33,11 @@ export function NavAuthActions() {
             <Link href="/login">Log In</Link>
           </Button>
           <Button asChild size="sm">
-            <Link href="/signup">Get Your Free QR</Link>
+            {/* Below 360px the full label pushes the menu button off-screen
+                (6px sideways scroll at 320px), so "Your" drops out there. */}
+            <Link href="/signup">
+              Get<span className="max-[359px]:hidden"> Your</span> Free QR
+            </Link>
           </Button>
         </>
       )}

@@ -1,89 +1,129 @@
 import type { Metadata } from "next";
 import { PageCta } from "@/components/site/PageCta";
+import { GrievanceOfficer, LegalPage, LegalSection, OperatorDetails, TextLink } from "@/components/site/LegalPage";
+import { business, legalPaths } from "@/lib/business";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "The terms that apply when you use OwnerPing.",
+  title: "Terms & Conditions",
+  description: "The rules for using OwnerPing: accounts, acceptable use, messages, liability and disputes.",
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="border-b border-border py-8 last:border-b-0">
-      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
-    </div>
-  );
-}
-
 export default function TermsPage() {
+  const { legal, productName } = business;
   return (
     <>
-      <section className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-        <p className="eyebrow">Legal</p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Terms of Service</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: September 2026</p>
+      <LegalPage
+        title="Terms & Conditions"
+        intro={
+          <p>
+            These terms are an agreement between you and {business.operator.name}, who operates {productName}. By
+            using the website or the app you accept them. If you don&apos;t agree, please don&apos;t use{" "}
+            {productName}.
+          </p>
+        }
+      >
+        <LegalSection title="The service">
+          <p>
+            {productName} gives a vehicle a QR code. Anyone who scans it can send the owner a message without seeing the
+            owner&apos;s phone number or email, and the owner can reply. {productName} is free to use; we don&apos;t sell
+            anything in the website or the app. See our{" "}
+            <TextLink href={legalPaths.refunds}>Refund & Cancellation Policy</TextLink>.
+          </p>
+        </LegalSection>
 
-        <div className="mt-6">
-          <Section title="The service">
-            <p>
-              OwnerPing provides a QR-based contact channel for vehicles. Visitors send
-              messages to vehicle owners through the platform; owners manage their
-              vehicles, QR codes, and conversations. The service is currently free.
-            </p>
-          </Section>
+        <LegalSection title="Who can use it">
+          <ul>
+            <li>You must be {legal.minimumAge} or older to create an owner account.</li>
+            <li>One person per account. You sign in with your own Google account and keep it secure.</li>
+            <li>Register only vehicles you own or are allowed to manage.</li>
+          </ul>
+        </LegalSection>
 
-          <Section title="Your account">
-            <p>
-              Keep your credentials safe and use your own contact details. You&apos;re
-              responsible for the vehicles you register and the content you send. One
-              person or entity per account; vehicles you register should be vehicles you
-              own or manage.
-            </p>
-          </Section>
+        <LegalSection title="Your responsibilities">
+          <ul>
+            <li>Keep your vehicle details accurate and lawful.</li>
+            <li>Place stickers where local vehicle and road-safety rules allow.</li>
+            <li>You are responsible for the messages you send and the details you choose to make public.</li>
+          </ul>
+        </LegalSection>
 
-          <Section title="Acceptable use">
-            <p>
-              Don&apos;t use OwnerPing to harass, threaten, spam, or impersonate anyone;
-              don&apos;t register vehicles you have no relationship with; don&apos;t
-              interfere with the service or other users. We may rate-limit, block, or
-              remove accounts that abuse the service.
-            </p>
-          </Section>
+        <LegalSection title="What is not allowed">
+          <ul>
+            <li>Harassing, threatening, stalking, defaming or impersonating anyone.</li>
+            <li>Spam, advertising, scams, or collecting other people&apos;s personal data.</li>
+            <li>Content that is illegal, obscene, hateful, or that harms children.</li>
+            <li>Attaching a QR code to a vehicle that isn&apos;t yours, or copying someone else&apos;s QR code.</li>
+            <li>Breaking, overloading or probing the service, or getting around its limits.</li>
+          </ul>
+          <p>
+            We may limit, block or remove content, conversations, QR codes or accounts that break these rules, and we
+            may report illegal activity to the authorities.
+          </p>
+        </LegalSection>
 
-          <Section title="Not for emergencies">
-            <p>
-              OwnerPing is not an emergency service and makes no guarantee of delivery
-              time. For emergencies, always contact your local emergency service.
-            </p>
-          </Section>
+        <LegalSection title="Messages and moderation">
+          <p>
+            Owners and visitors can block and report conversations. Moderators review reports and may read a reported
+            conversation to do so. {productName} only passes messages on; we don&apos;t check them before they are
+            sent, and we are not responsible for what users write. To report illegal content, use the report option or
+            contact the Grievance Officer below.
+          </p>
+        </LegalSection>
 
-          <Section title="Sticker placement">
-            <p>
-              You&apos;re responsible for placing stickers in line with local vehicle and
-              road-safety regulations in your area.
-            </p>
-          </Section>
+        <LegalSection title="Not an emergency service">
+          <p>
+            {productName} doesn&apos;t guarantee that a message or notification arrives, or how fast. Never rely on it in
+            an emergency: call 112 in India, or your local emergency number.
+          </p>
+        </LegalSection>
 
-          <Section title="Availability and changes">
-            <p>
-              We work to keep the service available, but it&apos;s provided &ldquo;as
-              is&rdquo; without warranties. Features and pricing may change; material
-              changes to these terms will be communicated before they take effect.
-            </p>
-          </Section>
+        <LegalSection title="Your content and our name">
+          <p>
+            You keep the rights to what you write. You let us store and show it only to run the service. The{" "}
+            {productName} name, logo and design belong to us; you may print your own stickers but not use our brand for
+            anything else without permission.
+          </p>
+        </LegalSection>
 
-          <Section title="Contact">
-            <p>
-              Questions about these terms:{" "}
-              <a href="mailto:info@innovatex-technology.com" className="font-medium text-primary underline-offset-4 hover:underline">
-                info@innovatex-technology.com
-              </a>
-              .
-            </p>
-          </Section>
-        </div>
-      </section>
+        <LegalSection title="Ending your account">
+          <p>
+            You can delete your account at any time (
+            <TextLink href={legalPaths.deleteAccount}>how account deletion works</TextLink>). We may suspend or close an
+            account that breaks these terms or the law, or to protect other users; where it is safe to do so, we will
+            tell you why.
+          </p>
+        </LegalSection>
 
+        <LegalSection title="No warranty and limits of liability">
+          <p>
+            We work to keep {productName} available and safe, but it is provided &ldquo;as is&rdquo; and &ldquo;as
+            available&rdquo;. To the extent the law allows, we are not liable for indirect or consequential loss, for
+            messages that arrive late or not at all, or for what other users do. Nothing in these terms limits any right
+            you have under Indian consumer law that cannot be limited.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="Changes">
+          <p>
+            We may update these terms. We will post the change here with a new effective date, and for a significant
+            change tell you in the app or by email at least {legal.policyChangeNoticeDays} days before it applies. If you
+            keep using {productName} after that, the new terms apply.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="Law and disputes">
+          <p>
+            These terms are governed by {legal.governingLaw}. Please contact us first so we can try to resolve any
+            problem. Disputes that can&apos;t be resolved are subject to the exclusive jurisdiction of the courts at{" "}
+            {legal.courtsCity}, {legal.courtsState}.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="Contact and Grievance Officer">
+          <OperatorDetails />
+          <GrievanceOfficer />
+        </LegalSection>
+      </LegalPage>
       <PageCta title="Ready to try it?" subtitle="Set up your first vehicle in minutes." />
     </>
   );

@@ -64,7 +64,7 @@
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <!-- url_launcher (Android 11+ package visibility): open the public
-             vehicle page / website in a browser, and email support. -->
+             vehicle page / website in a browser, email and call support. -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
@@ -72,6 +72,11 @@
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>
+        </intent>
+        <!-- Help & Support: "Call us" opens the dialer (no CALL_PHONE permission). -->
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

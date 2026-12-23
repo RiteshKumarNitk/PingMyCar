@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { postLoginPath } from "@/lib/onboarding";
 import { Check } from "lucide-react";
 import { GoogleSignInSection } from "@/components/auth/GoogleSignInSection";
+import { business, legalPaths } from "@/lib/business";
 
 export const metadata: Metadata = { title: "Get Your Free QR" };
 
@@ -35,12 +36,12 @@ export default async function SignupPage() {
       </ul>
 
       <p className="meta mt-6 leading-relaxed">
-        By continuing, you agree to the{" "}
-        <Link href="/terms" className="underline underline-offset-4 hover:text-foreground">
-          Terms of Service
+        By continuing, you confirm you are {business.legal.minimumAge} or older and agree to the{" "}
+        <Link href={legalPaths.terms} className="underline underline-offset-4 hover:text-foreground">
+          Terms &amp; Conditions
         </Link>{" "}
         and{" "}
-        <Link href="/privacy-policy" className="underline underline-offset-4 hover:text-foreground">
+        <Link href={legalPaths.privacy} className="underline underline-offset-4 hover:text-foreground">
           Privacy Policy
         </Link>
         .

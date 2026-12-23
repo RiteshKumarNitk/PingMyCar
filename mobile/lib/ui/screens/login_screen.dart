@@ -143,6 +143,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                           const SizedBox(height: Space.md),
                           const PrivacyLabel('Your contact details are never shared with visitors.', center: true),
+                          const SizedBox(height: Space.sm),
+                          const LegalConsent(),
                         ],
                       ),
                     ),

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
+import { business } from "@/lib/business";
 
-const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3100";
+// The live site when NEXT_PUBLIC_APP_URL is unset, never localhost in a public sitemap.
+const base = (process.env.NEXT_PUBLIC_APP_URL || business.websiteUrl).replace(/\/+$/, "");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
@@ -15,6 +17,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/about",
     "/contact",
     "/terms",
+    "/refund-policy",
+    "/shipping-policy",
+    "/cookie-policy",
     "/login",
     "/signup",
   ];

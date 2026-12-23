@@ -1,68 +1,83 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LegalPage, LegalSection, TextLink } from "@/components/site/LegalPage";
+import { business, legalPaths, mailto } from "@/lib/business";
 
 export const metadata: Metadata = {
-  title: "Delete your OwnerPing account",
-  description: "How to delete your OwnerPing account and what happens to your data.",
+  title: "Delete your account",
+  description:
+    "How to delete your OwnerPing account and data: in the app, on the website, or by email without the app. What is deleted and what is kept.",
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="border-b border-border py-8 last:border-b-0">
-      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
-    </div>
-  );
-}
-
+/*
+ * This is the "delete account" URL given to Google Play. It must explain how
+ * to delete the account without installing the app. Keep it in step with
+ * lib/account/deletion.ts.
+ */
 export default function DeleteAccountPage() {
+  const { productName, contact, legal } = business;
   return (
-    <section className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-      <p className="eyebrow">Account</p>
-      <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Delete your OwnerPing account</h1>
+    <LegalPage
+      eyebrow="Account"
+      title={`Delete your ${productName} account`}
+      intro={
+        <p>
+          You can delete your {productName} account and its data at any time. You don&apos;t need the app to do it.
+        </p>
+      }
+    >
+      <LegalSection title="Three ways to delete it">
+        <ul>
+          <li>
+            <strong>On the website (no app needed):</strong> go to{" "}
+            <TextLink href="/login">{business.websiteUrl.replace(/^https:\/\//, "")}/login</TextLink>, continue with
+            the same Google account, open <strong>Settings</strong>, then <strong>Delete account</strong>, and confirm.
+          </li>
+          <li>
+            <strong>In the app:</strong> open <strong>Profile</strong>, then <strong>Account</strong>, then{" "}
+            <strong>Delete account</strong>, and confirm.
+          </li>
+          <li>
+            <strong>By email:</strong> if you can&apos;t sign in, email{" "}
+            <TextLink href={mailto(contact.supportEmail)}>{contact.supportEmail}</TextLink> from the email address of
+            your {productName} account with the subject &ldquo;Delete my account&rdquo;. We check that the request
+            comes from that address and delete the account within {legal.deletionRequestDays} days, then confirm by
+            email.
+          </li>
+        </ul>
+      </LegalSection>
 
-      <div className="mt-6">
-        <Section title="How to delete it">
-          <p>
-            <strong className="text-foreground">In the OwnerPing app:</strong> Profile → Account →
-            Delete account, then confirm.
-          </p>
-          <p>
-            <strong className="text-foreground">On the web:</strong>{" "}
-            <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-              sign in with Google
-            </Link>
-            , open Dashboard → Settings → Delete account, then confirm.
-          </p>
-          <p>
-            Can&apos;t sign in? Email{" "}
-            <a href="mailto:info@innovatex-technology.com" className="font-medium text-primary underline-offset-4 hover:underline">
-              info@innovatex-technology.com
-            </a>{" "}
-            from the Google account email you use with OwnerPing and ask us to delete it.
-          </p>
-        </Section>
+      <LegalSection title="What is deleted">
+        <p>Deletion in the app or on the website is immediate and permanent. It removes:</p>
+        <ul>
+          <li>your account, its Google sign-in link, and your name, email address and photo;</li>
+          <li>all your vehicles and their QR codes (printed stickers stop working);</li>
+          <li>vehicle photos, conversations and messages;</li>
+          <li>the notification tokens of your devices.</li>
+        </ul>
+        <p>
+          Every device is signed out straight away, including a browser left open on another computer. Signing in
+          later with the same Google account creates a new, empty account.
+        </p>
+      </LegalSection>
 
-        <Section title="What is deleted">
-          <p>
-            Deletion is immediate and permanent: your account and its Google sign-in link;
-            your name, email address and photo; all of your vehicles and their QR codes
-            (printed stickers stop working); vehicle photos; conversations and messages; and
-            the notification tokens of your devices. Signing in with the same Google account
-            later creates a new, empty account.
-          </p>
-        </Section>
+      <LegalSection title="What may be kept, and for how long">
+        <p>
+          If a conversation on your vehicle is under an open abuse report, that conversation and its messages are kept
+          until our moderators finish the review. The account is kept only as an anonymized, disabled record with no
+          name, email, photo or vehicle details; its QR code is turned off and no one can sign in to it.
+        </p>
+        <p>
+          A security log records that a deletion happened, without your personal details. More in our{" "}
+          <TextLink href={legalPaths.privacy}>Privacy Policy</TextLink>.
+        </p>
+      </LegalSection>
 
-        <Section title="What may be kept, and for how long">
-          <p>
-            If a conversation on your vehicle is under an open abuse report, that conversation
-            and its messages are kept until our moderators finish the review. The account is
-            then kept only as an anonymized, disabled record (no name, email, photo or vehicle
-            details), and the vehicle&apos;s QR is turned off.
-          </p>
-          <p>A security log records that the deletion happened, without your personal details.</p>
-        </Section>
-      </div>
-    </section>
+      <LegalSection title="Delete only some data">
+        <p>
+          You don&apos;t have to delete the whole account: you can delete a single conversation or a vehicle (with its
+          conversations) from the app or the website, and hide any public detail of a vehicle.
+        </p>
+      </LegalSection>
+    </LegalPage>
   );
 }

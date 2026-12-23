@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/business.dart';
 import '../../../providers.dart';
 import '../../components/components.dart';
 
-/// Account: the Google identity (read-only), settings, account deletion and
-/// app info (developer + contact).
+/// Account: the Google identity (read-only), settings, help & support (email
+/// and call), the legal pages, account deletion and app info. Every business
+/// detail comes from core/business.dart (generated from config/business.json).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  static final _website = Uri.parse('https://innovatex-technology.com/');
-  static final _email = Uri.parse('mailto:info@innovatex-technology.com');
+  static final _website = Uri.parse(Business.developerUrl);
+  static final _email = Uri.parse('mailto:${Business.supportEmail}');
+  static final _phone = Uri.parse('tel:${Business.phoneE164}');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,29 +88,61 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ],
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.lg),
+          const SectionHeader(title: 'Help & Support'),
           ListGroup(
             children: [
               ListRow(
                 icon: Icons.mail_outline_rounded,
-                title: 'Contact us',
-                subtitle: 'info@innovatex-technology.com',
+                title: 'Email support',
+                subtitle: '${Business.supportEmail}, reply within ${Business.supportReplyBusinessDays} business day',
                 trailing: const SizedBox.shrink(),
                 onTap: () => launchUrl(_email),
               ),
               ListRow(
+                icon: Icons.call_outlined,
+                title: 'Call support',
+                subtitle: Business.phoneDisplay,
+                trailing: const SizedBox.shrink(),
+                onTap: () => launchUrl(_phone),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          const SectionHeader(title: 'Legal'),
+          ListGroup(
+            children: [
+              ListRow(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy Policy',
+                trailing: Icon(Icons.open_in_new_rounded, size: 18, color: c.muted),
+                onTap: () => openWebPage(Business.privacyPolicyUrl),
+              ),
+              ListRow(
+                icon: Icons.description_outlined,
+                title: 'Terms & Conditions',
+                trailing: Icon(Icons.open_in_new_rounded, size: 18, color: c.muted),
+                onTap: () => openWebPage(Business.termsUrl),
+              ),
+              ListRow(
                 icon: Icons.language_rounded,
-                title: 'Developed by InnovateX Technology',
-                subtitle: 'innovatex-technology.com',
+                title: 'Developed by ${Business.developerBrand}',
+                subtitle: Uri.parse(Business.developerUrl).host,
                 trailing: Icon(Icons.open_in_new_rounded, size: 18, color: c.muted),
                 onTap: () => launchUrl(_website, mode: LaunchMode.externalApplication),
               ),
             ],
           ),
           const SizedBox(height: Space.xl),
-          Center(child: Text('OwnerPing version 0.1.0', style: t.bodySmall)),
+          Center(child: Text('${Business.productName} version 0.1.0', style: t.bodySmall)),
           const SizedBox(height: 2),
-          Center(child: Text('Developed by InnovateX Technology', style: t.bodySmall)),
+          Center(
+            child: Text(
+              'Operated by ${Business.operatorName} (${Business.developerBrand})',
+              textAlign: TextAlign.center,
+              style: t.bodySmall,
+            ),
+          ),
         ],
       ),
     );

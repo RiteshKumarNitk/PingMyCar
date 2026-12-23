@@ -12,6 +12,7 @@ export 'exit_confirmation.dart';
 export 'format.dart';
 export 'info_banner.dart';
 export 'instruments.dart';
+export 'legal_links.dart';
 export 'list_group.dart';
 export 'message_preview.dart';
 export 'motion.dart';

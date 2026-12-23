@@ -19,6 +19,11 @@ export default defineConfig({
   // Generous: dev-mode on-demand route compilation (many routes now) can eat
   // tens of seconds before the final assertion of a flow.
   timeout: 90_000,
+  // The first visit to a route compiles it on demand, and on a busy machine or
+  // a small CI runner that alone can pass the default 5s: /print once took
+  // 6.2s cold with the CPU saturated. The assertions are unchanged; they only
+  // wait longer before failing.
+  expect: { timeout: 15_000 },
   // Tests share one database — run sequentially to avoid cross-test
   // interference (rate limits, counts).
   fullyParallel: false,
