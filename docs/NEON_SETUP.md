@@ -1,121 +1,76 @@
-# Neon Project Setup & Integration Guide
+# Neon setup
 
-This guide details the Neon Serverless Postgres, S3-compatible storage, Neon Auth, and Neon Functions configuration for **OwnerPing**.
+OwnerPing uses three Neon services: **Postgres** (the database), **S3-compatible
+object storage** (the private `userprofile` bucket, used for photos and sticker
+downloads) and the Neon config/functions files at the repo root (`neon.ts`,
+`hello.ts`).
 
----
+> **Never put real values in this file or anywhere else in the repository.**
+> The repository is public. Real connection strings, passwords and access keys
+> belong only in your local `.env` (git-ignored) and in the Vercel project's
+> environment variables. An earlier version of this file contained real
+> credentials; see [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (S-15) for what has to
+> be rotated.
 
-## 1. Project Information
+## 1. Project
 
-- **Project ID**: `aged-tree-33611077`
-- **Branch**: `production`
-- **Region**: `ap-southeast-1`
+- Region: `ap-southeast-1` (Singapore).
+- Branches: `production` (live data) plus any development branches you create.
+- Find the project id, endpoint and connection strings in the Neon console
+  (**Dashboard → Connect**). Don't copy them into docs or commit messages.
 
----
+## 2. Dependencies
 
-## 2. Installed Dependencies
+Already in `package.json`: `@neon/config`, `@aws-sdk/client-s3`,
+`@aws-sdk/s3-request-presigner`. The Neon CLI is optional:
 
-The following packages have been installed for Neon integration and S3 storage:
-
-```bash
-pnpm add @neon/config @aws-sdk/client-s3 @aws-sdk/s3-request-presigner dotenv
-```
-
-Global Neon CLI:
 ```bash
 npm i -g neon@latest
 ```
 
----
+## 3. Environment variables
 
-## 3. Environment Variables Configuration
-
-Add the following entries to your [`.env`](../.env) file:
+Names only; get each value from the Neon console. The full list of variables
+the app reads is in [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md#environment-variables)
+and [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ```env
-# PostgreSQL (Neon Database)
-DATABASE_URL="postgresql://neondb_owner:npg_IJPymcZzA63b@ep-still-hill-b31pwem0-pooler.c-4.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+# Postgres (Neon). Pooled connection string, with sslmode=require.
+DATABASE_URL="postgresql://<role>:<password>@<pooled-host>/<database>?sslmode=require"
 
-# Neon S3-compatible Storage
-AWS_ENDPOINT_URL_S3="https://br-holy-leaf-b3tb762j.storage.c-4.ap-southeast-1.aws.neon.tech"
-AWS_ACCESS_KEY_ID="nak_live_177aeb527bf042c6bead3271f348b603"
-AWS_SECRET_ACCESS_KEY="nsk_live_e6be6bb34484ca4c9a1fd1e9cb64918309ccbce31cff6f8729c0d7f808317ad2"
+# Neon S3-compatible storage (all four are needed; without them uploads are off)
+AWS_ENDPOINT_URL_S3="<storage endpoint from the Neon console>"
+AWS_ACCESS_KEY_ID="<access key id>"
+AWS_SECRET_ACCESS_KEY="<secret access key>"
 AWS_REGION="ap-southeast-1"
-
-# Neon Auth
-NEON_AUTH_URL="https://ep-still-hill-b31pwem0.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth"
-NEON_JWKS_URL="https://ep-still-hill-b31pwem0.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth/.well-known/jwks.json"
 ```
 
----
+`NEON_AUTH_URL` / `NEON_JWKS_URL` appeared in an earlier draft of this file. The
+app does not read them: sign-in uses Better Auth with Google (see
+[ARCHITECTURE.md](ARCHITECTURE.md)).
 
-## 4. Configuration Files
+## 4. Config files at the repo root
 
-### `neon.ts`
-Located at the root of the project:
+- `neon.ts`: declares the private `userprofile` bucket (the bucket
+  `lib/storage/s3.ts` uses) and a sample function.
+- `hello.ts`: the sample function (`"Hello from Neon Functions"`). Nothing in the
+  app calls it.
 
-```ts
-import { defineConfig } from "@neon/config/v1";
-
-export default defineConfig({
-  auth: true,
-  preview: {
-    // Upgrade to a paid plan to enable AI Gateway for your project.
-    // aiGateway: true,
-    buckets: {
-      userprofile: { access: "private" },
-    },
-    functions: {
-      api: { name: "api", source: "./hello.ts" },
-    },
-  },
-});
-```
-
-### `hello.ts`
-Sample Neon Function endpoint:
-
-```ts
-export default async function hello(): Promise<Response> {
-  return new Response("Hello from Neon Functions");
-}
-```
-
----
-
-## 5. Step-by-Step CLI Setup
-
-Run the following commands in your terminal to complete the setup and deployment:
+## 5. CLI (optional)
 
 ```bash
-# Step 1: Log in to your Neon account (opens browser)
-neon login
-
-# Step 2: Set up Neon Agent Skills
-neon skills -y
-
-# Step 3: Set up Model Context Protocol (MCP)
-neon mcp -y
-
-# Step 4: Link your local workspace to the Neon project
-neon link --project-id aged-tree-33611077 --branch production -y
-
-# Step 5: Initialize config
-neon config init
-
-# Step 6: Deploy Neon functions & resources
-neon deploy
+neon login                 # opens a browser
+neon link --project-id <your-project-id> --branch <branch> -y
 ```
 
----
+## 6. Migrations
 
-## 6. Database Migrations with Prisma
-
-To apply your Prisma schema migrations to the remote Neon PostgreSQL database:
-
-```bash
-# Push schema directly
-pnpm prisma db push
-
-# Or apply existing migrations
-pnpm prisma migrate deploy
-```
+- **Local / test databases:** `pnpm db:migrate` (development) or the PGlite
+  setup in [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md#running-the-db-suites-without-docker).
+- **Production:** Vercel does **not** run migrations. Apply them with
+  `prisma migrate deploy` against the production branch, from a shell whose
+  `DATABASE_URL` you have checked points at production, before or together with
+  the push that needs them. Check first with `prisma migrate status`. The full
+  procedure is in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md#database-migrations).
+- **Never** run `prisma db push`, `prisma migrate dev`, `prisma migrate reset`
+  or the seed script against production: they can drop or overwrite data.
