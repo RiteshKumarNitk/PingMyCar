@@ -92,7 +92,7 @@ class CountBadge extends StatelessWidget {
         child: Text(
           count > 99 ? '99+' : '$count',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, letterSpacing: 0, fontSize: 11),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.onComm, letterSpacing: 0, fontSize: 12),
         ),
       ),
     );

@@ -17,7 +17,7 @@ type ConversationData = {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="theme-auto visitor-readable flex min-h-dvh flex-col bg-background">
       <header className="bg-navy">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between px-4">
           <Logo linked={false} inverse />

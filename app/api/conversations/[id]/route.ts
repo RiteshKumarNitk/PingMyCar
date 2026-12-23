@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   const conversation = await prisma.conversation.findFirst({
     where: { id, vehicle: { ownerId: auth.session.user.id } },
     include: {
-      vehicle: { select: { id: true, name: true } },
+      vehicle: { select: { id: true, name: true, registrationNumber: true } },
       messages: { orderBy: { createdAt: "asc" } },
     },
   });
@@ -24,6 +24,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     id: conversation.id,
     vehicleId: conversation.vehicle.id,
     vehicleName: conversation.vehicle.name,
+    // Additive (2026-12-23): the owner's own plate, for the thread header.
+    registrationNumber: conversation.vehicle.registrationNumber,
     reason: conversation.reason,
     status: conversation.expiresAt < new Date() ? "CLOSED" : conversation.status,
     messages: conversation.messages.map((m) => ({

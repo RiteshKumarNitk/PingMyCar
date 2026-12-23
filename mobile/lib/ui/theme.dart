@@ -9,14 +9,20 @@ export 'theme/tokens.dart';
 /// Light and dark variants share one builder so every component style is
 /// defined once.
 class AppTheme {
+  /// The brand typeface, bundled in assets/fonts.
+  static const fontFamily = 'Inter';
+
   static ThemeData light() => _build(AppColors.light, Brightness.light);
   static ThemeData dark() => _build(AppColors.dark, Brightness.dark);
 
   /// Type hierarchy: Display › Headline › Title › Body › Label › Caption
-  /// (bodySmall). System font (Roboto / SF Pro) — modern, legible, no
-  /// bundled assets. Only display/headline/title-large are semibold+.
+  /// (bodySmall). Inter, bundled (see pubspec.yaml) — the website's
+  /// typeface, so both read the same. Only display/headline/title-large are
+  /// semibold+. Tracking is 0 unless a style sets it, as on the web: the
+  /// Material 3 defaults (+0.1 to +0.5) were made for Roboto and make Inter
+  /// look loose (ThemeData fills any null letterSpacing from them).
   static TextTheme _text(AppColors c) {
-    const base = TextStyle(leadingDistribution: TextLeadingDistribution.even);
+    const base = TextStyle(fontFamily: fontFamily, letterSpacing: 0, leadingDistribution: TextLeadingDistribution.even);
     return TextTheme(
       displaySmall: base.copyWith(fontSize: 32, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.8, color: c.ink),
       headlineMedium: base.copyWith(fontSize: 26, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.ink),
@@ -85,6 +91,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      fontFamily: fontFamily,
       textTheme: text,
       scaffoldBackgroundColor: c.background,
       extensions: [c],

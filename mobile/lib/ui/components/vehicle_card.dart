@@ -44,7 +44,9 @@ class VehicleAvatar extends StatelessWidget {
   }
 }
 
-/// Registration number styled like a number plate.
+/// Registration number styled like a number plate — the same chip as the
+/// website's PlateChip (components/vehicles/PlateChip.tsx): Inter semibold,
+/// capitals, wide tracking, tabular digits, 6px corners, hairline border.
 class PlateChip extends StatelessWidget {
   const PlateChip(this.registration, {super.key});
   final String registration;
@@ -59,8 +61,8 @@ class PlateChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
           color: c.surface2,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: c.inputBorder),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: c.ink.withValues(alpha: 0.15)),
         ),
         child: Text(
           registration.toUpperCase(),
@@ -68,8 +70,8 @@ class PlateChip extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: c.ink,
-                fontSize: 11.5,
-                letterSpacing: 1.2,
+                fontSize: 12,
+                letterSpacing: 1.44, // 0.12em, as on the web
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
         ),

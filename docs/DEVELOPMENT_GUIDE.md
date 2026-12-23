@@ -128,7 +128,7 @@ flutter test
 
 See `mobile/README.md` for Google and Firebase setup.
 
-- `flutter test` was last run on the project's Flutter **3.35.7** (2026-12-22): 186/186. `flutter analyze` there reports 2 SDK-dependent warnings in `lib/ui/theme.dart`; earlier it was clean on 3.47.9. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
+- `flutter test` was last run on the project's Flutter **3.35.7** (2026-12-23): 204/204. `flutter analyze` there reports 2 SDK-dependent warnings in `lib/ui/theme.dart`; earlier it was clean on 3.47.9. Set `PMC_SHOTS=<dir>` to have `test/ui_layout_test.dart` write screenshots of every screen.
 - **Release builds:** `flutter build apk --release` (or `appbundle` for Play) works with Flutter **3.35.x**, which produced `pubspec.lock`. Flutter 3.47 and newer refuse the project's Gradle 8.12 (they need 8.14+): bump `android/gradle/wrapper/gradle-wrapper.properties` before switching SDKs. Flutter's migrator may also add `android.newDsl=false` / `android.builtInKotlin=false` to `android/gradle.properties`.
 - **Signing:** release builds are signed with the **upload key** named in `android/key.properties` (`storeFile`, `storePassword`, `keyAlias=upload`, `keyPassword`). The keystore (PKCS12, RSA 4096, valid 10,000 days) lives **outside the repo**; `key.properties` and `*.jks` are git-ignored. Without `key.properties` the build falls back to the debug key: fine for sideloading, rejected by Google Play.
   - **Back up the keystore and its password** (password manager plus an offline copy). With Play App Signing a lost upload key can be reset through Play support, but that takes days. Without Play App Signing a lost key means the app can never be updated.
@@ -161,6 +161,53 @@ The sticker UI is English only (2026-12-22). The Hindi + English variant remains
 3. Run `pnpm test:unit`, the scan suite and `flutter test`. Unit and Flutter tests fail while the copy and the outlines disagree.
 
 The font is Noto Sans Devanagari (SIL Open Font License 1.1, `scripts/sticker-hindi/OFL.txt`). It is only read by the generator and is never served.
+
+### Colours, type and shape (web and app)
+
+The website and the app share one look. Colours are defined only in `app/globals.css` (web) and `mobile/lib/ui/theme/tokens.dart` (app, `AppColors`); change both together.
+
+| Role | Web token | App token | Light | Dark (app, visitor pages) |
+|---|---|---|---|---|
+| Brand blue: filled buttons, selection | `--primary` | `primary` | `#2563EB` | `#2563EB` |
+| Blue text and links | `--primary-hover` | `primaryInk` | `#1D4ED8` | `#8AB4FF` |
+| Selected / highlight fill | `--primary-soft` | `primarySoft` | `#E1F0FF` | `#15264A` |
+| Messages, unread (teal) | `--comm` | `comm` | `#007980` | `#5ECBCB` |
+| Text on a teal fill | `text-white` | `onComm` | white | navy |
+| Teal tint | `--comm-bg` | `commSoft` | `#DAF7F8` | `#082C30` |
+| Success | `--success` / `-bg` | `success` / `successSoft` | `#137D41` / `#D9FAE3` | `#4CCB7E` / `#10291C` |
+| Warning | `--warning` / `-bg` | `warning` / `warningSoft` | `#985B0B` / `#FFF2CE` | `#F0B54A` / `#2D2310` |
+| Danger | `--danger` / `-bg` | `danger` / `dangerSoft` | `#CC2827` / `#FFE9E6` | `#F2766E` / `#331719` |
+| Page background | `--background` | `background` | `#F4F7FA` | `#070E1E` |
+| Card | `--card` | `surface` | `#FFFFFF` | `#0F1A31` |
+| Inset panel | `--surface-2` | `surface2` | `#ECF1F5` | `#16233F` |
+| Border / input border | `--border` / `--input` | `border` / `inputBorder` | `#DEE3EA` / `#CED5DD` | `#213155` / `#2C3D63` |
+| Text / muted text | `--foreground` / `--muted-foreground` | `ink` / `muted` | `#121A2B` / `#586474` | `#E8EDF5` / `#7F8BA0` (visitor pages `#AAB5C6`) |
+
+- The web's light tokens are written in `oklch()`; the app's hex values were converted from them. Brand blue, teal and warning are written as hex on both sides, so they match exactly. The brand blue is also the stickers' blue.
+- The main text pairs meet WCAG AA (4.5:1), checked when these values were set: white on blue 5.2, white on teal 5.2, teal on the page 4.8, muted on white 6.0, warning on its tint 4.9; in dark mode muted 8.4, blue text 8.3, navy on teal 9.3. Re-check before changing a value.
+- Navy chrome (`--navy` `#0B1524` on the web, `navy` `#0B1630` in the app, the logo tile colour) still differs by a hair.
+- **Dark mode on the web is limited to the visitor pages** (`/v`, `/vehicle`, `/c`): a QR is often scanned at night. They carry `.theme-auto`, which follows `prefers-color-scheme` (the `:root:has(.theme-auto)` rule also darkens the body). Fills stay brand blue; blue text and icons switch to `#8AB4FF`. The owner dashboard stays light. The app follows the system theme everywhere.
+- **Visitor readability:** `.visitor-readable` (same pages) makes `.supporting` text 16 px, `.meta` 13 px and muted text darker (7.4:1 on white), because the page is read outside, often in sunlight. Reason chips are 15 px text and at least 56 px tall (76 px in the two-column grid), and Send is full width.
+
+**Type:** Inter on both. The web loads `@fontsource-variable/inter`. The app bundles four static weights (400, 500, 600 and 700) in `mobile/assets/fonts`, about 60 KB each. They were cut from Google Fonts' variable Inter at `opsz` 14 and subset to Latin plus `₹ € ✓ ✕`. Static files avoid relying on variable-font weight support across Android versions. The licence (`Inter-OFL.txt`) is registered in `main.dart`. `test/flutter_test_config.dart` loads the font for widget tests, so layout tests measure real text; without it, text falls back to a font of 1 em squares.
+- The fontsource files don't contain Inter's `cv11`/`ss01`/`zero` features, so neither platform uses them. The web's old `font-feature-settings` line had no effect and was removed.
+- No Devanagari font is bundled: the UI is English only, and the Hindi sticker text is pre-shaped outlines (see Hindi sticker text). If Hindi UI text is added, add Noto Sans Devanagari then.
+- To regenerate the app fonts (fontTools is a tool, not a project dependency):
+  ```bash
+  python -m venv .venv && .venv/bin/pip install fonttools
+  # Inter[opsz,wght].ttf from github.com/google/fonts (ofl/inter)
+  fonttools varLib.instancer "Inter[opsz,wght].ttf" wght=600 opsz=14 -o tmp.ttf
+  pyftsubset tmp.ttf --output-file=Inter-SemiBold.ttf \
+    --unicodes="U+0020-007E,U+00A0-017F,U+0192,U+02C6,U+02DA,U+02DC,U+2010-2027,U+2030-203A,U+2044,U+20AC,U+20B9,U+2122,U+2190-2193,U+2212,U+2215,U+2713,U+2715,U+FEFF" \
+    --layout-features="kern,liga,calt,tnum,cv11,ss01,zero,case,ccmp,locl,mark,mkmk"
+  # repeat for wght=400/500/700 (Regular/Medium/Bold)
+  ```
+
+**Shape:** buttons and inputs have 10 px corners (web `rounded-[10px]`, app `Radii.md`); cards 16 px (`.surface` / `Radii.lg`); sheets 20 px. Cards are flat, separated by a hairline border (`.surface`, `Shadows.card`). Only cards that float over other content (the visitor card, QR previews, hero cards) add the raised shadow.
+
+**Number plate:** always shown with the plate chip: web `components/vehicles/PlateChip.tsx`, app `PlateChip` in `mobile/lib/ui/components/vehicle_card.dart`. Both use Inter semibold 12 px (13 px on the visitor card), capitals, 0.12 em tracking, tabular digits, 6 px corners and a 15 % ink border on the inset colour. It appears in vehicle lists and details, the visitor card (only when the owner shows the plate), conversation headers, QR previews and the sticker designer. Indian plate series skip I and O, so no slashed zero is needed.
+
+Tests: `mobile/test/theme_test.dart` (the shared colour values, AA contrast of the text pairs in both themes, Inter with zero tracking, the plate chip), `tests/e2e/theme.spec.ts` (visitor dark/light, dashboard stays light, identical plate chips), the 200 % text thread test in `ui_layout_test.dart`, and the whole `flutter test` suite with Inter loaded.
 
 ### Motion
 
@@ -206,6 +253,7 @@ Tests: `mobile/test/motion_test.dart` and `tests/e2e/motion.spec.ts` (stagger ca
 | Web: any other Google sign-in error | The browser console has `[auth] Google sign-in failed {errorCode, errorMessage, status}`; the on-screen message now includes the status and code |
 | App: "… (code 10)" | The build's signing SHA-1 isn't registered as an Android OAuth client (see Mobile app → Signing) |
 | `[rate-limit] DEGRADED` in logs | No Upstash configured; limits are per instance |
+| App APK doesn't show your latest Dart changes | The Flutter Gradle step can be skipped as "up to date" and reuse an old snapshot (seen on 2026-12-22 and 2026-12-23). Delete `mobile/build/app/intermediates/flutter/<debug or release>` and build again; check that `kernel_blob.bin` (debug) or `libapp.so` (release) changed |
 | `prepared statement "s0" already exists` | Connecting to PGlite or PgBouncer without `pgbouncer=true` in the URL |
 | `pnpm db:seed` refuses to run | The database host isn't local. Use a local DB, or `SEED_ALLOW_REMOTE=1` only for a disposable branch database |
 | Windows build symlink errors | Only with `DOCKER_BUILD=1` (standalone). Build normally on Windows |

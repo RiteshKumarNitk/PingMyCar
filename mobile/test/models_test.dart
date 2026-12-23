@@ -128,4 +128,10 @@ void main() {
       expect(d.reasonLabel, 'Lights are on');
     });
   });
+
+  test('ConversationDetail reads the optional plate (additive, 2026-12-23)', () {
+    final base = {'id': 'c1', 'vehicleId': 'v1', 'vehicleName': 'Honda City', 'reason': 'LIGHTS_ON', 'status': 'OPEN', 'messages': []};
+    expect(ConversationDetail.fromJson(base).registrationNumber, isNull);
+    expect(ConversationDetail.fromJson({...base, 'registrationNumber': 'RJ14 CD 4521'}).registrationNumber, 'RJ14 CD 4521');
+  });
 }

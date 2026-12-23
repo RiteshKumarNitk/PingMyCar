@@ -1,6 +1,6 @@
 # Known Issues
 
-Updated 2026-12-22 (sticker wording, A4 print fix, mobile app update, pending production migration); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
+Updated 2026-12-23 (shared colours and type, visitor dark mode, large-text notes, stale-APK build issue); 2026-12-22 (sticker wording, A4 print fix, mobile app update, pending production migration); first written 2026-12-21 after the implementation pass (merged to `main` as `0081af1`). IDs match [IMPROVEMENT_ROADMAP.md](IMPROVEMENT_ROADMAP.md). Fixed items are listed at the end with how they were verified. Record every fix in [CHANGELOG.md](CHANGELOG.md).
 
 ## Production: pending migration (2026-12-22)
 
@@ -42,6 +42,8 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 - **Production build needs env:** `pnpm build` fails without `NEXT_PUBLIC_APP_URL`. This is intentional, so localhost is never printed into QR codes. Docker passes it as a build arg.
 
 - **Single-sticker print is raster artwork.** The web and app single-sticker PDFs embed the sticker as a PNG (web 24 px/mm, app 600 DPI), like the pack PDF. That is plenty for home and shop printers, but a print shop that wants vector artwork should use the sticker SVG download.
+- **Web dark mode covers the visitor pages only.** `/v`, `/vehicle` and `/c` follow the phone's setting. The owner dashboard, admin and marketing pages are light only; their components were not reviewed for dark colours.
+- **App at 200 % text:** nothing overflows (a layout test covers the thread, and the splash was fixed), but short labels still end in "…": the Home tiles ("Vehi…", "Activ…") and the two Home buttons ("Add V…", "Messa…"), as before this change.
 - **QR style on a few low-end scanners.** Round-dot QRs decoded at least as well as the old square ones in our OpenCV/ZXing tests, but they were not tested on real phones. Try two or three phones (including an older Android camera app) before a large print run.
 
 ## Technical debt
@@ -49,6 +51,7 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 - No ESLint configuration yet (A-07). CI runs typecheck, unit, E2E and integration tests, migrations, build and audit.
 - **Still open (need your accounts or a decision):** shared rate limiting needs Upstash credentials in production (PF-09; today limits are per server instance); error tracking needs an account and DSN (e.g. Sentry), plus a decision to add its SDK; staff 2FA (S-13) needs a database migration (Better Auth `twoFactor`: a new table and a `user` column) and enrollment and recovery-code screens.
 - **Mobile release build:** an upload keystore and `google-services.json` now exist on the build machine (both outside git), so local release builds are upload-signed with push on. Still open: the upload key's SHA-1 must be registered on the Android OAuth client in the sign-in project, otherwise Google sign-in fails with code 10. The keystore exists on one computer only until it's backed up. Gradle 8.12 blocks Flutter 3.47+ (needs 8.14).
+- **APK builds can reuse a stale Dart snapshot.** The Flutter Gradle step was skipped as "up to date" twice (2026-12-22 release, 2026-12-23 debug), so an APK lacked the latest code. Workaround in DEVELOPMENT_GUIDE → Troubleshooting. Root cause not investigated (possibly the space in this machine's repo path).
 - **Flutter tests are not in CI.** `flutter analyze` and `flutter test` pass on Flutter 3.47.9, but `pubspec.lock` was resolved with a different SDK, so `pub get` on 3.47.9 rewrites the lockfile (SDK-pinned packages such as `vector_math`). Pin one Flutter version for the team, commit the lockfile it produces, then add a CI job.
 - **Sticker copy lives in two places:** `lib/qr/sticker-copy.ts` and `StickerCopy` in Flutter, plus the quick replies (`lib/messages/quick-replies.ts` and `kQuickReplies`). A Flutter test pins the Flutter side to the current wording. The Hindi lines (library/API only; not offered in the UI) additionally need their outlines regenerated (DEVELOPMENT_GUIDE, "Hindi sticker text"); unit and Flutter tests fail until they match.
 - **Hindi vehicle names in the A4 PDF.** The sticker's own Hindi lines are fixed outlines, but a vehicle name typed in Hindi still can't be drawn by the PDF's built-in font, so it is left out of the sheet's instruction line (the download no longer fails). Showing arbitrary Hindi names would need a shaping engine on the server.

@@ -263,6 +263,7 @@ class ConversationDetail {
     required this.reasonLabel,
     required this.status,
     required this.messages,
+    this.registrationNumber,
   });
 
   final String id;
@@ -273,6 +274,10 @@ class ConversationDetail {
   final String status;
   final List<ConversationMessage> messages;
 
+  /// The vehicle's plate, for the thread header. Additive in the API
+  /// (2026-12-23), so older servers simply omit it.
+  final String? registrationNumber;
+
   factory ConversationDetail.fromJson(Map<String, dynamic> j) => ConversationDetail(
         id: j['id'] as String,
         vehicleId: j['vehicleId'] as String,
@@ -281,6 +286,7 @@ class ConversationDetail {
         reasonLabel: ConversationSummary._reasonLabel(j['reason'] as String),
         status: j['status'] as String,
         messages: (j['messages'] as List).map((m) => ConversationMessage.fromJson(m)).toList(),
+        registrationNumber: j['registrationNumber'] as String?,
       );
 }
 

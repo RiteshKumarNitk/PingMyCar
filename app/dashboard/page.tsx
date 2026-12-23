@@ -104,7 +104,7 @@ export default async function DashboardPage() {
             <MessageSquare aria-hidden />
             View Messages
             {unreadCount > 0 && (
-              <span className="rounded-full bg-comm px-1.5 text-[0.6875rem] leading-5 font-semibold text-white tabular-nums">
+              <span className="rounded-full bg-comm px-1.5 text-xs leading-5 font-semibold text-white tabular-nums">
                 {unreadCount}
               </span>
             )}

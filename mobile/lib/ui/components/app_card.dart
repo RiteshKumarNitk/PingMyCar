@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Grouping surface: white, 16px radius, hairline border, near-flat shadow.
+/// Grouping surface: white, 16px radius, hairline border, flat (no shadow).
 /// Use only where grouping helps — not around every section.
 class AppCard extends StatelessWidget {
   const AppCard({

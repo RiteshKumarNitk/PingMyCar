@@ -310,7 +310,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             const SizedBox(height: 2),
             Text(
               unread > 0 ? 'Your conversations · $unread unread' : 'Your conversations',
-              style: t.bodySmall?.copyWith(color: unread > 0 ? c.primaryInk : c.muted, fontWeight: FontWeight.w500),
+              style: t.bodySmall?.copyWith(color: unread > 0 ? c.comm : c.muted, fontWeight: FontWeight.w500),
             ),
           ],
         ),

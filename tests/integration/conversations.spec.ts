@@ -93,6 +93,14 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect(await prisma.conversation.count({ where: { id: convB.conversationId, status: "OPEN" } })).toBe(1);
   });
 
+  test("1b. The owner's thread detail carries their own plate (additive field, 2026-12-23)", async () => {
+    const vA = await prisma.vehicle.findFirstOrThrow({ where: { ownerId: ownerA.userId }, select: { id: true } });
+    await prisma.vehicle.update({ where: { id: vA.id }, data: { registrationNumber: "KA01AB1234" } });
+    const detail = await (await ownerA.req.get(`/api/conversations/${convA.conversationId}`)).json();
+    expect(detail.registrationNumber).toBe("KA01AB1234");
+    expect(Object.keys(detail).sort()).toEqual(["id", "messages", "reason", "registrationNumber", "status", "vehicleId", "vehicleName"]);
+  });
+
   test("2. Visitor token only opens its own conversation; no owner data exposed", async ({ playwright }) => {
     const visitor = await playwright.request.newContext({ baseURL: ORIGIN });
     const own = await (await visitor.get(`/api/public/conversations/${convA.visitorToken}`)).json();

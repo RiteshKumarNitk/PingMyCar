@@ -73,7 +73,7 @@ async function shouldCountScan(ownerId: string): Promise<boolean> {
 
 function InactiveQr() {
   return (
-      <div className="flex min-h-dvh flex-col bg-background">
+      <div className="theme-auto visitor-readable flex min-h-dvh flex-col bg-background">
         <header className="bg-navy px-4 py-5">
           <div className="mx-auto flex max-w-md justify-center">
             <Logo linked={false} inverse />
@@ -112,7 +112,7 @@ type ContactView = {
 function VehicleContactPage({ view, token, demo = false }: { view: ContactView; token: string; demo?: boolean }) {
   const maxChars = Number(process.env.MESSAGE_MAX_CHARS ?? 500);
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="theme-auto visitor-readable min-h-dvh bg-background">
       <header className="bg-navy text-white">
         <div className="mx-auto max-w-md px-4 pb-20 pt-5">
           <div className="flex items-center justify-between">

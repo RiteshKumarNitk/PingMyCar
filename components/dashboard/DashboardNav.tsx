@@ -53,7 +53,7 @@ function UnreadCount({ count, className }: { count: number; className?: string }
   return (
     <span
       className={cn(
-        "inline-flex min-w-5 items-center justify-center rounded-full bg-comm px-1.5 text-[0.6875rem] leading-5 font-semibold text-white tabular-nums",
+        "inline-flex min-w-5 items-center justify-center rounded-full bg-comm px-1.5 text-xs leading-5 font-semibold text-white tabular-nums",
         className
       )}
     >

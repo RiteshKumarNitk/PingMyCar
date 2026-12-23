@@ -149,6 +149,7 @@ class FakeBackend implements HttpClientAdapter {
         'id': 'c1',
         'vehicleId': 'v1',
         'vehicleName': 'Honda City VX CVT Automatic',
+        'registrationNumber': 'RJ14 CD 4521',
         'reason': 'LIGHTS_ON',
         'status': 'OPEN',
         'messages': [

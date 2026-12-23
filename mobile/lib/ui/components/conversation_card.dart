@@ -85,7 +85,7 @@ class ConversationCard extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: Space.xs),
-                                Text(when, style: t.bodySmall?.copyWith(color: unread ? c.primaryInk : c.muted)),
+                                Text(when, style: t.bodySmall?.copyWith(color: unread ? c.comm : c.muted)), // teal = new message, as on Home
                               ],
                             ),
                             const SizedBox(height: 2),

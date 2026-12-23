@@ -50,6 +50,22 @@ flutter:
   assets:
     # The OwnerPing logo tile (cut from assets/icon.png), used by BrandMark.
     - assets/brand/logo_mark.png
+    # Inter's licence, shown on the Flutter licences page (see main.dart).
+    - assets/fonts/Inter-OFL.txt
+  # Inter — the same typeface as the website. Static weights cut from the
+  # variable font (opsz 14) and subset to Latin, so the four files stay
+  # ~60 KB each. SIL Open Font License 1.1 (assets/fonts/Inter-OFL.txt).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

@@ -347,21 +347,32 @@ class _ThreadHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.directions_car_outlined, size: 16, color: c.slate),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  [conversation.vehicleName, if (started != null) 'Started ${DateFormat('d MMM').format(started.toLocal())}'].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodyMedium,
+          // The plate may take at most 40% of the row, so a long plate at a
+          // large text size ellipsizes instead of overflowing.
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Icon(Icons.directions_car_outlined, size: 16, color: c.slate),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    [conversation.vehicleName, if (started != null) 'Started ${DateFormat('d MMM').format(started.toLocal())}'].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.bodyMedium,
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.xs),
-              StatusBadge.conversation(conversation.status),
-            ],
+                if (conversation.registrationNumber?.isNotEmpty == true) ...[
+                  const SizedBox(width: Space.xs),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
+                    child: PlateChip(conversation.registrationNumber!),
+                  ),
+                ],
+                const SizedBox(width: Space.xs),
+                StatusBadge.conversation(conversation.status),
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           const PrivacyLabel('Private conversation · Contact details hidden'),
@@ -485,7 +496,9 @@ class _Composer extends StatelessWidget {
                 container: true,
                 label: 'Quick replies',
                 child: SizedBox(
-                  height: 40,
+                  // 40 at the normal text size; grows with the user's text
+                  // scale so the chip labels are never clipped.
+                  height: 20 + MediaQuery.textScalerOf(context).scale(20),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(right: Space.sm, bottom: 6),

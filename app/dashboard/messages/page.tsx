@@ -125,7 +125,7 @@ export default async function MessagesPage({
             >
               {label}
               {key === "unread" && unreadTotal > 0 && (
-                <span className="rounded-full bg-comm px-1.5 text-[0.6875rem] leading-5 font-semibold text-white tabular-nums">
+                <span className="rounded-full bg-comm px-1.5 text-xs leading-5 font-semibold text-white tabular-nums">
                   {unreadTotal}
                 </span>
               )}

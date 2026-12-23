@@ -23,7 +23,7 @@ Core product rule (from the root README): *vehicle â†’ private contact profile â
 | Layer | Technology |
 |---|---|
 | Web framework | Next.js 15.5 (App Router, Turbopack dev), React 19, TypeScript 5 (strict) |
-| Styling / UI | Tailwind CSS v4, shadcn/ui ("new-york"), `radix-ui`, `lucide-react`, Inter (`@fontsource-variable/inter`) |
+| Styling / UI | Tailwind CSS v4, shadcn/ui ("new-york"), `radix-ui`, `lucide-react`, Inter (`@fontsource-variable/inter`; the app bundles static Inter weights) |
 | Auth | Better Auth 1.7 (Prisma adapter, Google OAuth, email+password sign-in only, `bearer` plugin for mobile) |
 | Database | PostgreSQL 17 (local Docker) / Neon (hosted), Prisma 6 ORM + migrations |
 | Validation | Zod 3 |

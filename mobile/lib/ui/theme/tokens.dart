@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 /// Theme.of(context); no screen hardcodes a color.
 ///
 /// OwnerPing is a dark-blue brand: deep navy is the chrome (hero headers,
-/// bottom navigation, text ink), a deep blue is the primary (filled buttons,
-/// selection), and an electric blue [accent] marks active/unread states and
-/// anything that sits on navy. Green is reserved for success/active status,
-/// amber for warnings and red for errors/destructive actions.
+/// bottom navigation), brand blue #2563EB is the primary (filled buttons,
+/// selection), teal [comm] marks messages and unread counts, and an electric
+/// blue [accent] marks active states on navy. Green is reserved for
+/// success/active status, amber for warnings and red for errors/destructive
+/// actions — the same roles and values as the website.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -59,7 +60,8 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Electric blue for active states on navy (tab bar, hero chips).
   final Color accent;
 
-  /// Communication: messages, unread indicators (the "ping").
+  /// Communication: messages, unread indicators (the "ping"). Teal, so a
+  /// new message never looks like a button. Text on it: [onComm].
   final Color comm;
   final Color commSoft;
 
@@ -84,6 +86,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color muted;
   final Color skeleton;
 
+  /// Text on a [comm] fill (unread counts): white on the light theme's dark
+  /// teal, navy on the dark theme's light teal — AA either way.
+  Color get onComm => comm.computeLuminance() > 0.3 ? navy : Colors.white;
+
   /// Vertical brand gradient, like the logo tile (glow at the top).
   LinearGradient get brandGradient => LinearGradient(
         begin: Alignment.topCenter,
@@ -91,31 +97,33 @@ class AppColors extends ThemeExtension<AppColors> {
         colors: [navyTop, navy],
       );
 
+  /// Same values as the website's tokens (app/globals.css), as hex — see
+  /// the colour table in docs/DEVELOPMENT_GUIDE.md. Change both together.
   static const light = AppColors(
     navy: Color(0xFF0B1630),
     navyTop: Color(0xFF1A3A6E),
     onNavy: Color(0xFFFFFFFF),
-    primary: Color(0xFF1E40AF),
+    primary: Color(0xFF2563EB),
     onPrimary: Color(0xFFFFFFFF),
     primaryInk: Color(0xFF1D4ED8),
-    primarySoft: Color(0xFFE8EEFC),
+    primarySoft: Color(0xFFE1F0FF),
     accent: Color(0xFF6EA8FF),
-    comm: Color(0xFF2563EB),
-    commSoft: Color(0xFFE8EFFC),
-    success: Color(0xFF1E8A4C),
-    successSoft: Color(0xFFE6F5EC),
-    warning: Color(0xFFA86A12),
-    warningSoft: Color(0xFFFDF3DE),
-    danger: Color(0xFFD0342C),
-    dangerSoft: Color(0xFFFCEBEA),
-    background: Color(0xFFF3F5F9),
+    comm: Color(0xFF007980),
+    commSoft: Color(0xFFDAF7F8),
+    success: Color(0xFF137D41),
+    successSoft: Color(0xFFD9FAE3),
+    warning: Color(0xFF985B0B),
+    warningSoft: Color(0xFFFFF2CE),
+    danger: Color(0xFFCC2827),
+    dangerSoft: Color(0xFFFFE9E6),
+    background: Color(0xFFF4F7FA),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFECEFF4),
-    border: Color(0xFFE1E5EC),
-    inputBorder: Color(0xFFD0D6E0),
-    ink: Color(0xFF0B1630),
+    surface2: Color(0xFFECF1F5),
+    border: Color(0xFFDEE3EA),
+    inputBorder: Color(0xFFCED5DD),
+    ink: Color(0xFF121A2B),
     slate: Color(0xFF4A5568),
-    muted: Color(0xFF778196),
+    muted: Color(0xFF586474),
     skeleton: Color(0xFFE4E8EF),
   );
 
@@ -128,8 +136,8 @@ class AppColors extends ThemeExtension<AppColors> {
     primaryInk: Color(0xFF8AB4FF),
     primarySoft: Color(0xFF15264A),
     accent: Color(0xFF7CB4FF),
-    comm: Color(0xFF6EA8FF),
-    commSoft: Color(0xFF14243F),
+    comm: Color(0xFF5ECBCB),
+    commSoft: Color(0xFF082C30),
     success: Color(0xFF4CCB7E),
     successSoft: Color(0xFF10291C),
     warning: Color(0xFFF0B54A),
@@ -202,7 +210,7 @@ abstract final class Space {
 
 abstract final class Radii {
   static const sm = 8.0;
-  static const md = 12.0; // buttons, inputs
+  static const md = 10.0; // buttons, inputs — the website's rounded-[10px]
   static const lg = 16.0; // cards
   static const xl = 20.0; // sheets, hero cards
   static const pill = 999.0;
@@ -212,10 +220,10 @@ abstract final class Radii {
 const double kMinTouch = 48;
 
 abstract final class Shadows {
-  /// Very light card elevation — borders carry most of the separation.
-  static List<BoxShadow> card(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const []
-      : const [BoxShadow(color: Color(0x0D152033), blurRadius: 3, offset: Offset(0, 1))];
+  /// Flat cards: the hairline border carries the separation, as on the
+  /// website's .surface — a card uses a border or a shadow, never both.
+  /// Kept as a hook so every card can be lifted again in one place.
+  static List<BoxShadow> card(BuildContext context) => const [];
 
   static List<BoxShadow> raised(BuildContext context) => Theme.of(context).brightness == Brightness.dark
       ? const []

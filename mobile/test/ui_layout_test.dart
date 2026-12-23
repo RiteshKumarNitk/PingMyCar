@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pingmycar_mobile/core/api_client.dart';
 import 'package:pingmycar_mobile/providers.dart';
 import 'package:pingmycar_mobile/ui/router.dart';
+import 'package:pingmycar_mobile/ui/components/vehicle_card.dart' show PlateChip;
 import 'package:pingmycar_mobile/ui/theme.dart';
 
 import 'support/fakes.dart';
@@ -32,6 +33,7 @@ Future<void> _pumpApp(
   bool offline = false,
   bool dark = false,
   double keyboard = 0,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -58,7 +60,7 @@ Future<void> _pumpApp(
       child: RepaintBoundary(
         key: _boundaryKey,
         child: MediaQuery(
-          data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: true),
+          data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
           child: MaterialApp.router(
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
@@ -190,6 +192,15 @@ void main() {
         await _shot(tester, 'dark-${screen.key}-390x844');
       });
     }
+
+    // The thread header carries vehicle, plate chip and status on one row:
+    // at 200% text the plate ellipsizes instead of overflowing.
+    testWidgets('large text (200%) thread', (tester) async {
+      await _pumpApp(tester, path: '/messages/c1', size: const Size(360, 800), textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PlateChip), findsOneWidget);
+      await _shot(tester, 'large-text-thread-360x800');
+    });
 
     for (final screen in {'thread': '/messages/c1', 'vehicle-new': '/vehicles/new'}.entries) {
       testWidgets('keyboard open ${screen.key}', (tester) async {

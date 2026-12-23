@@ -76,8 +76,10 @@ class PrimaryBottomNavigation extends StatelessWidget {
       child: Badge(
         isLabelVisible: unreadCount > 0,
         label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-        backgroundColor: const Color(0xFF3B82F6),
-        textColor: Colors.white,
+        // The bar is navy in both themes, so the badge always uses the
+        // teal made for dark surfaces (navy text on it, AA).
+        backgroundColor: AppColors.dark.comm,
+        textColor: AppColors.dark.onComm,
         child: icon,
       ),
     );

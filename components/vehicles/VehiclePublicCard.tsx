@@ -3,6 +3,7 @@ import { Car, ShieldCheck } from "lucide-react";
 import { visibleReasons, type ContactFlags } from "@/types";
 import { VEHICLE_TYPE_LABELS, VEHICLE_TYPES } from "@/lib/validation/vehicle";
 import { REASON_ICONS } from "@/components/public/reasonIcons";
+import { PlateChip } from "@/components/vehicles/PlateChip";
 
 export type VehiclePublicCardProps = {
   vehicleName: string | null;
@@ -54,9 +55,7 @@ export function VehiclePublicCard({
             {vehicleName && <p className="truncate text-lg font-semibold tracking-tight">{vehicleName}</p>}
             {vehicleType && <p className="text-sm text-muted-foreground">{VEHICLE_TYPE_LABELS[vehicleType]}</p>}
             {registrationNumber && (
-              <p className="mt-2 inline-flex rounded-md border border-foreground/15 bg-surface-2 px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.12em]">
-                {registrationNumber}
-              </p>
+              <PlateChip number={registrationNumber} size="md" className="mt-2" />
             )}
             {ownerDisplayName && (
               <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">

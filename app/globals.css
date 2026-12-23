@@ -22,9 +22,10 @@
   --popover-foreground: oklch(0.22 0.035 262);
   --surface-2: oklch(0.955 0.008 250); /* inset panels, table headers */
 
-  /* Brand — electric blue on midnight navy */
-  --primary: oklch(0.55 0.2 259);
-  --primary-hover: oklch(0.5 0.2 260);
+  /* Brand — electric blue on midnight navy. #2563EB, the same blue as the
+     app and the printed stickers (mobile/lib/ui/theme/tokens.dart). */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: oklch(0.99 0.003 250);
   --primary-soft: oklch(0.95 0.03 255); /* selected nav, subtle highlights */
   --secondary: oklch(1 0 0);
@@ -34,14 +35,15 @@
   --accent: oklch(0.955 0.012 252);
   --accent-foreground: oklch(0.3 0.045 260);
 
-  /* Communication — teal/cyan for messages, conversations, unread */
-  --comm: oklch(0.56 0.1 200);
+  /* Communication — teal/cyan for messages, conversations, unread.
+     Dark enough for white badge text at 12px (5.2:1). */
+  --comm: #007980;
   --comm-bg: oklch(0.955 0.03 200);
 
   /* Semantic status */
   --success: oklch(0.52 0.13 152);
   --success-bg: oklch(0.955 0.045 155);
-  --warning: oklch(0.56 0.12 65);
+  --warning: #985b0b; /* 4.9:1 on warning-bg (was 4.3:1) */
   --warning-bg: oklch(0.965 0.05 85);
   --danger: oklch(0.55 0.2 27);
   --danger-bg: oklch(0.955 0.03 25);
@@ -49,7 +51,7 @@
 
   --border: oklch(0.915 0.01 252);
   --input: oklch(0.87 0.014 252);
-  --ring: oklch(0.55 0.2 259);
+  --ring: #2563eb;
 
   /* Midnight navy — hero/visitor bands, footer, admin chrome */
   --navy: #0b1524;
@@ -59,6 +61,71 @@
   /* Elevation — subtle only */
   --shadow-card: 0 1px 2px oklch(0.22 0.035 262 / 0.05), 0 1px 3px oklch(0.22 0.035 262 / 0.04);
   --shadow-raised: 0 4px 16px -4px oklch(0.22 0.035 262 / 0.12);
+}
+
+/*
+ * Visitor pages (/v, /vehicle, /c) follow the phone's dark setting: a QR is
+ * often scanned at night in a parking lot, and a white page glares. Only
+ * pages that carry .theme-auto do this (the :has() rule also darkens the
+ * body behind them); the dashboard stays light. Values are the app's dark
+ * theme (AppColors.dark in mobile/lib/ui/theme/tokens.dart), as hex.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:has(.theme-auto),
+  .theme-auto {
+    color-scheme: dark;
+    --background: #070e1e;
+    --foreground: #e8edf5;
+    --card: #0f1a31;
+    --card-foreground: #e8edf5;
+    --popover: #0f1a31;
+    --popover-foreground: #e8edf5;
+    --surface-2: #16233f;
+    --primary-soft: #15264a;
+    --secondary: #0f1a31;
+    --secondary-foreground: #e8edf5;
+    --muted: #16233f;
+    --muted-foreground: #aab5c6; /* 8.4:1 on cards */
+    --accent: #16233f;
+    --accent-foreground: #e8edf5;
+    --comm: #5ecbcb;
+    --comm-bg: #082c30;
+    --success: #4ccb7e;
+    --success-bg: #10291c;
+    --warning: #f0b54a;
+    --warning-bg: #2d2310;
+    --danger: #f2766e;
+    --danger-bg: #331719;
+    --destructive: #f2766e;
+    --border: #213155;
+    --input: #2c3d63;
+    --ring: #3b82f6; /* visible on dark */
+    --shadow-card: none;
+    --shadow-raised: 0 4px 16px -4px oklch(0 0 0 / 0.5);
+  }
+}
+
+/* Visitor pages are read standing outside, often in sunlight: slightly
+   larger supporting text and a darker grey than the dashboard uses. */
+.visitor-readable {
+  --muted-foreground: oklch(0.45 0.03 255); /* 7.4:1 on white */
+}
+@media (prefers-color-scheme: dark) {
+  .visitor-readable.theme-auto {
+    --muted-foreground: #aab5c6;
+  }
+  /* Brand blue stays #2563EB for fills (white text on it, 5.2:1) but is
+     too dark for text and icons on a dark card: blue text and icons use the
+     app's dark primaryInk instead (#8AB4FF, 8.3:1 on cards). */
+  .theme-auto :is(.eyebrow, .text-primary, [data-variant="link"]) {
+    color: #8ab4ff;
+  }
+}
+.visitor-readable .supporting {
+  font-size: 1rem;
+}
+.visitor-readable .meta {
+  font-size: 0.8125rem;
 }
 
 @theme inline {
@@ -112,7 +179,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: "cv11", "ss01"; /* Inter: open digits, single-storey a */
     text-rendering: optimizeLegibility;
   }
   :focus-visible {
@@ -143,9 +209,10 @@
   .eyebrow {
     @apply text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-primary;
   }
-  /* Grouping surface — use only where grouping helps */
+  /* Grouping surface — use only where grouping helps. The border carries
+     the separation; a card that must float adds shadow-raised itself. */
   .surface {
-    @apply rounded-xl border border-border bg-card shadow-card;
+    @apply rounded-xl border border-border bg-card;
   }
   /* Vertical chain used in flow diagrams (CREATE ↓ STICK ↓ …) */
   .flow-chain {
@@ -154,7 +221,7 @@
 }
 
 ::selection {
-  background: oklch(0.55 0.2 259 / 0.18);
+  background: rgb(37 99 235 / 0.18); /* primary */
 }
 
 /* Motion: fast and functional; nothing moves for reduced-motion users. */

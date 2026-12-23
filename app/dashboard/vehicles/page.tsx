@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
 import { qrSvgMarkup, publicVehicleUrl } from "@/lib/qr";
+import { PlateChip } from "@/components/vehicles/PlateChip";
 
 export const metadata = { title: "My Vehicles" };
 
@@ -73,9 +74,7 @@ export default async function VehiclesPage() {
                     </Link>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {vehicle.registrationNumber ? (
-                        <span className="rounded-md border border-foreground/15 bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.12em]">
-                          {vehicle.registrationNumber}
-                        </span>
+                        <PlateChip number={vehicle.registrationNumber} />
                       ) : (
                         <span className="meta">{VEHICLE_TYPE_LABELS[vehicle.type ?? "OTHER"]}</span>
                       )}

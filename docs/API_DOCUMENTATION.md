@@ -114,7 +114,8 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Omitting `limit` gives the default page size of 20 (B-03 fixed).
 
 ### `GET /api/conversations/:id` 📱
-- **Response 200:** `{ id, vehicleId, vehicleName, reason, status, messages: [{ senderType, body, createdAt, seen? }] }` (all messages, ascending).
+- **Response 200:** `{ id, vehicleId, vehicleName, registrationNumber, reason, status, messages: [{ senderType, body, createdAt, seen? }] }` (all messages, ascending).
+- `registrationNumber` (additive, 2026-12-23): `string|null`, the owner's own plate, shown as a plate chip in the thread header. Only consumer: the mobile app (`ConversationDetail`), which treats it as optional, so older app builds and older servers need no migration. The guest demo (`/api/guest/...`) returns it too.
 - `seen` (additive, 2026-12-22) appears only on `OWNER` messages: `true` once the visitor has loaded their thread after the reply. Boolean only.
 - Does **not** mark messages as read. The web thread page does that server-side; mobile calls `/read`.
 

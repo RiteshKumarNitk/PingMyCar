@@ -6,6 +6,68 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-23 — One look on web and app: colours, Inter, plate chip, visitor dark mode
+
+**Changed: colours (web and app)**
+- Brand blue is `#2563EB` everywhere: web buttons (was `#146AE3`), app buttons (was `#1E40AF`), and the stickers, which already used it.
+- Messages and unread counts are **teal on both sides**. In the app they were blue, so a new message looked like a button. Teal is `#007980` (was `#00868C` on the web), dark enough for white 12 px badge text (5.2:1; it was 4.4:1).
+- Warning text is a little darker, `#985B0B`: 4.9:1 on its tint, where it was 4.3:1, e.g. the visitor page's "Not an emergency service" note.
+- The app's success, danger, background, surface, border, ink and muted values now equal the web's. The app's muted text is darker (`#586474`, 6.0:1; it was 3.9:1).
+- App dark theme: teal `#5ECBCB` with navy text on unread counts (`AppColors.onComm`). The old dark-mode badge was white on light blue (2.4:1).
+- The Messages tab badge on the navy bar uses that dark-theme teal, replacing a hard-coded `#3B82F6` with white text (3.7:1).
+- Unread times and the "· N unread" line in the app's Messages list are teal like Home's, not blue.
+
+**Changed: visitor pages follow the phone's dark setting (web)**
+- `/v`, `/vehicle` and `/c` (the QR page, the inactive-QR page and the visitor's conversation) carry `.theme-auto`: a dark phone gets the app's dark palette, a light phone the light one. Fills stay brand blue; blue text and icons switch to `#8AB4FF`. The owner dashboard stays light.
+- **Readable outside:** on the same pages (`.visitor-readable`), supporting text is 16 px, meta text 13 px and grey text darker (7.4:1). Reason chips are 15 px. The chips (at least 56 px, 76 px in the grid) and the full-width Send button were already in place.
+
+**Changed: type**
+- The app now uses **Inter**, like the website: four static weights bundled in `mobile/assets/fonts` (~235 KB total), the licence on the licences page.
+- Body text has no extra tracking on either side. Material 3's Roboto tracking made Inter look loose; with it removed, labels such as "Unread" fit again at 200 % text.
+- The web's `font-feature-settings: "cv11", "ss01"` line was removed. The fontsource files don't contain those features, so it never had any effect.
+- No Devanagari font was added: the UI is English only, and the Hindi sticker text is pre-shaped outlines.
+
+**Changed: plate chip and shape**
+- One plate chip on both sides: web `components/vehicles/PlateChip.tsx` replaces three copies of inline classes; app `PlateChip` was restyled to match. Both use Inter semibold, capitals, 0.12 em tracking, tabular digits, 6 px corners and a 15 % ink border.
+- The plate now also shows in conversation headers (web thread page, app thread). In the app header it takes at most 40 % of the row, so at large text it ends in "…" instead of overflowing.
+- Unread badges: 12 px text (was 11 px) on the web and in the app.
+- Cards are flat on both sides: `.surface` and `Shadows.card` keep the border and drop the near-invisible shadow. Floating cards keep the raised shadow.
+- App buttons and inputs have 10 px corners (`Radii.md`, was 12), like the web.
+
+**API (additive): `GET /api/conversations/:id`**
+- New `registrationNumber: string|null`: the owner's own plate, for the thread header. The only consumer is the mobile app, which treats it as optional, so old app builds and old servers need nothing. The guest demo returns it too.
+
+**Fixed: app at large text sizes (pre-existing, found while checking Inter)**
+- Splash: "Connect Vehicle Owners" overflowed the screen at 200 % text (99 px on a 360 dp phone). It now wraps.
+- Thread: quick-reply chips sat in a fixed 40 px row and were cut off at 200 % text. The row now grows with the text scale.
+
+**Correction: the 2026-12-22 release APK did not contain that day's app changes**
+- The release APK built on 2026-12-22 (18:45) reused a compiled Dart snapshot from 15:15. The Flutter Gradle step was skipped as "up to date", so the motion work was missing from that APK.
+- The same happened with today's first debug builds. Fix: delete `mobile/build/app/intermediates/flutter/<debug|release>` before building, and check that `libapp.so` / `kernel_blob.bin` changed (see DEVELOPMENT_GUIDE → Troubleshooting).
+- Today's release APK was built that way. Its `libapp.so` differs from yesterday's, it contains the Inter fonts, and on the emulator it shows the new colours and type.
+
+**Docs:**
+- DEVELOPMENT_GUIDE → Mobile app → "Colours, type and shape": colour table web ↔ app, contrast, visitor dark mode, Inter and how to regenerate it, radii, plate chip. Also a Troubleshooting row for stale APKs.
+- API_DOCUMENTATION: the new field.
+- docs/README.md: the stack row.
+
+**Verification**
+- App: `flutter analyze`, only the 2 known SDK warnings. `flutter test` 204/204, including:
+  - new `test/theme_test.dart`: web colour values; AA contrast of every text pair in both themes; tab badge; Inter and zero tracking; plate chip;
+  - a 200 % text layout test of the thread, which caught the splash overflow;
+  - the plate in the fake thread at 360/390/412 dp;
+  - the model test for the new field.
+- `test/flutter_test_config.dart` loads Inter for every test. Without it, the first run had 108 failures: text fell back to a font of 1 em squares.
+- Emulator, debug build against a local server (guest demo):
+  - Home, Vehicles (plate chip), Messages (teal unread, AA badge), Thread (plate in the header) at 100 % and 200 % text.
+  - Release build against production: the login screen and the guest demo show Inter, `#2563EB` and teal (pixel-sampled).
+- Web:
+  - `tsc` clean; unit 122/122.
+  - E2E 33/33 (PGlite), including new `tests/e2e/theme.spec.ts` 3/3: visitor page dark on a dark phone and light on a light one, dashboard light under a dark phone, identical plate chip styles.
+  - Integration 13/13, plus a new assertion that the owner's thread detail carries `registrationNumber` (10/10 in `conversations.spec.ts`).
+  - The visitor page was checked in light and dark screenshots.
+- Contrast ratios were computed for every new pair (see the guide).
+
 ## 2026-12-22 — Motion at the moments that matter (web and app)
 
 **Changed: web**

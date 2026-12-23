@@ -385,11 +385,12 @@ class _PrivacyMessage extends StatelessWidget {
               child: Icon(Icons.lock_outline, size: 15, color: c.comm),
             ),
             const SizedBox(width: Space.xs),
-            Text('Connect Vehicle Owners', style: t.titleLarge),
+            // Wraps at large text sizes instead of overflowing the screen.
+            Flexible(child: Text('Connect Vehicle Owners', style: t.titleLarge)),
           ],
         ),
         const SizedBox(height: 6),
-        Text('No phone number required.', style: t.bodyMedium),
+        Text('No phone number required.', style: t.bodyMedium, textAlign: TextAlign.center),
       ],
     );
   }

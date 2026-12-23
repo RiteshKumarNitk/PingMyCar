@@ -158,6 +158,7 @@ function conversation(now: Date, id: string) {
     id: c.id,
     vehicleId: c.vehicleId,
     vehicleName: vehicleName(now, c.vehicleId),
+    registrationNumber: vehicles(now).find((v) => v.id === c.vehicleId)!.registrationNumber,
     reason: c.reason,
     status: c.status,
     messages: c.messages.map((m) => ({ senderType: m.senderType, body: m.body, createdAt: minutesAgo(now, m.minutesAgo) })),

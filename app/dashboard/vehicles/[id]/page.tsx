@@ -14,6 +14,7 @@ import { StatCard } from "@/components/shared/StatCard";
 import { VehicleForm } from "@/components/vehicles/VehicleForm";
 import { DeleteVehicleButton } from "@/components/vehicles/DeleteVehicleButton";
 import { VehicleQrActions } from "@/components/vehicles/VehicleQrActions";
+import { PlateChip } from "@/components/vehicles/PlateChip";
 
 export const metadata = { title: "Vehicle" };
 
@@ -102,9 +103,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
             <h1 className="page-title mt-1.5 truncate">{vehicle.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {vehicle.registrationNumber && (
-                <span className="rounded-md border border-foreground/15 bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.12em]">
-                  {vehicle.registrationNumber}
-                </span>
+                <PlateChip number={vehicle.registrationNumber} />
               )}
               <StatusBadge status={vehicle.qrActive ? "active" : "inactive"} label={vehicle.qrActive ? "QR active" : "QR off"} />
             </div>

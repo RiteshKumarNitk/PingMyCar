@@ -123,7 +123,7 @@ export function StartConversationForm({
                 onClick={() => setSelectedReason(reason.id)}
                 aria-pressed={selected}
                 className={cn(
-                  "press relative flex min-h-19 flex-col items-start justify-between gap-2 rounded-xl border p-3.5 text-left text-sm font-medium leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
+                  "press relative flex min-h-19 flex-col items-start justify-between gap-2 rounded-xl border p-3.5 text-left text-[0.9375rem] font-medium leading-snug outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
                   spanFull && "col-span-2 min-h-14 flex-row items-center justify-start",
                   selected
                     ? "border-primary bg-primary-soft text-foreground ring-2 ring-primary/20"
@@ -190,7 +190,7 @@ export function StartConversationForm({
         </Button>
         {sent && <span className="sr-only" role="status">Message sent. Opening your conversation…</span>}
         {!selectedReason && <p className="meta text-center">Choose a reason above to continue.</p>}
-        <p className="flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+        <p className="flex items-center justify-center gap-1.5 text-center text-[0.9375rem] text-muted-foreground">
           <Lock className="size-3.5 shrink-0" aria-hidden />
           You don&apos;t need to share your phone number or email.
         </p>

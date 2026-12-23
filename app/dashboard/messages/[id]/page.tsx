@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { MessageThread } from "@/components/messages/MessageThread";
 import { BlockConversationButton } from "@/components/messages/BlockConversationButton";
 import { DeleteConversationButton } from "@/components/messages/DeleteConversationButton";
+import { PlateChip } from "@/components/vehicles/PlateChip";
 
 export const metadata = { title: "Message" };
 
@@ -18,7 +19,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
   const conversation = await prisma.conversation.findFirst({
     where: { id, vehicle: { ownerId: session.user.id } },
     include: {
-      vehicle: { select: { id: true, name: true } },
+      vehicle: { select: { id: true, name: true, registrationNumber: true } },
       messages: { orderBy: { createdAt: "asc" } },
     },
   });
@@ -68,6 +69,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
             <Car className="size-4" aria-hidden />
             {conversation.vehicle.name}
           </Link>
+          {conversation.vehicle.registrationNumber && <PlateChip number={conversation.vehicle.registrationNumber} />}
           <span aria-hidden>·</span>
           <span>
             Started{" "}
