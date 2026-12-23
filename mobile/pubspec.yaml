@@ -48,7 +48,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # The OwnerPing logo tile (cut from assets/icon.png), used by BrandMark.
+    # The OwnerPing logo tile (cut from assets/icon.png, the icon source), used by BrandMark.
     - assets/brand/logo_mark.png
     # Inter's licence, shown on the Flutter licences page (see main.dart).
     - assets/fonts/Inter-OFL.txt
@@ -67,8 +67,7 @@ flutter:
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
 
-flutter_launcher_icons:
-  android: true
-  ios: true
-  image_path: "assets/icon.png"
-  min_sdk_android: 23
+# App icons (Android legacy + adaptive + monochrome, iOS, Play, web) are made
+# by `node scripts/generate-icons.mjs` from assets/icon.png. The old
+# flutter_launcher_icons config was removed: it baked the white margin of the
+# source into the iOS and Android icons.
