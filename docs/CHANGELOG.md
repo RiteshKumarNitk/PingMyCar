@@ -8,7 +8,7 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ## 2026-12-24 — Predefined messages: admin-managed categories, nothing typed
 
-**Needs a database migration on production before the deploy:** `20261224120000_predefined_messages`. It only adds: 3 tables, 3 enums, 2 nullable columns (`Conversation.categoryId`, `Message.templateId`), and the starting list (9 categories, 30 messages). It drops nothing and changes no existing row. No new package.
+**Needs a database migration on production before the deploy:** `20261224120000_predefined_messages` (applied to production on 2026-12-24, before the push). It only adds: 3 tables, 3 enums, 2 nullable columns (`Conversation.categoryId`, `Message.templateId`), and the starting list (9 categories, 30 messages). It drops nothing and changes no existing row. No new package.
 
 **Breaking for free text.** Visitors, owners and visitor follow-ups now send the id of a message from the admin's list; the server refuses typed text. App builds made before this change can still read messages but **can't send replies**; install the new APK. Consumers and migration steps: [API_DOCUMENTATION.md](API_DOCUMENTATION.md), "Consumer impact of predefined messages".
 
@@ -45,7 +45,7 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 - API_DOCUMENTATION (new and changed endpoints, admin actions, consumer impact), DATABASE_DOCUMENTATION, ARCHITECTURE, PROJECT_STRUCTURE, KNOWN_ISSUES (predefined only, older apps can't reply, empty reply list, no icons in the app yet), PROJECT_OVERVIEW, RELEASE (the Play listing's visitor line no longer says "write a message"), DEVELOPMENT_GUIDE, PRODUCTION_READINESS, README, QA_TEST_REPORT.
 
-**Verification:** lint 0 errors and 0 warnings; type check passes; production build passes (58 pages); unit 153/153; integration 44/44; e2e 49/49 (the first run failed 3 messaging tests, which clicked the hidden radio inside a row instead of the row; fixed in the tests); QR scan 19/19; Flutter analyzer clean; Flutter 283/283 (7 skipped: the store-image tool). The migration ran only on the throwaway test database. Release APK: built from fresh Dart code, signed with the upload key, 57.0 MB, version 0.1.0 (code 1), Firebase project pingmycar-da11d, contains the reply picker (checked by file hash and text). Details: [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
+**Verification:** lint 0 errors and 0 warnings; type check passes; production build passes (58 pages); unit 153/153; integration 44/44; e2e 49/49 (the first run failed 3 messaging tests, which clicked the hidden radio inside a row instead of the row; fixed in the tests); QR scan 19/19; Flutter analyzer clean; Flutter 283/283 (7 skipped: the store-image tool). The tests ran the migration only on a throwaway database; production got it afterwards, with approval, and read-only checks after the deploy passed (QR pages, categories, old request refused). CI on the pushed commit: all steps passed. Release APK: built from fresh Dart code, signed with the upload key, 57.0 MB, version 0.1.0 (code 1), Firebase project pingmycar-da11d, contains the reply picker (checked by file hash and text). Details: [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
 
 ---
 

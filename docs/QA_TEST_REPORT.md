@@ -9,8 +9,8 @@ not run says **NOT RUN** or **NOT VERIFIED**.
 Same machine and the same kind of throwaway test database (PGlite), with
 the new migration `20261224120000_predefined_messages` applied by
 `prisma migrate deploy`; email, storage, push and the shared rate-limit store
-switched off for every test server. Production was not touched: the
-migration is not applied there yet.
+switched off for every test server. The tests never touched production; the
+migration was applied there afterwards, with the owner's approval (below).
 
 | Check | Command | Result |
 |---|---|---|
@@ -36,9 +36,27 @@ migration is not applied there yet.
 | `tests/e2e/messaging.spec.ts` | changed | The visitor chooses a category and a message, sees exactly what the owner gets, and finds no text box; the owner and the visitor reply by choosing. The first full run failed 3 tests here: the tests clicked the hidden radio inside each row and hit the row's drawn circle; they now click the row, as a person does, and check that its radio is selected |
 | `tests/integration/conversations.spec.ts`, `tests/e2e/access.spec.ts`, `tests/e2e/theme.spec.ts` | changed | Send ids instead of text; field lists include `topic`, `reasonLabel` and `replyOptions` |
 
+### Production, after approval
+
+- **Migration:** `prisma migrate status` first (the only pending migration
+  was this one), then `prisma migrate deploy`, from a copy of `prisma/`
+  outside the repo, before the push. Read-only counts afterwards: 9 active
+  categories (7 for the first message, 1 owner-reply list, 1 visitor
+  follow-up list), 30 active messages, 0 history rows. The old code kept
+  working meanwhile: `/` 200, `/api/health?deep=1` 200, unknown sticker 404.
+- **Deploy checks (read-only):** the demo categories endpoint answers 200
+  with 7 categories; the demo QR page shows step 1 ("What is it about?") and
+  no text box; one real QR page answers 200 with step 1, and its categories
+  endpoint lists 7; `/admin/categories` signed out redirects (307) to
+  `/login`; the old free-text request gets 400 `VALIDATION`; unknown
+  conversation 404; unknown sticker 404; deep health check 200; functions
+  still answer from Singapore.
+- **CI** on the pushed commit: **all steps passed** (8 min).
+- **APK rebuilt from main** after the merge: same app code as the APK above
+  (identical `libapp.so` hash), same signing key, version and Firebase project.
+
 ### Not verified in this round
 
-- The migration on the production database (not applied; needs approval).
 - A real phone with the new APK against the deployed server.
 - Older app builds against the new server: by design they can read but not
   reply (checked by the integration test that the old `{ body }` request gets
