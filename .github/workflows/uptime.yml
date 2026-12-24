@@ -1,0 +1,70 @@
+# Uptime check for the live site. A failed run makes GitHub email the person
+# who last changed the schedule below, so a broken production site is noticed
+# within about 30 minutes instead of when a user complains.
+#
+# - Every 30 minutes: the home page and /api/health (no database).
+# - Every 6 hours and on a manual run: also the database. /api/health?deep=1
+#   runs SELECT 1, and an unknown sticker link must return 404. That page reads
+#   the Vehicle table with every column the app expects, so a migration that
+#   was never applied to production shows up as a 500 here (B-20). Unknown
+#   tokens write nothing. The database checks run rarely on purpose: each one
+#   wakes the Neon compute, which costs compute hours.
+#
+# Every check is retried 3 times, 20 seconds apart: after a quiet period the
+# first database request can take 2 to 3 seconds and fail the 2 second health
+# timeout (BR-13). Only a failure that lasts a whole minute raises an alarm.
+#
+# To check a custom domain instead, set the repository variable
+# UPTIME_BASE_URL (Settings → Secrets and variables → Actions → Variables).
+# GitHub pauses scheduled workflows in a public repository after 60 days with
+# no commits; re-enable it from the Actions tab if that happens.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: ${{ vars.UPTIME_BASE_URL || 'https://ping-my-car.vercel.app' }}
+      CHECK_DATABASE: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *' }}
+    steps:
+      - name: Check the live site
+        shell: bash
+        run: |
+          set -u
+          failed=0
+          check() {
+            local path="$1" want="$2" got=000
+            for attempt in 1 2 3; do
+              got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BASE_URL$path") || got=000
+              if [ "$got" = "$want" ]; then
+                echo "OK   $path -> $got"
+                return 0
+              fi
+              echo "     $path -> $got (expected $want), attempt $attempt of 3"
+              [ "$attempt" -lt 3 ] && sleep 20
+            done
+            echo "::error title=Uptime::$path returned $got, expected $want"
+            failed=1
+          }
+
+          check / 200
+          check /api/health 200
+          if [ "$CHECK_DATABASE" = "true" ]; then
+            check "/api/health?deep=1" 200
+            check /v/uptime-check-not-a-real-sticker 404
+          fi
+          exit "$failed"
