@@ -50,6 +50,10 @@ const nextConfig: NextConfig = {
   // /_next/image endpoint and its attack surface (S-01).
   images: { unoptimized: true },
 
+  // A-07: ESLint runs as its own CI step (`pnpm lint`), so a lint finding is
+  // reported there instead of blocking an urgent production deploy.
+  eslint: { ignoreDuringBuilds: true },
+
   async headers() {
     return [
       { source: "/:path*", headers: baseHeaders },

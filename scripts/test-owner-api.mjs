@@ -66,7 +66,6 @@ const auth = { Authorization: `Bearer ${rawToken}` };
 const meRes = await fetch(`${BASE}/api/auth/get-session`, { headers: auth });
 const me = await meRes.json().catch(() => null);
 check("Bearer get-session works (mobile session)", meRes.status === 200 && me?.user?.id, JSON.stringify(me)?.slice(0, 120));
-const userId = me?.user?.id;
 
 // --- 3. Dashboard summary ------------------------------------------------
 const dashRes = await fetch(`${BASE}/api/dashboard/summary`, { headers: auth });

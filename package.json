@@ -8,6 +8,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d postgres",
     "db:migrate": "prisma migrate dev",
@@ -43,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@neon/config": "^1.7.2",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.1.0",
@@ -52,6 +54,8 @@
     "@types/react-dom": "^19.1.0",
     "@types/web-push": "^3.6.4",
     "dotenv": "^16.4.5",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
     "jsqr": "^1.4.0",
     "prisma": "^6.16.2",
     "tailwind-merge": "^3.3.1",

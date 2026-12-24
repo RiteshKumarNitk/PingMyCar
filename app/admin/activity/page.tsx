@@ -23,7 +23,6 @@ type SearchParams = Promise<{
 
 const SEVERITIES = ["INFO", "WARNING", "ERROR", "CRITICAL"] as const;
 const RESULTS = ["SUCCESS", "FAILURE", "DENIED"] as const;
-const RANGES = ["today", "7d", "30d"] as const;
 const CATEGORIES = [
   "AUTH",
   "USER",

@@ -62,8 +62,9 @@ test("A4 print sheet PDF is a real, page-exact PDF", async () => {
 
 test("A4 sheet contains print instructions and vehicle name", async () => {
   const pdf = await stickerPrintSheetPdf(url, "Honda City");
-  // pdf-lib compresses streams, but the doc struct should exist; instead
-  // verify through the SVG variant, which carries identical content.
+  expect(Buffer.from(pdf).subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  // pdf-lib compresses streams, so check the text through the SVG variant,
+  // which carries identical content.
   const svg = stickerPrintSheetSvg(url, "Honda City");
   expect(svg).toContain("Print at 100% / Actual size");
   expect(svg).toContain("Fit to page");

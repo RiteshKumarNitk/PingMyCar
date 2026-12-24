@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { hasRealName } from "@/lib/onboarding";
 import { OnboardingForm } from "@/components/onboarding/OnboardingForm";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 
 export const metadata = { title: "Get Set Up" };
 
