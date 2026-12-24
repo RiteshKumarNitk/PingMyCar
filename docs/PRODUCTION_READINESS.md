@@ -16,9 +16,12 @@ several operational items are NOT VERIFIED. Each item says how it was checked.
 Not needed: the 12-tester closed test (it applies to personal developer
 accounts; this is an organization account, see [RELEASE.md](RELEASE.md) §5).
 
-Strongly recommended before launch: move Vercel functions to Singapore (BR-10,
-[PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)), and an internal test on a few
-real phones.
+Done: Vercel functions now run in Singapore next to the database (BR-10,
+verified after deploy, [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+
+Strongly recommended before launch: an internal test on a few real phones,
+including "Send a test notification" in the app, and a look at `/admin` →
+Alerts to confirm phone alerts say "working" (BR-15).
 
 ## Business promises chosen in this audit (for review)
 

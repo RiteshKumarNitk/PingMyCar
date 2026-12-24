@@ -17,7 +17,7 @@ against production.
 |---|---|---|---|---|
 | BR-01 | **Critical** | Secrets | Production database password, storage keys and database identifiers committed to the public repository | Removed from the repo. **Rotation is still needed (owner action)** |
 | BR-15 | **High** | Notifications | Owner reports that phone notifications don't arrive | App and token registration checked and fine; the server-side cause is NOT VERIFIED (needs the Vercel key checked). Diagnostics and two fixes shipped, see below |
-| BR-10 | **High** | Performance | Server functions run in the USA while the database is in Singapore | Fixed in code: `vercel.json` pins Singapore (`sin1`); see below for the check after deploy |
+| BR-10 | **High** | Performance | Server functions run in the USA while the database is in Singapore | **Fixed and verified**: functions run in Singapore (`sin1`); database requests about 2× faster |
 | BR-07 | Medium | Auth | Deleting the account didn't sign out other browsers for up to 5 minutes | Fixed and tested |
 | BR-06 | Medium | Storage | Unused upload-URL endpoint: no rate limit, open to suspended owners | Fixed (limit + suspension check); size cap not possible, see below |
 | BR-09 | Medium | Store readiness | App icons had a white frame; no adaptive, monochrome or Play icon | Fixed (generated from one source) |
@@ -114,6 +114,9 @@ bugs to look for.
 - **Fix (2026-12-24, with the owner's go-ahead):** `vercel.json` sets
   `"regions": ["sin1"]` (Singapore), which overrides the project setting on
   the next deploy.
+- **Checked after deploy (2026-12-24):** functions answer from `sin1`;
+  `/api/health?deep=1` median 0.56 s → 0.22 s, `/v/<unknown>` 0.74 s → 0.34 s.
+  **Status: fixed and verified.**
 
 ### BR-07: Account deletion left other browsers signed in (Medium)
 

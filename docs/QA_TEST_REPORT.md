@@ -44,6 +44,17 @@ rate-limit store switched off for every test server.
 - Not checked (no access from here): the Vercel key. After this deploy the
   admin dashboard's Alerts line shows it.
 
+### Production checks after this deploy (read-only)
+
+- Functions answer from Singapore (`x-vercel-id: bom1::sin1::…`).
+- `POST /api/devices/test` without a session: **401**. Unknown conversation
+  `GET /api/public/conversations/<id>`: **404**.
+- `/` 200, `/api/health` 200, `/api/health?deep=1` 200, unknown sticker 404,
+  with the speeds in [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+- The first push failed CI at `pnpm install --frozen-lockfile` (the lockfile
+  had exact ESLint specifiers, package.json `^`); fixed in the next commit. CI on that commit: **all steps passed** (install,
+  lint, type check, unit, migrations, QR scan, e2e, integration, build, audit).
+
 ### Not verified in this round
 
 - A real push on a real phone (test notification, reminder): push providers

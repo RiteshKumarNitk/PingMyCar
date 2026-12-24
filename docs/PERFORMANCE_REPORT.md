@@ -1,5 +1,26 @@
 # Performance report
 
+## 2026-12-24 (after the deploy): functions now in Singapore
+
+Same method as below, 5 requests each, after `vercel.json` moved functions to
+Singapore. Every function response now reads `x-vercel-id: bom1::sin1::…`.
+
+| Request | Before (iad1) median | After (sin1) median | After min / max |
+|---|---|---|---|
+| `/` (static, cached) | 0.27 s | 0.20 s | 0.16 / 1.07 s |
+| `/api/health` (no database) | 0.50 s | 0.26 s | 0.18 / 0.69 s |
+| `/api/health?deep=1` (one `SELECT 1`) | 0.56 s | 0.22 s | 0.18 / 0.68 s |
+| `/v/<unknown token>` (one lookup, 404) | 0.74 s | 0.34 s | 0.22 / 0.85 s |
+| `/api/vehicles` without a session (401) | 0.45 s | 0.42 s | 0.19 / 0.49 s |
+
+Requests that touch the database are now 2 to 2.5 times faster, and a deep
+health check costs about the same as one without the database: the database
+round trip is no longer visible from India. The unauthenticated
+`/api/vehicles` barely changed; it does no database work, so the region was
+never its cost. Logged-in pages (3 to 5 database round trips each) gain the
+most; not measured, because that needs a real owner session. The occasional
+0.7 to 1 s request is a cold function, not the database.
+
 ## 2026-12-24: measured on the live site
 
 Read-only requests from a client in India to `https://ping-my-car.vercel.app`,
