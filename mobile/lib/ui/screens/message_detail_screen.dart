@@ -267,7 +267,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                   ),
                 ),
                 if (open)
-                  _ReplyPicker(
+                  _ReplyComposer(
                     groups: c.replyOptions,
                     // A reply the admin turned off since it was picked is dropped.
                     selectedId: c.replyOptions.any((g) => g.options.any((o) => o.id == _selectedReplyId)) ? _selectedReplyId : null,
@@ -446,10 +446,16 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// The owner's reply box: the admin's predefined replies as chips, then
-/// Send. Nothing is typed; only the chosen reply's id goes to the server.
-class _ReplyPicker extends StatelessWidget {
-  const _ReplyPicker({
+/// Whether the owner hid the suggested replies. Remembered while the app
+/// runs, for every conversation.
+final replySuggestionsHiddenProvider = StateProvider<bool>((ref) => false);
+
+/// The owner's reply bar, laid out like a chat app's: the admin's suggested
+/// replies in one row that scrolls sideways (and can be hidden), then a bar
+/// with the chosen reply and a round Send button. Nothing is typed; only the
+/// chosen reply's id goes to the server.
+class _ReplyComposer extends ConsumerWidget {
+  const _ReplyComposer({
     required this.groups,
     required this.selectedId,
     required this.sending,
@@ -464,72 +470,200 @@ class _ReplyPicker extends StatelessWidget {
   final VoidCallback onSend;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
+    final hidden = ref.watch(replySuggestionsHiddenProvider);
+    void setHidden(bool value) => ref.read(replySuggestionsHiddenProvider.notifier).state = value;
+    final selected = [for (final g in groups) ...g.options].where((o) => o.id == selectedId).firstOrNull;
+
     return Container(
       decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.xxs, Space.md, Space.sm),
       child: SafeArea(
         top: false,
         child: groups.isEmpty
             ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
                 child: Text('No replies are available right now. Please check back later.', style: t.bodyMedium, textAlign: TextAlign.center),
               )
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Scrolls on its own when there are many replies or the text
-                  // is large, so the thread above keeps most of the screen.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.35),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final g in groups) ...[
-                            if (groups.length > 1)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6, top: 2),
-                                child: Text(g.name, style: t.labelLarge),
-                              ),
-                            Wrap(
-                              spacing: Space.xs,
-                              runSpacing: Space.xs,
-                              children: [
-                                for (final o in g.options)
-                                  ChoiceChip(
-                                    label: Text(o.text),
-                                    selected: o.id == selectedId,
-                                    onSelected: sending ? null : (_) => onSelect(o.id),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.xs),
-                          ],
-                        ],
-                      ),
-                    ),
+                  AnimatedSize(
+                    duration: Motion.of(context, Motion.fast),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.bottomCenter,
+                    child: hidden
+                        ? const SizedBox(width: double.infinity, height: Space.xs)
+                        : _Suggestions(
+                            groups: groups,
+                            selectedId: selectedId,
+                            enabled: !sending,
+                            onSelect: onSelect,
+                            onHide: () => setHidden(true),
+                          ),
                   ),
-                  const SizedBox(height: Space.xs),
                   Row(
                     children: [
                       Expanded(
-                        child: Text(selectedId == null ? 'Choose a reply' : 'Ready to send', style: t.bodySmall),
+                        child: _ChosenReply(
+                          text: selected?.text,
+                          hidden: hidden,
+                          onShow: () => setHidden(false),
+                        ),
                       ),
-                      FilledButton.icon(
-                        onPressed: selectedId != null && !sending ? onSend : null,
+                      const SizedBox(width: Space.xs),
+                      IconButton.filled(
+                        tooltip: 'Send reply',
+                        onPressed: selected != null && !sending ? onSend : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: c.surface2,
+                          disabledForegroundColor: c.muted,
+                          fixedSize: const Size(48, 48),
+                        ),
                         icon: sending
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.send_outlined, size: 18),
-                        label: const Text('Send reply'),
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.send_rounded, size: 20),
                       ),
                     ],
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// "Suggested replies" with Hide, and the replies in one sideways row. A long
+/// reply is shortened in its chip; the bar below shows it in full once chosen.
+class _Suggestions extends StatelessWidget {
+  const _Suggestions({
+    required this.groups,
+    required this.selectedId,
+    required this.enabled,
+    required this.onSelect,
+    required this.onHide,
+  });
+
+  final List<ReplyGroup> groups;
+  final String? selectedId;
+  final bool enabled;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final maxChip = MediaQuery.sizeOf(context).width * 0.62;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Suggested replies', style: t.labelMedium?.copyWith(color: c.slate))),
+            TextButton.icon(
+              onPressed: onHide,
+              style: TextButton.styleFrom(foregroundColor: c.slate, visualDensity: VisualDensity.compact),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.expand_more_rounded, size: 20),
+              label: const Text('Hide'),
+            ),
+          ],
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              for (final g in groups) ...[
+                if (groups.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(right: Space.xs),
+                    child: Text(g.name, style: t.labelSmall?.copyWith(color: c.slate)),
+                  ),
+                for (final o in g.options)
+                  Padding(
+                    padding: const EdgeInsets.only(right: Space.xs),
+                    child: ChoiceChip(
+                      label: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxChip),
+                        child: Text(o.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      selected: o.id == selectedId,
+                      onSelected: enabled ? (_) => onSelect(o.id) : null,
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.sm),
+      ],
+    );
+  }
+}
+
+/// The bar beside Send: the chosen reply in full, or a hint. While the
+/// suggestions are hidden, tapping it shows them again.
+class _ChosenReply extends StatelessWidget {
+  const _ChosenReply({required this.text, required this.hidden, required this.onShow});
+
+  final String? text;
+  final bool hidden;
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final chosen = text != null;
+    return Semantics(
+      button: hidden,
+      hint: hidden ? 'Shows the suggested replies' : null,
+      child: Material(
+        color: c.background,
+        shape: StadiumBorder(side: BorderSide(color: chosen ? c.primary.withValues(alpha: 0.55) : c.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: hidden ? onShow : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    chosen ? Icons.check_circle_rounded : Icons.chat_bubble_outline_rounded,
+                    size: 18,
+                    color: chosen ? c.primary : c.slate,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text ?? (hidden ? 'Choose a reply' : 'Pick a reply above'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyMedium?.copyWith(color: chosen ? c.ink : c.slate),
+                    ),
+                  ),
+                  if (hidden) ...[
+                    const SizedBox(width: Space.xxs),
+                    Icon(Icons.expand_less_rounded, size: 20, color: c.slate),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

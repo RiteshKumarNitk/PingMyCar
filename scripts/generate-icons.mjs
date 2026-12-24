@@ -14,6 +14,7 @@
  *   - iOS app icons             every size listed in AppIcon.appiconset/Contents.json (opaque)
  *   - Google Play icon          mobile/store/play-icon-512.png (512x512, opaque, full bleed)
  *   - Web                       app/icon.png, app/apple-icon.png, public/icons/*.png
+ *   - Website logo              public/brand/logo-mark.png (the header and footer mark)
  *
  * It uses sharp, which Next.js already installs (no extra dependency).
  */
@@ -216,6 +217,8 @@ async function main() {
   write(join(root, "public", "icons", "icon-512.png"), await roundedTile(art, stops, 512));
   // Maskable: artwork inside the central 80 % safe zone.
   write(join(root, "public", "icons", "maskable-512.png"), await fullBleed(art, stops, 512, 0.8));
+  // The website's logo (shown at 32 px): the same tile as the app, sharp up to 3x screens.
+  write(join(root, "public", "brand", "logo-mark.png"), await roundedTile(art, stops, 96, 0));
 }
 
 main().catch((err) => {

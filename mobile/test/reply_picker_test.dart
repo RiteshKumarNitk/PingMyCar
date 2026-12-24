@@ -1,6 +1,6 @@
 // Owner replies are chosen, never typed: the thread shows the admin's
-// predefined replies as chips, sends only the chosen reply's id, and marks
-// urgent conversations. Runs against a backend that follows the real
+// predefined replies as one sideways row of chips that can be hidden, sends
+// only the chosen reply's id, and marks urgent conversations. Runs against a backend that follows the real
 // /api/conversations/:id contract (replyOptions, topic).
 import 'dart:convert';
 import 'dart:typed_data';
@@ -44,6 +44,7 @@ class _ThreadBackend implements HttpClientAdapter {
               'messages': [
                 {'id': 'r1', 'text': 'On my way, 2 minutes.', 'priority': 'NORMAL'},
                 {'id': 'r2', 'text': 'Moving it now.', 'priority': 'NORMAL'},
+                {'id': 'r3', 'text': "I can't come right now. Please wait a little, I'm on my way soon.", 'priority': 'NORMAL'},
               ],
             },
           ],
@@ -69,10 +70,12 @@ Future<void> frames(WidgetTester tester, int n) async {
   }
 }
 
-Future<void> _openThread(WidgetTester tester, _ThreadBackend backend) async {
-  tester.view.physicalSize = const Size(390, 844);
+Future<void> _openThread(WidgetTester tester, _ThreadBackend backend, {Size size = const Size(390, 844), double textScale = 1}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final api = ApiClient(tokenStore: FakeTokenStore());
   api.raw.httpClientAdapter = backend;
   final container = ProviderContainer(overrides: [
@@ -99,7 +102,8 @@ void main() {
 
   test('reply options and topic are read from the thread; older servers give none', () {
     final withOptions = ConversationDetail.fromJson(_ThreadBackend()._thread().cast<String, dynamic>());
-    expect(withOptions.replyOptions.single.options.map((o) => o.text), ['On my way, 2 minutes.', 'Moving it now.']);
+    expect(withOptions.replyOptions.single.options.map((o) => o.text),
+        ['On my way, 2 minutes.', 'Moving it now.', "I can't come right now. Please wait a little, I'm on my way soon."]);
     expect(withOptions.topic!.isUrgent, isTrue);
     expect(withOptions.reasonLabel, 'Emergency');
 
@@ -117,17 +121,64 @@ void main() {
 
     expect(find.byType(TextField), findsNothing, reason: 'no free-text reply box');
     expect(find.text('Emergency'), findsWidgets, reason: 'the urgent badge and the title');
-    final send = find.ancestor(of: find.text('Send reply'), matching: find.byWidgetPredicate((w) => w is FilledButton));
-    expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'nothing chosen yet');
+    final send = find.widgetWithIcon(IconButton, Icons.send_rounded);
+    expect(find.byTooltip('Send reply'), findsOneWidget, reason: 'the round button is named for screen readers');
+    expect(tester.widget<IconButton>(send).onPressed, isNull, reason: 'nothing chosen yet');
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Moving it now.'));
     await frames(tester, 3);
-    expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(send).onPressed, isNotNull);
 
     await tester.tap(send);
     await frames(tester, 10);
     final reply = backend.posts.where((p) => p.$1 == '/api/conversations/c1/reply').single;
     expect(reply.$2, {'messageId': 'r2'});
+  });
+
+  testWidgets('the suggestions sit in one row, can be hidden, and come back from the reply bar', (tester) async {
+    await _openThread(tester, _ThreadBackend());
+    final first = find.widgetWithText(ChoiceChip, 'On my way, 2 minutes.');
+    final long = find.byWidgetPredicate((w) => w is ChoiceChip && w.label is ConstrainedBox);
+    expect(find.text('Suggested replies'), findsOneWidget);
+    expect(long, findsNWidgets(3));
+    for (final chip in tester.widgetList(long)) {
+      expect(tester.getTopLeft(find.byWidget(chip)).dy, tester.getTopLeft(first).dy, reason: 'one row, never wrapped');
+    }
+    expect(find.text('Pick a reply above'), findsOneWidget);
+
+    // The long reply is shortened in its chip and shown in full once chosen.
+    const longText = "I can't come right now. Please wait a little, I'm on my way soon.";
+    // Further chips are reached by scrolling the row sideways, as on a phone.
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, longText));
+    await frames(tester, 3);
+    await tester.tap(find.widgetWithText(ChoiceChip, longText));
+    await frames(tester, 3);
+    expect(find.text(longText), findsNWidgets(2), reason: 'chip and reply bar');
+
+    await tester.tap(find.text('Hide'));
+    await frames(tester, 5);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('Suggested replies'), findsNothing);
+    expect(find.text(longText), findsOneWidget, reason: 'the chosen reply stays in the bar');
+    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send_rounded)).onPressed, isNotNull);
+
+    await tester.tap(find.text(longText));
+    await frames(tester, 5);
+    expect(find.byType(ChoiceChip), findsNWidgets(3), reason: 'tapping the bar shows them again');
+  });
+
+  testWidgets('the reply bar fits a 320 dp phone at 200 % text', (tester) async {
+    await _openThread(tester, _ThreadBackend(), size: const Size(320, 640), textScale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Suggested replies'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Moving it now.'));
+    await frames(tester, 3);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Moving it now.'));
+    await frames(tester, 3);
+    await tester.tap(find.text('Hide'));
+    await frames(tester, 5);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Moving it now.'), findsOneWidget);
   });
 
   testWidgets('with no replies offered the box says so instead of a text field', (tester) async {

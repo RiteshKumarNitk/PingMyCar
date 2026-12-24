@@ -79,6 +79,51 @@ test.describe("messaging", () => {
     await visitorContext.close();
   });
 
+  test("suggested replies sit in one row, can be hidden, and the reply bar brings them back", async ({ browser }) => {
+    // A phone-sized visitor: the replies scroll sideways inside the reply
+    // box, never the page.
+    const visitorContext = await browser.newContext({ viewport: { width: 360, height: 740 } });
+    const visitorPage = await visitorContext.newPage();
+    await visitorPage.goto(`/v/${publicToken}`);
+    await chooseLightsOn(visitorPage);
+    await Promise.all([
+      visitorPage.waitForResponse((r) => r.url().includes("/api/public/messages")),
+      visitorPage.click('button:has-text("Send message")'),
+    ]);
+    await visitorPage.waitForURL(/\/c\/[A-Za-z0-9_-]+$/);
+
+    const chips = visitorPage.locator("label").filter({ has: visitorPage.locator('input[name="reply"]') });
+    await expect(chips.first()).toBeVisible();
+    const tops = await chips.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(1);
+    expect(new Set(tops).size).toBe(1);
+    expect(await visitorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // Choose, then hide: the bar keeps the choice, and it still sends.
+    await pick(visitorPage, VISITOR_REPLY.text);
+    await visitorPage.getByRole("button", { name: "Hide suggested replies" }).click();
+    await expect(visitorPage.getByRole("radio", { name: VISITOR_REPLY.text })).toBeHidden();
+    await expect(visitorPage.getByRole("button", { name: VISITOR_REPLY.text, exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+    await Promise.all([
+      visitorPage.waitForResponse(
+        (r) => r.url().includes("/api/public/conversations/") && r.request().method() === "POST" && r.ok()
+      ),
+      visitorPage.getByRole("button", { name: "Send reply" }).click(),
+    ]);
+    await expect(visitorPage.getByRole("log", { name: "Messages" })).toContainText(VISITOR_REPLY.text);
+
+    // Hidden stays hidden for the visit; the bar shows the replies again.
+    await visitorPage.reload();
+    await visitorPage.getByRole("button", { name: "Choose a reply" }).click();
+    await expect(visitorPage.locator("label").filter({ hasText: VISITOR_REPLY.text })).toBeVisible();
+    await expect(visitorPage.getByRole("button", { name: "Hide suggested replies" })).toHaveAttribute("aria-expanded", "true");
+
+    await visitorContext.close();
+  });
+
   test("unknown tokens 404 generically on both public routes", async ({ page }) => {
     const vRes = await page.goto("/v/TOTALLYBOGUS1");
     expect(vRes?.status()).toBe(404);

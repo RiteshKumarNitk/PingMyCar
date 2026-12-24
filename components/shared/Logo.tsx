@@ -1,10 +1,12 @@
+import Image from "next/image";
 import Link from "next/link";
-import { QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Brand mark: a QR tile on midnight navy with a teal "ping" dot.
- * `inverse` renders it for dark (navy) backgrounds.
+ * Brand mark: the OwnerPing tile, the QR car with its teal "ping" on navy.
+ * It is the same artwork as the app and its phone icon
+ * (public/brand/logo-mark.png, made by scripts/generate-icons.mjs).
+ * `inverse` outlines it for dark (navy) backgrounds.
  */
 export function Logo({
   href = "/",
@@ -19,20 +21,14 @@ export function Logo({
 }) {
   const inner = (
     <>
-      <span
-        className={cn(
-          "relative flex size-8 items-center justify-center rounded-[9px] text-white",
-          inverse ? "bg-white/10 ring-1 ring-white/15" : "bg-navy"
-        )}
-      >
-        <QrCode className="size-4.5" strokeWidth={1.75} aria-hidden />
-        <span
-          className={cn(
-            "absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-comm ring-2",
-            inverse ? "ring-navy" : "ring-background"
-          )}
-        />
-      </span>
+      <Image
+        src="/brand/logo-mark.png"
+        alt=""
+        width={32}
+        height={32}
+        loading="eager"
+        className={cn("size-8 shrink-0 rounded-[7px]", inverse && "ring-1 ring-white/20")}
+      />
       {!compact && (
         <span className={cn("text-[1.0625rem] font-semibold tracking-tight", inverse && "text-white")}>OwnerPing</span>
       )}
