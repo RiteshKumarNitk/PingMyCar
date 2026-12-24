@@ -4,6 +4,52 @@ What was run for the audit in [BUG_REPORT.md](BUG_REPORT.md), on the final
 code of that audit. Every result below comes from a run on this date. Anything
 not run says **NOT RUN** or **NOT VERIFIED**.
 
+## Fifth round, 2026-12-24: reply bar and logo
+
+The owner found the conversation messy (the suggested replies filled a third
+of the screen), asked to be able to hide them, and asked for one logo. Chosen:
+one sideways row with Hide; the app's QR-car logo on the website too.
+
+| Check | Command | Result |
+|---|---|---|
+| Typecheck | `pnpm typecheck` | No errors |
+| Lint | `pnpm lint` | No errors |
+| Unit | `pnpm test:unit` | **153 / 153 passed** |
+| QR scan | `pnpm test:scan` | **19 / 19 passed** |
+| Browser (e2e) | `pnpm test:e2e` | **50 / 50 passed** (1 new: one row at 360 px with no sideways page scroll; Hide keeps the chosen reply and it still sends; still hidden after a reload; the bar brings the row back) |
+| Integration | `pnpm test:integration` | **44 / 44 passed** |
+| Production build | `pnpm build` | Compiled; 58 pages |
+| Flutter analyzer | `flutter analyze --no-pub` | No issues |
+| Flutter tests | `flutter test --no-pub` | **293 / 293 passed** (2 new), 7 skipped (the store-image tool) |
+| Look | Screenshots (temporary tests, deleted after) | Website: the visitor's conversation at 360 px with the row shown, a reply chosen and the row hidden; the owner's thread at 1280 px and 360 px; the header and footer logo. App: the thread at 390 dp (shown, chosen, hidden) and at 320 dp with 160 % text. Nothing cut off; the chosen reply shows in full in the bar |
+| Android release build | `flutter build apk --release` | **Built** from fresh Dart code (the old Flutter build folder deleted first): 57.0 MB, signed with the upload key, version 0.1.0 (code 1), Firebase project pingmycar-da11d; contains the reply bar's text ("Suggested replies", "Pick a reply above", "Choose a reply") and the notification prompt's ("Turn on notifications?", "Notifications are off", "Message alerts are muted") |
+
+One thing checked during the look: the first, full-page screenshot showed the
+row scrolled away from the chosen reply. A measured re-run (the row's scroll
+position before and after the click, and after a normal screenshot) showed the
+chosen reply stays in view; the full-page capture is the likely cause. No
+change made. The app's Hide button now has its arrow after the word, as on the
+website.
+
+Not verified: on a real phone. On a desktop, the row scrolls with a touchpad,
+the thin scrollbar or Shift + mouse wheel.
+
+## Fourth round, 2026-12-24: the app asks to turn on notifications (BR-15)
+
+The owner confirmed that alerts arrive once notifications are allowed on the
+phone, and asked for the app to ask. App-only change.
+
+| Check | Command | Result |
+|---|---|---|
+| Flutter analyzer | `flutter analyze --no-pub` | No issues |
+| Flutter tests | `flutter test --no-pub` | **291 / 291 passed** (8 new), 7 skipped (the store-image tool) |
+| Look | Home rendered in a widget test with notifications off | The "Turn on notifications?" dialog over Home, then the "Notifications are off" banner after "Not now", in the app's style; nothing cut off |
+| Android release build | `flutter build apk --release` | Built together with the fifth round (one APK has both); the prompt's text is in it |
+
+Not verified: Android's own permission dialog on a real Android 13+ phone
+(the tests stand in for it). Install the APK and open the app with
+notifications off to see it.
+
 ## Third round, 2026-12-24: predefined messages (branch `feature/message-templates`)
 
 Same machine and the same kind of throwaway test database (PGlite), with

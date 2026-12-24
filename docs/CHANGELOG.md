@@ -6,6 +6,36 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-24 — Reply bar: one row of suggestions that can be hidden; one logo everywhere
+
+Website and app. No API change, no migration.
+
+**Changed**
+
+- **Reply bar** (the owner's thread on the website and in the app, and the visitor's conversation page). The suggested replies used to wrap over several lines and fill a third of a phone screen. Now they sit in one row that scrolls sideways, under "Suggested replies" with a **Hide** button. Below the row is a bar with the chosen reply in full (a long reply is shortened in its chip) and a round Send button that stays grey until a reply is chosen. While the row is hidden, the bar says "Choose a reply" and tapping it brings the row back. In the app, hiding lasts until the app closes; on the website, until the browser tab closes. Replies are still only chosen, never typed; only the chosen reply's id is sent.
+- **One logo.** The website's header and footer show the app's logo (the QR car with the teal signal on navy), the same artwork as the phone icon and the browser tab icon, instead of a generic QR symbol with a dot. `public/brand/logo-mark.png` is made by `scripts/generate-icons.mjs` with the other icons; the other icons it writes came out byte-for-byte unchanged.
+
+**Verification:** typecheck and lint clean; unit 153/153, QR scan 19/19, e2e 50/50 (1 new in `messaging.spec.ts`: at 360 px the replies sit in one row and the page doesn't scroll sideways; Hide keeps the chosen reply and it still sends; the row stays hidden after a reload and the bar brings it back), integration 44/44, production build OK. Flutter analyzer clean; Flutter 293/293 (2 new in `reply_picker_test.dart`: the row hides and the bar brings it back; the bar fits a 320 dp phone at 200 % text), 7 skipped (store-image tool). Looked at screenshots of the visitor's conversation at 360 px, the owner's thread at 1280 and 360 px, the home page header, the footer, and the app's thread at 390 dp and at 320 dp with 160 % text. Release APK (`OwnerPing-0.1.0-chat-notifications.apk`): built from fresh Dart code, signed with the upload key, 57.0 MB, version 0.1.0 (code 1), Firebase project pingmycar-da11d; contains the reply bar's and the notification prompt's text (checked by text). Not tried on a phone yet.
+
+---
+
+## 2026-12-24 — App asks to turn on notifications (cause of BR-15)
+
+App only; no server change, no migration.
+
+**Fixed**
+
+- **Phone alerts didn't arrive because the app never asked for them (BR-15).** Android 13 and later start every app with notifications off, and the app only asked when the owner opened Settings → Notifications. Home now asks once per launch while they're off ("Turn on notifications?", then Android's own dialog) and shows a "Notifications are off" banner with a button until they're on. If Android won't show its dialog any more (refused twice, or switched off for the app), the button opens the app's notification settings; if only the OwnerPing messages channel is muted, it opens that channel. After a "Don't allow" the app doesn't push the owner into settings; the banner's button says "Open settings" instead. When alerts come on, the phone's token is sent to the server again. Nothing shows in a demo session.
+
+**Changed**
+
+- Confirmation dialogs scroll when their text is long at large font sizes (the buttons stay in view), and can name their second button ("Not now").
+- `InfoBanner` can carry a button.
+
+**Verification:** Flutter analyzer clean; Flutter 291/291 (8 new in `notification_prompt_test.dart`: asked once per launch, "Turn on" shows Android's dialog and hides the banner, "Not now" keeps the banner, a "Don't allow" isn't followed by settings, no dialog → settings, a muted channel → its settings, nothing when on, in demo sessions or without Firebase, fits 320 dp at 200 % text), 7 skipped (store-image tool). Rendered Home with notifications off and looked at the dialog and the banner. Ships in the same APK as the reply bar above.
+
+---
+
 ## 2026-12-24 — Predefined messages: admin-managed categories, nothing typed
 
 **Needs a database migration on production before the deploy:** `20261224120000_predefined_messages` (applied to production on 2026-12-24, before the push). It only adds: 3 tables, 3 enums, 2 nullable columns (`Conversation.categoryId`, `Message.templateId`), and the starting list (9 categories, 30 messages). It drops nothing and changes no existing row. No new package.

@@ -270,8 +270,8 @@ Tests: `mobile/test/motion_test.dart` and `tests/e2e/motion.spec.ts` (stagger ca
   field, a new retention rule), update the pages in the same change.
 - **Icons:** `node scripts/generate-icons.mjs` rebuilds every Android
   (legacy, adaptive, monochrome), iOS, Play (`mobile/store/play-icon-512.png`)
-  and web icon from `mobile/assets/icon.png`. Uses the `sharp` that Next.js
-  already installs.
+  and web icon, and the website's logo (`public/brand/logo-mark.png`), from
+  `mobile/assets/icon.png`. Uses the `sharp` that Next.js already installs.
 
 ## Development workflow
 

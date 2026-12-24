@@ -44,7 +44,8 @@ permissions. "Call support" opens the dialer with the number filled in
   rounded corners);
 - the Google Play icon **`mobile/store/play-icon-512.png`** (512×512, opaque,
   full bleed: Play adds the mask);
-- web: `app/icon.png`, `app/apple-icon.png`, `public/icons/*` (web manifest).
+- web: `app/icon.png`, `app/apple-icon.png`, `public/icons/*` (web manifest),
+  and the website's logo `public/brand/logo-mark.png` (header and footer).
 
 Change the design by replacing `mobile/assets/icon.png` and re-running the
 script. Don't use `flutter_launcher_icons`: its old config baked the source's
