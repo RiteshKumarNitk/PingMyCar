@@ -104,7 +104,10 @@ test.describe.serial("conversation privacy & authorization", () => {
   test("2. Visitor token only opens its own conversation; no owner data exposed", async ({ playwright }) => {
     const visitor = await playwright.request.newContext({ baseURL: ORIGIN });
     const own = await (await visitor.get(`/api/public/conversations/${convA.visitorToken}`)).json();
-    expect(Object.keys(own).sort()).toEqual(["messages", "status", "vehicleName"]);
+    // `ownerReminded` (2026-12-24) is a boolean only: whether the owner was
+    // sent a "still waiting" reminder. It says nothing about the owner.
+    expect(Object.keys(own).sort()).toEqual(["messages", "ownerReminded", "status", "vehicleName"]);
+    expect(typeof own.ownerReminded).toBe("boolean");
     expect(own.messages.map((m: { body: string }) => m.body)).toEqual([SECRET_A]);
     expect(JSON.stringify(own)).not.toContain(SECRET_B);
     // U-09: visitor messages may carry a boolean `seen` (never the read time);

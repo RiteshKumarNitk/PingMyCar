@@ -5,6 +5,7 @@ import { hashedIp } from "@/lib/security/ip";
 import { conversationReplyLimit, rateLimit, visitorMessageLimit } from "@/lib/security/rate-limit";
 import { replyMessageSchema } from "@/lib/validation/publicMessage";
 import { notifyOwner } from "@/lib/notifications";
+import { claimReminder, ownerWasReminded, reminderDue, reminderMayApply } from "@/lib/notifications/reminder";
 import { apiError, notFound, parseJson, rateLimited } from "@/lib/api/http";
 
 type RouteContext = { params: Promise<{ visitorToken: string }> };
@@ -14,13 +15,14 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
   const conversation = await prisma.conversation.findUnique({
     where: { visitorTokenHash: hashVisitorToken(visitorToken) },
     include: {
-      vehicle: { select: { name: true, profile: { select: { showVehicleName: true } } } },
+      vehicle: { select: { name: true, ownerId: true, profile: { select: { showVehicleName: true } } } },
       messages: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!conversation) return notFound();
 
-  const expired = conversation.expiresAt < new Date();
+  const now = new Date();
+  const expired = conversation.expiresAt < now;
 
   // The visitor loading their thread marks the owner's replies as seen, so the
   // owner gets "Seen" the same way the visitor does. Only written when there
@@ -30,6 +32,39 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
       where: { conversationId: conversation.id, senderType: "OWNER", readAt: null },
       data: { readAt: new Date() },
     });
+  }
+
+  // A visitor still waiting a few minutes after writing (no reply, message
+  // not even opened) triggers one reminder to the owner; the page then says
+  // so. Queries only run once the thread is old enough and still unanswered.
+  let ownerReminded = false;
+  if (reminderMayApply(conversation.messages, now)) {
+    const ownerId = conversation.vehicle.ownerId;
+    ownerReminded = await ownerWasReminded(ownerId, conversation.id);
+    if (!ownerReminded && !expired && conversation.status === "OPEN" && reminderDue(conversation.messages, now)) {
+      const vehicleName = conversation.vehicle.name;
+      const url = `${appBaseUrl()}/dashboard/messages/${conversation.id}`;
+      const title = `Still waiting: someone messaged you about ${vehicleName}`;
+      const body = `A visitor contacted you about ${vehicleName} and is still waiting for your reply.`;
+      // Either this request claimed the reminder or a parallel poll just did:
+      // both mean one went out, but only the claimant sends it.
+      const claimed = await claimReminder({ ownerId, conversationId: conversation.id, title, body, url });
+      ownerReminded = true;
+      if (claimed) {
+        // PF-04: after the response; notifyOwner never throws. Like every
+        // alert, the lock-screen text carries none of the visitor's words.
+        after(() =>
+          notifyOwner({
+            userId: ownerId,
+            title,
+            body,
+            pushBody: "Someone is still waiting for your reply. Tap to open the conversation.",
+            conversationId: conversation.id,
+            url,
+          })
+        );
+      }
+    }
   }
 
   return NextResponse.json(
@@ -46,6 +81,9 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
         // A boolean only — never the time, so the owner's habits stay private.
         ...(m.senderType === "VISITOR" ? { seen: m.readAt !== null } : {}),
       })),
+      // Additive: true once the owner was sent a reminder and still hasn't
+      // replied, so the waiting visitor knows a second alert went out.
+      ownerReminded,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

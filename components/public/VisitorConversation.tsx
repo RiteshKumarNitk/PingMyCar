@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Check, CheckCircle2, Copy, Lock } from "lucide-react";
+import { BellRing, Bookmark, Check, CheckCircle2, Copy, Lock } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +13,8 @@ type ConversationData = {
   vehicleName: string | null;
   status: string;
   messages: { senderType: "VISITOR" | "OWNER"; body: string; createdAt: string; seen?: boolean }[];
+  /** True once the owner got a reminder and still hasn't replied. */
+  ownerReminded?: boolean;
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -184,6 +186,7 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
   }
 
   const closed = data.status !== "OPEN";
+  const reminded = Boolean(data.ownerReminded) && !closed && !data.messages.some((m) => m.senderType === "OWNER");
   // Server enforces the real limit; this is a soft client-side cap.
   const maxChars = 500;
 
@@ -217,6 +220,15 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
           <Bookmark className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p className="flex-1">Bookmark or save this link — it&apos;s the only way back to your conversation.</p>
           <CopyLinkButton />
+        </div>
+
+        <div role="status" className="mt-3 empty:mt-0">
+          {reminded && (
+            <p className="animate-rise flex items-start gap-2 rounded-lg bg-comm-bg px-3 py-2.5 text-sm text-foreground/80">
+              <BellRing className="mt-0.5 size-4 shrink-0 text-comm" aria-hidden />
+              <span>No reply yet, so we sent the owner a reminder.</span>
+            </p>
+          )}
         </div>
 
         <div className="mt-6">

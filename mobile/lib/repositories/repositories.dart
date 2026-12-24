@@ -310,4 +310,69 @@ class DeviceRepository {
   Future<void> unregisterFcmToken(String token) async {
     await _client.delete('/api/devices/mobile', body: {'token': token});
   }
+
+  /// Sends a test notification to every device of this owner
+  /// (POST /api/devices/test) and returns what happened.
+  Future<TestNotificationResult> sendTestNotification() async {
+    final data = await _client.post('/api/devices/test');
+    return TestNotificationResult.fromJson(data is Map ? data.cast<String, dynamic>() : const {});
+  }
+}
+
+/// The phone side of POST /api/devices/test.
+class TestNotificationResult {
+  const TestNotificationResult({
+    required this.mobileConfigured,
+    required this.mobileDevices,
+    required this.mobileDelivered,
+    required this.webDelivered,
+    this.mobileError,
+  });
+
+  factory TestNotificationResult.fromJson(Map<String, dynamic> json) {
+    int count(Object? v) => v is num ? v.toInt() : 0;
+    final mobile = json['mobile'] is Map ? (json['mobile'] as Map) : const {};
+    final web = json['web'] is Map ? (json['web'] as Map) : const {};
+    return TestNotificationResult(
+      mobileConfigured: mobile['configured'] == true,
+      mobileDevices: count(mobile['devices']),
+      mobileDelivered: count(mobile['delivered']),
+      webDelivered: count(web['delivered']),
+      mobileError: mobile['error'] is String ? mobile['error'] as String : null,
+    );
+  }
+
+  /// The server can send phone notifications at all.
+  final bool mobileConfigured;
+
+  /// Phones registered to this owner.
+  final int mobileDevices;
+
+  /// Phones the push service accepted the test for.
+  final int mobileDelivered;
+
+  /// Why the phone test failed, when the server knows: "credentials" or
+  /// "sender-mismatch" (a server setup problem), "token-expired" (this
+  /// phone's registration was gone; the app registers again) or "other".
+  final String? mobileError;
+
+  /// Browsers the test was also sent to.
+  final int webDelivered;
+
+  /// What the owner is told after tapping "Send a test notification".
+  String get message {
+    if (mobileDelivered > 0) {
+      final phones = mobileDelivered == 1 ? 'your phone' : '$mobileDelivered phones';
+      return 'Test sent to $phones. It should arrive within a few seconds. If it doesn\'t, see "Alerts not arriving?" below.';
+    }
+    if (!mobileConfigured) return 'Phone notifications aren\'t set up on the server yet.';
+    if (mobileError == 'credentials' || mobileError == 'sender-mismatch') {
+      return 'Phone alerts aren\'t working on our side right now. This isn\'t a problem with your phone. Try again later.';
+    }
+    if (mobileError == 'token-expired') {
+      return 'This phone\'s alert registration had expired. It has been renewed: send the test again.';
+    }
+    if (mobileDevices == 0) return 'This phone isn\'t connected for alerts yet. Close this screen, open it again and retry.';
+    return 'The test couldn\'t be delivered. Turn notifications off and on again for OwnerPing, then retry.';
+  }
 }

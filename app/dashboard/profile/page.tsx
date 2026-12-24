@@ -47,7 +47,7 @@ export default async function ProfilePage() {
           <CardDescription>Get browser alerts when someone messages you.</CardDescription>
         </CardHeader>
         <CardContent>
-          <EnableNotifications />
+          <EnableNotifications showTest />
           <Button asChild variant="ghost" size="sm" className="mt-2">
             <Link href="/dashboard/settings">
               Manage email

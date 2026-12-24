@@ -60,13 +60,22 @@ class BrandLogo extends StatelessWidget {
       children: [
         BrandMark(size: markSize, inverse: inverse),
         SizedBox(width: markSize * 0.3),
-        Text(
-          'OwnerPing',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: inverse ? c.onNavy : c.ink,
-                fontSize: markSize * 0.52,
-                letterSpacing: -0.3,
-              ),
+        // The wordmark is a logo, not body text: it grows with the phone's
+        // font size only up to 130 %, and never pushes past a narrow screen
+        // (it overflowed by 118 px at 200 % on a 320 dp phone).
+        Flexible(
+          child: Text(
+            'OwnerPing',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
+            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: inverse ? c.onNavy : c.ink,
+                  fontSize: markSize * 0.52,
+                  letterSpacing: -0.3,
+                ),
+          ),
         ),
       ],
     );

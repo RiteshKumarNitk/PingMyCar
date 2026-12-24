@@ -19,22 +19,37 @@ function statusCodeOf(err: unknown): number | undefined {
   return undefined;
 }
 
+/**
+ * What one send did: whether the channel is set up, devices tried and devices
+ * reached. Devices aren't looked up (0) when the channel isn't set up.
+ * [error] names why nothing (or not everything) went out, when known:
+ * "credentials" (the server's key can't be used), "sender-mismatch" (the key
+ * belongs to another Firebase project than the app), "token-expired" (a
+ * device's registration is gone) or "other". Codes only, never details.
+ */
+export type DeliveryResult = { configured: boolean; devices: number; delivered: number; error?: string };
+
 /** Sends a web push notification to every browser the owner has enabled notifications on. */
-export async function sendPushToUser(userId: string, payload: { title: string; body: string; url?: string }) {
+export async function sendPushToUser(
+  userId: string,
+  payload: { title: string; body: string; url?: string; type?: string }
+): Promise<DeliveryResult> {
   if (!vapidPublicKey || !vapidPrivateKey) {
     if (process.env.NODE_ENV !== "production") {
       console.log(`[dev push] title="${payload.title}" (no VAPID keys configured, skipping)`);
     }
-    return;
+    return { configured: false, devices: 0, delivered: 0 };
   }
 
   const devices = await prisma.device.findMany({ where: { userId, platform: "WEB" } });
+  let delivered = 0;
 
   await Promise.all(
     devices.map(async (device) => {
       try {
         const subscription = JSON.parse(device.fcmToken);
         await webpush.sendNotification(subscription, JSON.stringify(payload));
+        delivered++;
       } catch (err) {
         const statusCode = statusCodeOf(err);
         if (statusCode === 404 || statusCode === 410) {
@@ -46,4 +61,5 @@ export async function sendPushToUser(userId: string, payload: { title: string; b
       }
     })
   );
+  return { configured: true, devices: devices.length, delivered };
 }

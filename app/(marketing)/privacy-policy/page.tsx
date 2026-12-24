@@ -82,7 +82,10 @@ export default function PrivacyPolicyPage() {
         <LegalSection title="Why we use it">
           <ul>
             <li>To run the service you asked for: pass messages between visitors and owners, and show your vehicles.</li>
-            <li>To alert you about new messages by push notification and email.</li>
+            <li>
+              To alert you about new messages by push notification and email, and to remind you once if a visitor is
+              still waiting for your reply after a few minutes.
+            </li>
             <li>To keep the service safe: limit spam, review reported conversations and act on abuse.</li>
             <li>To meet legal obligations and answer lawful requests from authorities.</li>
           </ul>

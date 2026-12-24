@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/api_error.dart';
 import '../../../providers.dart';
+import '../../../services/device_settings.dart';
 import '../../../services/fcm/fcm_bootstrap.dart';
 import '../../components/components.dart';
 
@@ -12,6 +15,10 @@ import '../../components/components.dart';
 /// won't show its dialog (already denied) it opens Settings → Apps →
 /// OwnerPing → Notifications. Once enabled, this device's token is
 /// registered with the backend. Other devices are never affected.
+///
+/// Once on, "Send a test notification" proves alerts really arrive, and
+/// "Alerts not arriving?" gives the battery steps for this phone's maker:
+/// many Android phones stop background apps, which delays or drops alerts.
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -24,6 +31,10 @@ enum _View { checking, unavailable, off, denied, channelOff, on, registrationFai
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with WidgetsBindingObserver {
   _View _view = _View.checking;
   bool _working = false;
+  bool _testing = false;
+
+  /// The phone's maker (Android), for the matching battery steps.
+  String? _maker;
 
   /// Set once the OS refused (no dialog, or the owner said no) — the next
   /// step is system settings, so the copy says so.
@@ -34,6 +45,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refresh();
+    ref.read(deviceSettingsProvider).manufacturer().then((maker) {
+      if (mounted && maker != null) setState(() => _maker = maker);
+    });
   }
 
   @override
@@ -117,6 +131,32 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
     if (ok) _toast("You'll be notified when someone contacts your vehicle.");
   }
 
+  Future<void> _sendTest() async {
+    if (_testing) return;
+    setState(() => _testing = true);
+    try {
+      // Make sure the server has this phone's current token first, so the
+      // test checks the real path (a stale or removed registration is the
+      // most common reason a test can't reach the phone).
+      final fcm = ref.read(fcmInstanceProvider);
+      await fcm?.syncToken(force: true);
+      final result = await ref.read(deviceRepositoryProvider).sendTestNotification();
+      if (result.mobileError == 'token-expired') await fcm?.syncToken(force: true);
+      _toast(result.message);
+    } on ApiException catch (e) {
+      _toast(e.kind == ApiErrorKind.rateLimited ? 'Too many tests. Try again in a few minutes.' : e.message);
+    } catch (_) {
+      _toast("Couldn't send a test. Try again.");
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  Future<void> _openAppDetails() async {
+    final opened = await ref.read(deviceSettingsProvider).openAppDetails();
+    if (!opened) _toast('Open Settings → Apps → OwnerPing, then Battery.');
+  }
+
   void _toast(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -177,6 +217,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
         ),
     };
 
+    final showHelp = !ref.read(authControllerProvider).isGuest &&
+        _view != _View.unavailable &&
+        defaultTargetPlatform == TargetPlatform.android;
+
     final Widget? action = switch (_view) {
       _View.off => AppButton(label: 'Turn on notifications', icon: Icons.notifications_active_outlined, loading: _working, onPressed: _turnOn),
       _View.denied || _View.channelOff =>
@@ -228,6 +272,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
                 const SizedBox(height: Space.xs),
                 Text(body, style: t.bodyMedium),
                 if (action != null) ...[const SizedBox(height: Space.lg), action],
+                if (_view == _View.on) ...[
+                  const SizedBox(height: Space.lg),
+                  AppButton(
+                    label: 'Send a test notification',
+                    icon: Icons.send_outlined,
+                    variant: AppButtonVariant.secondary,
+                    loading: _testing,
+                    onPressed: _sendTest,
+                  ),
+                ],
               ],
             ),
           ),
@@ -250,6 +304,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
                 ],
               ),
             ),
+          if (showHelp) ...[
+            const SizedBox(height: Space.lg),
+            const SectionHeader(title: 'Alerts not arriving?'),
+            Text(
+              'Many Android phones stop apps in the background to save battery, so alerts arrive late or not at all.',
+              style: t.bodyMedium,
+            ),
+            const SizedBox(height: Space.sm),
+            Text(batteryStepsFor(_maker), style: t.bodyMedium),
+            const SizedBox(height: Space.md),
+            AppButton(
+              label: 'Open app settings',
+              icon: Icons.settings_outlined,
+              variant: AppButtonVariant.secondary,
+              onPressed: _openAppDetails,
+            ),
+          ],
         ],
       ),
     );

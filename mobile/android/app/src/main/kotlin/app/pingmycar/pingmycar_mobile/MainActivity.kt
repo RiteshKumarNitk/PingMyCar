@@ -15,6 +15,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "open" -> result.success(openNotificationSettings(call.argument<String>("channelId")))
+                    "appDetails" -> result.success(openAppDetails())
+                    "manufacturer" -> result.success(Build.MANUFACTURER ?: "")
                     else -> result.notImplemented()
                 }
             }
@@ -47,5 +49,16 @@ class MainActivity : FlutterActivity() {
             }
         }
         return false
+    }
+
+    /**
+     * Settings → Apps → OwnerPing: Battery (where phone makers' savers hold
+     * back alerts) and Notifications are one tap away on every Android skin.
+     */
+    private fun openAppDetails(): Boolean = try {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        true
+    } catch (_: Exception) {
+        false
     }
 }

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { buildFcmMessage, ANDROID_MESSAGE_CHANNEL_ID } from "@/lib/notifications/fcm";
+import { buildFcmMessage, ANDROID_MESSAGE_CHANNEL_ID, fcmErrorKind, parseServiceAccount } from "@/lib/notifications/fcm";
+import { testNotificationMessage } from "@/lib/notifications/testMessage";
 
 const APP = "https://ping-my-car.vercel.app";
 
@@ -46,5 +47,57 @@ test.describe("FCM message payload", () => {
       data: Record<string, string>;
     };
     expect(m.data.route).toBeUndefined();
+  });
+
+  test("a test notification is marked as such and opens no conversation", () => {
+    const m = buildFcmMessage(
+      "t",
+      { title: "Test notification", body: "Notifications work.", pushBody: "Notifications work.", url: `${APP}/dashboard/profile`, type: "test" },
+      APP,
+    ) as { notification: { body: string }; data: Record<string, string> };
+    expect(m.data).toEqual({ type: "test", route: "/dashboard/profile" });
+    expect(m.notification.body).toBe("Notifications work.");
+  });
+});
+
+test.describe("FCM server key and send errors", () => {
+  // A made-up key: only its shape matters here.
+  const key = "-----BEGIN PRIVATE KEY-----\nAAAA\nBBBB\n-----END PRIVATE KEY-----\n";
+  const account = { type: "service_account", project_id: "pingmycar-da11d", client_email: "x@pingmycar-da11d.iam.gserviceaccount.com", private_key: key };
+
+  test("reads a correctly pasted key", () => {
+    expect(parseServiceAccount(JSON.stringify(account)).private_key).toBe(key);
+  });
+
+  test("repairs real line breaks pasted inside the private key", () => {
+    const pasted = JSON.stringify(account).replace(/\\n/g, "\n"); // invalid JSON, as a dashboard paste often is
+    expect(() => JSON.parse(pasted)).toThrow();
+    const parsed = parseServiceAccount(pasted);
+    expect(parsed.project_id).toBe("pingmycar-da11d");
+    expect(parsed.private_key).toBe(key);
+  });
+
+  test("repairs a key whose line breaks stayed written as \\n", () => {
+    const doubled = JSON.stringify({ ...account, private_key: key.replace(/\n/g, "\\n") });
+    expect(parseServiceAccount(doubled).private_key).toBe(key);
+  });
+
+  test("names what is wrong, never the key", () => {
+    expect(() => parseServiceAccount("{not json")).toThrow("not valid JSON");
+    expect(() => parseServiceAccount(JSON.stringify({ project_id: "p" }))).toThrow("client_email or private_key missing");
+  });
+
+  test("a sender mismatch is a server problem, not a dead phone", () => {
+    expect(fcmErrorKind("messaging/mismatched-credential")).toBe("sender-mismatch");
+    expect(fcmErrorKind("messaging/registration-token-not-registered")).toBe("token-expired");
+    expect(fcmErrorKind("app/invalid-credential")).toBe("credentials");
+    expect(fcmErrorKind(undefined)).toBe("other");
+  });
+
+  test("the website says when phone alerts fail on the server side", () => {
+    const web = { configured: true, devices: 1, delivered: 0 };
+    expect(testNotificationMessage({ web, mobile: { configured: true, devices: 1, delivered: 0, error: "sender-mismatch" } })).toBe(
+      "Phone alerts aren't working on our side right now, so the test didn't reach your phone. Try again later."
+    );
   });
 });

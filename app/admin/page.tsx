@@ -2,7 +2,12 @@ import { requirePermission } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatCard } from "@/components/shared/StatCard";
+import { formatReplyRate, formatReplyTime, responseStats } from "@/lib/admin/responseStats";
+import { fcmStatus } from "@/lib/notifications/fcm";
 import {
+  BellRing,
+  Clock,
+  MessageSquareReply,
   Users,
   Car,
   QrCode,
@@ -35,6 +40,8 @@ export default async function AdminDashboardPage() {
     scansToday,
     securityEventsToday,
     newUsersToday,
+    responses,
+    phones,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.vehicle.count(),
@@ -45,7 +52,12 @@ export default async function AdminDashboardPage() {
       where: { category: "SECURITY", createdAt: { gte: today } },
     }),
     prisma.user.count({ where: { createdAt: { gte: today } } }),
+    responseStats(prisma, 30),
+    prisma.device.count({ where: { platform: { in: ["ANDROID", "IOS"] } } }),
   ]);
+  // Whether the server can alert phones at all (no secrets shown).
+  const push = fcmStatus();
+  const webPushReady = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 
   // Recent platform activity from the audit log — most recent first, capped.
   const recentActivity = await prisma.auditLog.findMany({
@@ -89,6 +101,43 @@ export default async function AdminDashboardPage() {
           <StatCard key={label} icon={icon} label={label} value={value} />
         ))}
       </div>
+
+      <section aria-labelledby="owner-responses">
+        <h2 id="owner-responses" className="text-lg font-bold tracking-tight">
+          Owner responses (last {responses.days} days)
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Whether visitors get an answer: replies to conversations started in this period, and reminders sent when a
+          visitor was left waiting.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard icon={MessageSquare} label="Conversations started" value={responses.conversations} />
+          <StatCard
+            icon={MessageSquareReply}
+            label="Answered by the owner"
+            value={formatReplyRate(responses.replied, responses.conversations)}
+          />
+          <StatCard icon={Clock} label="Median time to first reply" value={formatReplyTime(responses.medianReplyMinutes)} />
+          <StatCard icon={BellRing} label="Reminders sent" value={responses.reminders} />
+        </div>
+      </section>
+
+      <section aria-labelledby="push-status">
+        <h2 id="push-status" className="text-lg font-bold tracking-tight">
+          Alerts
+        </h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          <li className={push.ready ? "text-foreground" : "font-medium text-destructive"}>
+            Phone alerts (FCM):{" "}
+            {push.ready
+              ? `working, Firebase project ${push.projectId ?? "unknown"}, ${phones} phone${phones === 1 ? "" : "s"} registered`
+              : `NOT working: ${push.problem}. ${phones} registered phone${phones === 1 ? "" : "s"} get no alerts. Fix the variable in Vercel → Settings → Environment Variables, then redeploy.`}
+          </li>
+          <li className={webPushReady ? "text-foreground" : "text-muted-foreground"}>
+            Browser alerts: {webPushReady ? "working" : "not set up (VAPID keys missing)"}
+          </li>
+        </ul>
+      </section>
 
       <section>
         <div className="flex items-center justify-between">

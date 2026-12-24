@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { testNotificationMessage } from "@/lib/notifications/testMessage";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -13,7 +14,43 @@ function urlBase64ToUint8Array(base64String: string) {
 
 type Status = "checking" | "unsupported" | "off" | "granted" | "denied" | "error";
 
-export function EnableNotifications() {
+/** Sends a test alert to all of the owner's devices and says what happened. */
+function TestNotificationButton() {
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  async function send() {
+    if (sending) return;
+    setSending(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/devices/test", { method: "POST" });
+      if (res.status === 429) setResult("Too many tests. Try again in a few minutes.");
+      else if (!res.ok) setResult("Couldn't send a test. Try again.");
+      else setResult(testNotificationMessage(await res.json()));
+    } catch {
+      setResult("Couldn't send a test. Check your connection and try again.");
+    }
+    setSending(false);
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" loading={sending} onClick={send}>
+        Send a test notification
+      </Button>
+      <p role="status" className="basis-full text-sm text-muted-foreground empty:hidden">
+        {result}
+      </p>
+    </>
+  );
+}
+
+/**
+ * Browser notification status and the button to turn them on. [showTest]
+ * adds "Send a test notification" once they are on (the profile page).
+ */
+export function EnableNotifications({ showTest = false }: { showTest?: boolean }) {
   const [status, setStatus] = useState<Status>("checking");
   const [loading, setLoading] = useState(false);
 
@@ -87,11 +124,18 @@ export function EnableNotifications() {
   if (status === "checking" || status === "unsupported") return null;
 
   if (status === "granted") {
-    return (
+    const on = (
       <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
         <BellRing className="size-4 text-success" aria-hidden />
         Browser notifications on
       </span>
+    );
+    if (!showTest) return on;
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {on}
+        <TestNotificationButton />
+      </div>
     );
   }
 

@@ -169,8 +169,9 @@ class FcmService {
   }
 
   /// Registers this device's current token for the signed-in owner. Cheap to
-  /// call often: the same token for the same owner is re-sent at most every
-  /// few hours. Throws on API failure when [throwOnError].
+  /// call often: the same token for the same owner is re-sent at most once an
+  /// hour (the server may have dropped the row meanwhile, e.g. after a failed
+  /// send). Throws on API failure when [throwOnError].
   Future<bool> syncToken({bool force = false, bool throwOnError = false}) async {
     final running = _inFlight;
     if (running != null && !force) return running;
@@ -200,7 +201,7 @@ class FcmService {
       return false;
     }
     fcmLog('Token obtained: ${_short(token)}');
-    final fresh = _registeredAt != null && DateTime.now().difference(_registeredAt!) < const Duration(hours: 6);
+    final fresh = _registeredAt != null && DateTime.now().difference(_registeredAt!) < const Duration(hours: 1);
     if (!force && token == _registeredToken && user == _registeredUser && fresh) return true;
     try {
       await _upload(token);
@@ -245,7 +246,8 @@ class FcmService {
     FirebaseMessaging.onMessage.listen((message) {
       fcmLog('Message received (foreground)');
       _showForegroundBanner(message);
-      _deps.unreadSignal.bump();
+      // A test notification (Settings → Notifications) changes no unread count.
+      if (!message.isTest) _deps.unreadSignal.bump();
     });
 
     // Tapped while backgrounded (app alive).
@@ -275,8 +277,9 @@ class FcmService {
       DateTime.now().millisecondsSinceEpoch % 0x7fffffff,
       notification.title ?? 'New OwnerPing message',
       // Generic body: the visitor's words stay inside the app, behind the
-      // authenticated conversation screen — not on the banner.
-      'Tap to open the private conversation.',
+      // authenticated conversation screen — not on the banner. A test
+      // notification carries no private text, so its own line is shown.
+      message.isTest ? (notification.body ?? 'Notifications work.') : 'Tap to open the private conversation.',
       NotificationDetails(
         android: AndroidNotificationDetails(
           _channel.id,
@@ -296,6 +299,9 @@ class FcmService {
 }
 
 extension RemoteMessageRoute on RemoteMessage {
+  /// Sent by "Send a test notification", not by a visitor.
+  bool get isTest => data['type'] == 'test';
+
   /// App route for this push: the conversation id from `data.conversationId`,
   /// or the web-shaped `data.route` (`/dashboard/messages/<id>`). Nothing
   /// here is trusted: the backend re-verifies ownership on fetch.
