@@ -16,7 +16,7 @@ against production.
 | ID | Severity | Area | Problem | Status |
 |---|---|---|---|---|
 | BR-01 | **Critical** | Secrets | Production database password, storage keys and database identifiers committed to the public repository | Removed from the repo. **Rotation is still needed (owner action)** |
-| BR-15 | **High** | Notifications | Owner reports that phone notifications don't arrive | App and token registration checked and fine; the server-side cause is NOT VERIFIED (needs the Vercel key checked). Diagnostics and two fixes shipped, see below |
+| BR-15 | **High** | Notifications | Owner reports that phone notifications don't arrive | **Cause found:** the app never asked to allow notifications, and Android 13+ starts apps with them off. Alerts arrive once allowed (confirmed by the owner). Fixed: Home now asks, see below |
 | BR-10 | **High** | Performance | Server functions run in the USA while the database is in Singapore | **Fixed and verified**: functions run in Singapore (`sin1`); database requests about 2× faster |
 | BR-07 | Medium | Auth | Deleting the account didn't sign out other browsers for up to 5 minutes | Fixed and tested |
 | BR-06 | Medium | Storage | Unused upload-URL endpoint: no rate limit, open to suspended owners | Fixed (limit + suspension check); size cap not possible, see below |
@@ -61,6 +61,17 @@ bugs to look for.
 ### BR-15: Phone notifications don't arrive (High)
 
 - **Reported:** by the owner on 2026-12-24 ("mobile notification not working").
+- **Cause (found later the same day):** notifications were off on the
+  owner's phone. Android 13 and later start every app with notifications
+  off, and the app only asked when the owner opened Settings →
+  Notifications themselves, so a new owner never got alerts. Once they were
+  allowed, alerts arrived (confirmed by the owner); the server key was fine.
+- **Fixed (app):** Home asks once per launch while notifications are off
+  (an explanation, then Android's own dialog) and keeps a "Notifications
+  are off" banner with a button until they're on. If Android won't show
+  its dialog any more, the button opens the app's notification settings; a
+  muted message channel opens that channel's settings. Nothing shows in a
+  demo session.
 - **Checked, and fine:**
   - The release APK is built for Firebase project `pingmycar-da11d`
     (sender 399111291922), the same project as `google-services.json`.

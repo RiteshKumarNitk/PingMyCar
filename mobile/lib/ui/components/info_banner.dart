@@ -7,12 +7,15 @@ enum BannerTone { info, success, warning, danger }
 /// tinted by tone (paused QR, a failed save, print instructions). Errors are
 /// announced to screen readers when they appear.
 class InfoBanner extends StatelessWidget {
-  const InfoBanner(this.message, {super.key, this.tone = BannerTone.info, this.icon, this.title});
+  const InfoBanner(this.message, {super.key, this.tone = BannerTone.info, this.icon, this.title, this.action});
 
   final String message;
   final BannerTone tone;
   final IconData? icon;
   final String? title;
+
+  /// Optional button under the text (e.g. "Turn on notifications").
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +54,10 @@ class InfoBanner extends StatelessWidget {
                     const SizedBox(height: 2),
                   ],
                   Text(message, style: t.bodyMedium?.copyWith(color: textColor, fontSize: 13.5, height: 1.4)),
+                  if (action != null) ...[
+                    const SizedBox(height: Space.sm),
+                    action!,
+                  ],
                 ],
               ),
             ),

@@ -14,7 +14,8 @@ import 'home_shell.dart' show unreadBadgeProvider;
 /// summary, vehicles, and the conversation list for unread counts per
 /// vehicle). Nothing is faked locally.
 ///
-/// Top to bottom: a light greeting; the owner's vehicles as navy "stage"
+/// Top to bottom: a light greeting; a "Notifications are off" banner when
+/// this phone won't show alerts (asked once per launch); the owner's vehicles as navy "stage"
 /// cards that swipe sideways (emblem, name, plate, QR status, and the
 /// vehicle's scans, last scan and unread messages); round quick controls
 /// that act on the vehicle in view; the newest unread message with a Reply
@@ -188,6 +189,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [
         gutter(const _Header()),
         const SizedBox(height: Space.lg),
+        // Asks once per launch, and stays until this phone shows alerts.
+        gutter(const NotificationsOffBanner()),
         if (failed)
           gutter(
             AppCard(

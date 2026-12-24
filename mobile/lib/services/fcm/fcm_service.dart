@@ -38,6 +38,23 @@ enum NotificationStatus {
   channelOff,
 }
 
+/// The outcome of asking the owner to allow notifications.
+enum PermissionAsk {
+  /// Allowed: alerts will show.
+  granted,
+
+  /// The OS dialog was shown and the owner said no. Don't push them into
+  /// settings right away; offer it on their next tap.
+  declined,
+
+  /// No dialog could be shown (refused before, or switched off for the app):
+  /// only system settings can change it.
+  blocked,
+
+  /// No Firebase in this build/platform.
+  unavailable,
+}
+
 /// Debug-only FCM trace. Never logs full tokens, keys or message content.
 void fcmLog(String message) {
   if (kDebugMode) debugPrint('[FCM] $message');
@@ -155,6 +172,20 @@ class FcmService {
     final settings = await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
     fcmLog('Permission: ${settings.authorizationStatus.name}');
     return status();
+  }
+
+  /// Asks like [requestPermission], and also says whether the owner saw a
+  /// dialog. Android shows its dialog at most twice; after that (or when the
+  /// app is switched off in system settings) the call returns at once with
+  /// no dialog, and only system settings can turn alerts on. A refusal that
+  /// came back faster than a person can tap is treated as "no dialog".
+  Future<PermissionAsk> askPermission() async {
+    final started = DateTime.now();
+    final status = await requestPermission();
+    if (status == NotificationStatus.enabled) return PermissionAsk.granted;
+    if (status == NotificationStatus.unavailable) return PermissionAsk.unavailable;
+    final quick = DateTime.now().difference(started) < const Duration(milliseconds: 600);
+    return quick ? PermissionAsk.blocked : PermissionAsk.declined;
   }
 
   /// Settings → Apps → OwnerPing → Notifications (or the message channel's

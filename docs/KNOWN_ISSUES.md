@@ -55,6 +55,7 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for details:
 ## Technical debt
 
 - CI runs lint, typecheck, unit, QR scan, E2E and integration tests, migrations, build and audit (A-07; ESLint added 2026-12-24).
+- **Phone alerts need the owner's permission on Android 13+.** The app asks on Home (once per launch while they're off) and shows a banner until they're on; an owner who never allows them still gets no alerts, only email if set up.
 - **Phone alerts depend on one Vercel variable (BR-15).** If `GOOGLE_APPLICATION_CREDENTIALS_JSON` is missing, unreadable or from another Firebase project than the app (`pingmycar-da11d`), no phone gets alerts and nothing fails visibly. The admin dashboard's Alerts line says which; check it after every key change.
 - **Reminders depend on the visitor's page staying open.** The "still waiting" reminder is sent by the visitor page's own polling (3 to 60 minutes after the first message), because there is no cron on the Hobby plan. A visitor who leaves within 3 minutes triggers no reminder. A scheduled job could cover that later.
 - **Uptime checks rely on GitHub's scheduler.** `.github/workflows/uptime.yml` runs every 30 minutes (database checks every 6 hours); GitHub can start scheduled runs late and pauses them after 60 days without a commit in a public repository.

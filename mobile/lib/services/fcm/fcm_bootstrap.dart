@@ -8,7 +8,7 @@ import '../../providers.dart';
 import 'fcm_service.dart';
 
 export '../../signals.dart' show UnreadCountSignal, DeepLinkSignal;
-export 'fcm_service.dart' show firebaseMessagingBackgroundHandler, FcmService, NotificationStatus;
+export 'fcm_service.dart' show firebaseMessagingBackgroundHandler, FcmService, NotificationStatus, PermissionAsk;
 
 /// Adapts the Riverpod container to [FcmDeps].
 class ContainerFcmDeps implements FcmDeps {

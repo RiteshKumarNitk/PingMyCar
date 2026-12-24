@@ -11,6 +11,7 @@ Future<bool> confirmDialog(
   required String title,
   required String message,
   required String confirmLabel,
+  String cancelLabel = 'Cancel',
   IconData? icon,
   bool destructive = false,
 }) async {
@@ -19,6 +20,8 @@ Future<bool> confirmDialog(
     builder: (context) {
       final c = AppColors.of(context);
       return AlertDialog(
+        // Long text at large font sizes scrolls; the buttons stay in view.
+        scrollable: true,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -37,7 +40,7 @@ Future<bool> confirmDialog(
           TextButton(
             style: TextButton.styleFrom(foregroundColor: c.slate),
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(cancelLabel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
