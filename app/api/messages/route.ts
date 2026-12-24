@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { withLatestMessage } from "@/lib/conversations/latest";
 import { requireOwner } from "@/lib/api/http";
 import { parseLimit } from "@/lib/api/pagination";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 
 export async function GET(req: NextRequest) {
   const auth = await requireOwner(req);
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
     },
     include: {
       vehicle: { select: { id: true, name: true } },
+      category: TOPIC_CATEGORY_SELECT,
       // PF-03: latest message is attached below (one row per conversation).
     },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -47,6 +49,9 @@ export async function GET(req: NextRequest) {
       vehicleId: c.vehicle.id,
       vehicleName: c.vehicle.name,
       reason: c.reason,
+      // Additive (predefined messages): label, icon, color and priority.
+      reasonLabel: conversationTopic(c).label,
+      topic: conversationTopic(c),
       status: c.expiresAt < now ? "CLOSED" : c.status,
       lastMessage: c.messages[0]
         ? { body: c.messages[0].body, senderType: c.messages[0].senderType, createdAt: c.messages[0].createdAt }

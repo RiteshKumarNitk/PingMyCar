@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { apiError, notFound, parseJson, requireOwner } from "@/lib/api/http";
 import { replyMessageSchema } from "@/lib/validation/publicMessage";
+import { addReplyFromTemplate, resolveTemplate } from "@/lib/templates/store";
+import { duplicateSend, templateUnavailable } from "@/lib/templates/responses";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -12,7 +14,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const conversation = await prisma.conversation.findFirst({
     where: { id, vehicle: { ownerId: auth.session.user.id } },
-    select: { id: true, status: true, expiresAt: true },
+    select: { id: true, status: true, expiresAt: true, vehicleId: true },
   });
   if (!conversation) return notFound();
 
@@ -24,14 +26,18 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const input = await parseJson(request, replyMessageSchema);
   if ("response" in input) return input.response;
 
-  // B-06: one statement — the message and the inbox-ordering bump commit together.
-  await prisma.conversation.update({
-    where: { id: conversation.id },
-    data: {
-      updatedAt: new Date(),
-      messages: { create: { senderType: "OWNER", body: input.data.body } },
-    },
+  // Owners reply with an admin-managed message; the text comes from the
+  // database, never from the request.
+  const template = await resolveTemplate({ use: "OWNER_REPLY", messageId: input.data.messageId });
+  if (!template) return templateUnavailable();
+
+  const sent = await addReplyFromTemplate({
+    conversationId: conversation.id,
+    vehicleId: conversation.vehicleId,
+    senderType: "OWNER",
+    template,
   });
+  if (!sent.ok) return duplicateSend(sent.retryAt, "visitor");
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }

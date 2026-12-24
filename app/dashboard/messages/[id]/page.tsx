@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
+import { listCategories } from "@/lib/templates/store";
+import { CategoryIcon } from "@/components/templates/CategoryIcon";
+import { PriorityBadge } from "@/components/templates/PriorityBadge";
 import { ChevronLeft, Car, Lock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { MessageThread } from "@/components/messages/MessageThread";
@@ -21,6 +24,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
     include: {
       vehicle: { select: { id: true, name: true, registrationNumber: true } },
       messages: { orderBy: { createdAt: "asc" } },
+      category: TOPIC_CATEGORY_SELECT,
     },
   });
   if (!conversation) notFound();
@@ -28,7 +32,8 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
   const expired = conversation.expiresAt < new Date();
   const closed = conversation.status !== "OPEN" || expired;
   const status = expired ? "CLOSED" : conversation.status;
-  const maxChars = Number(process.env.MESSAGE_MAX_CHARS ?? 500);
+  const topic = conversationTopic(conversation);
+  const replyOptions = closed ? [] : await listCategories("OWNER_REPLY");
 
   // Opening the thread marks the visitor's messages as read.
   await prisma.message.updateMany({
@@ -57,7 +62,11 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
               <Lock className="size-3" aria-hidden />
               Private conversation
             </p>
-            <h1 className="page-title mt-1.5">{reasonLabel(conversation.reason)}</h1>
+            <h1 className="page-title mt-1.5 flex items-center gap-2.5">
+              {topic.icon && <CategoryIcon icon={topic.icon} color={topic.color} size="sm" />}
+              {topic.label}
+              <PriorityBadge priority={topic.priority} />
+            </h1>
           </div>
           <StatusBadge status={status === "OPEN" ? "open" : status === "BLOCKED" ? "blocked" : "closed"} className="mt-1" />
         </div>
@@ -106,7 +115,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
               ? "This conversation is blocked."
               : "This conversation has ended."
           }
-          maxChars={maxChars}
+          replyOptions={replyOptions}
         />
       </div>
 

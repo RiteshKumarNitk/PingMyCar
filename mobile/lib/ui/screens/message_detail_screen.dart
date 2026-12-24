@@ -9,16 +9,6 @@ import '../../models/models.dart';
 import '../../providers.dart';
 import '../components/components.dart';
 
-/// One-tap replies (fill the box; the owner can edit before sending). Mirrors
-/// QUICK_REPLIES in lib/messages/quick-replies.ts on the web.
-const kQuickReplies = [
-  'On my way, 2 minutes.',
-  'Moving it now.',
-  'Thanks for letting me know!',
-  'Sorry about that, coming now.',
-  "I'll check it soon.",
-];
-
 /// Message thread. The id comes from a deep link or the list, but it is
 /// never trusted: the backend only returns conversations owned by the
 /// authenticated session (else 404), and opening marks visitor messages
@@ -37,8 +27,8 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   Object? _error;
   bool _sending = false;
   bool _busy = false;
-  final _replyController = TextEditingController();
-  final _replyFocus = FocusNode();
+  /// The predefined reply the owner picked (replies are chosen, never typed).
+  String? _selectedReplyId;
   final _scroll = ScrollController();
   late final UnreadCountSignal _signal;
   late final AppLifecycleListener _lifecycle;
@@ -57,7 +47,6 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _replyController.addListener(() => setState(() {}));
     // Keep the signal itself: ref must not be touched in dispose().
     _signal = ref.read(unreadCountSignalProvider)
       ..addListener(_refreshSilently)
@@ -75,8 +64,6 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     _lifecycle.dispose();
     _signal.removeListener(_refreshSilently);
     if (_signal.activeConversationId == widget.conversationId) _signal.activeConversationId = null;
-    _replyController.dispose();
-    _replyFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -114,13 +101,9 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     }
   }
 
-  void _useQuickReply(String text) {
+  void _pickReply(String id) {
     Haptics.selection();
-    _replyController.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    _replyFocus.requestFocus();
+    setState(() => _selectedReplyId = _selectedReplyId == id ? null : id);
   }
 
   void _scrollToEnd() {
@@ -138,13 +121,13 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   }
 
   Future<void> _reply() async {
-    final body = _replyController.text.trim();
-    if (body.isEmpty || _sending) return;
+    final id = _selectedReplyId;
+    if (id == null || _sending) return;
     setState(() => _sending = true);
     try {
-      await ref.read(conversationRepositoryProvider).reply(widget.conversationId, body);
+      await ref.read(conversationRepositoryProvider).reply(widget.conversationId, id);
       Haptics.sent();
-      _replyController.clear();
+      if (mounted) setState(() => _selectedReplyId = null);
       await _load();
     } on ApiException catch (e) {
       _toast(e.message, retry: _reply);
@@ -284,12 +267,13 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                   ),
                 ),
                 if (open)
-                  _Composer(
-                    controller: _replyController,
-                    focusNode: _replyFocus,
+                  _ReplyPicker(
+                    groups: c.replyOptions,
+                    // A reply the admin turned off since it was picked is dropped.
+                    selectedId: c.replyOptions.any((g) => g.options.any((o) => o.id == _selectedReplyId)) ? _selectedReplyId : null,
                     sending: _sending,
+                    onSelect: _pickReply,
                     onSend: _reply,
-                    onQuickReply: _useQuickReply,
                   )
                 else
                   _ClosedBar(status: c.status),
@@ -357,6 +341,7 @@ class _ThreadHeader extends StatelessWidget {
             children: [
               if (conversation.registrationNumber?.isNotEmpty == true) PlateChip(conversation.registrationNumber!),
               StatusBadge.conversation(conversation.status),
+              if (conversation.topic?.isUrgent == true) UrgentBadge(priority: conversation.topic!.priority),
               if (started != null) Text('Started ${DateFormat('d MMM').format(started.toLocal())}', style: t.bodySmall),
             ],
           ),
@@ -461,111 +446,92 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.focusNode,
+/// The owner's reply box: the admin's predefined replies as chips, then
+/// Send. Nothing is typed; only the chosen reply's id goes to the server.
+class _ReplyPicker extends StatelessWidget {
+  const _ReplyPicker({
+    required this.groups,
+    required this.selectedId,
     required this.sending,
+    required this.onSelect,
     required this.onSend,
-    required this.onQuickReply,
   });
 
-  final TextEditingController controller;
-  final FocusNode focusNode;
+  final List<ReplyGroup> groups;
+  final String? selectedId;
   final bool sending;
+  final ValueChanged<String> onSelect;
   final VoidCallback onSend;
-  final ValueChanged<String> onQuickReply;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final canSend = controller.text.trim().isNotEmpty && !sending;
+    final t = Theme.of(context).textTheme;
     return Container(
       decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.xs + 2, Space.xs, Space.xs + 2),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Quick replies while the box is empty; hidden once typing starts.
-            if (controller.text.isEmpty && !sending)
-              Semantics(
-                container: true,
-                label: 'Quick replies',
-                child: SizedBox(
-                  // 40 at the normal text size; grows with the user's text
-                  // scale so the chip labels are never clipped.
-                  height: 20 + MediaQuery.textScalerOf(context).scale(20),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(right: Space.sm, bottom: 6),
-                    itemCount: kQuickReplies.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
-                    itemBuilder: (context, i) => ActionChip(
-                      label: Text(kQuickReplies[i]),
-                      onPressed: () => onQuickReply(kQuickReplies[i]),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        child: groups.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: Text('No replies are available right now. Please check back later.', style: t.bodyMedium, textAlign: TextAlign.center),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Scrolls on its own when there are many replies or the text
+                  // is large, so the thread above keeps most of the screen.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.35),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final g in groups) ...[
+                            if (groups.length > 1)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6, top: 2),
+                                child: Text(g.name, style: t.labelLarge),
+                              ),
+                            Wrap(
+                              spacing: Space.xs,
+                              runSpacing: Space.xs,
+                              children: [
+                                for (final o in g.options)
+                                  ChoiceChip(
+                                    label: Text(o.text),
+                                    selected: o.id == selectedId,
+                                    onSelected: sending ? null : (_) => onSelect(o.id),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: Space.xs),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: Space.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(selectedId == null ? 'Choose a reply' : 'Ready to send', style: t.bodySmall),
+                      ),
+                      FilledButton.icon(
+                        onPressed: selectedId != null && !sending ? onSend : null,
+                        icon: sending
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.send_outlined, size: 18),
+                        label: const Text('Send reply'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            _input(context, c, canSend),
-          ],
-        ),
       ),
     );
-  }
-
-  Widget _input(BuildContext context, AppColors c, bool canSend) {
-    return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                focusNode: focusNode,
-                controller: controller,
-                minLines: 1,
-                maxLines: 5,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  hintText: 'Reply to the visitor…',
-                  counterText: '',
-                  filled: true,
-                  fillColor: c.surface2,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.xl), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.xl), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Radii.xl),
-                    borderSide: BorderSide(color: c.primary, width: 1.4),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            AnimatedSwitcher(
-              duration: Motion.of(context, Motion.fast),
-              child: sending
-                  ? const SizedBox(
-                      key: ValueKey('sending'),
-                      width: kMinTouch,
-                      height: kMinTouch,
-                      child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
-                    )
-                  : IconButton.filled(
-                      key: const ValueKey('send'),
-                      tooltip: 'Send reply',
-                      onPressed: canSend ? onSend : null,
-                      icon: const Icon(Icons.send_outlined, size: 20),
-                    ),
-            ),
-          ],
-        );
   }
 }
 

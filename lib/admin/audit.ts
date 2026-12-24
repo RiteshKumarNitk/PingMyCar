@@ -64,6 +64,12 @@ const METADATA_KEYS = new Set([
   "reasonCategory",
   "actorRole",
   "targetActorId",
+  // Predefined-message admin (lib/admin/templateActions.ts): a category's
+  // name and use are admin-written labels, never personal data.
+  "name",
+  "use",
+  "direction",
+  "categoryId",
 ]);
 
 /**

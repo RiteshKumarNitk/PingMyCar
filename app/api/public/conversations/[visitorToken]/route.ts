@@ -7,6 +7,8 @@ import { replyMessageSchema } from "@/lib/validation/publicMessage";
 import { notifyOwner } from "@/lib/notifications";
 import { claimReminder, ownerWasReminded, reminderDue, reminderMayApply } from "@/lib/notifications/reminder";
 import { apiError, notFound, parseJson, rateLimited } from "@/lib/api/http";
+import { addReplyFromTemplate, listCategories, resolveTemplate } from "@/lib/templates/store";
+import { duplicateSend, templateUnavailable } from "@/lib/templates/responses";
 
 type RouteContext = { params: Promise<{ visitorToken: string }> };
 
@@ -84,6 +86,9 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
       // Additive: true once the owner was sent a reminder and still hasn't
       // replied, so the waiting visitor knows a second alert went out.
       ownerReminded,
+      // Additive: the follow-ups the visitor can send (admin-managed). Free
+      // text isn't accepted, so a closed thread gets an empty list.
+      replyOptions: !expired && conversation.status === "OPEN" ? await listCategories("VISITOR_REPLY") : [],
     },
     { headers: { "Cache-Control": "no-store" } }
   );
@@ -98,7 +103,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
   const conversation = await prisma.conversation.findUnique({
     where: { visitorTokenHash: hashVisitorToken(visitorToken) },
-    select: { id: true, status: true, expiresAt: true, vehicle: { select: { name: true, ownerId: true } } },
+    select: { id: true, status: true, expiresAt: true, vehicleId: true, vehicle: { select: { name: true, ownerId: true } } },
   });
   if (!conversation) return notFound();
 
@@ -113,21 +118,24 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const input = await parseJson(request, replyMessageSchema);
   if ("response" in input) return input.response;
 
-  // B-06: the message and the inbox-ordering bump commit together.
-  await prisma.conversation.update({
-    where: { id: conversation.id },
-    data: {
-      updatedAt: new Date(),
-      messages: { create: { senderType: "VISITOR", body: input.data.body } },
-    },
+  // Only an active visitor follow-up; its text comes from the database.
+  const template = await resolveTemplate({ use: "VISITOR_REPLY", messageId: input.data.messageId });
+  if (!template) return templateUnavailable();
+
+  const sent = await addReplyFromTemplate({
+    conversationId: conversation.id,
+    vehicleId: conversation.vehicleId,
+    senderType: "VISITOR",
+    template,
   });
+  if (!sent.ok) return duplicateSend(sent.retryAt, "owner");
 
   // PF-04: notify after responding; notifyOwner never throws.
   after(() =>
     notifyOwner({
       userId: conversation.vehicle.ownerId,
       title: `New reply about ${conversation.vehicle.name}`,
-      body: input.data.body,
+      body: template.text,
       pushBody: "The visitor replied. Tap to open the conversation.",
       conversationId: conversation.id,
       url: `${appBaseUrl()}/dashboard/messages/${conversation.id}`,

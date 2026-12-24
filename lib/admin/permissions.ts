@@ -43,6 +43,9 @@ export const PERMISSIONS = [
   "SECURITY_READ",
   "ADMIN_USER_MANAGE",
   "SYSTEM_SETTINGS_MANAGE",
+  // Categories and predefined messages (/admin/categories): what visitors
+  // and owners can send to each other.
+  "TEMPLATE_MANAGE",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -116,6 +119,7 @@ export const ROLE_PERMISSIONS: Partial<Record<Exclude<AdminRole, "SUPER_ADMIN">,
     "ANALYTICS_READ",
     "AUDIT_LOG_READ",
     "SECURITY_READ",
+    "TEMPLATE_MANAGE",
   ],
 };
 

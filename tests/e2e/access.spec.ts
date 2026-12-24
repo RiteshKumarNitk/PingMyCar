@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { signInWithGoogleAndOnboard, type TestOwner } from "../helpers/auth";
 import { deleteUserById, E2E_BASE_URL, testDb } from "../helpers/db";
+import { CONTACT } from "../helpers/templates";
 
 /**
  * Guest (unauthenticated visitor) vs Google-authenticated owner.
@@ -31,7 +32,7 @@ test.describe("guest vs Google owner access", () => {
     expect(pageRes?.status()).toBe(200);
     const send = await guestCtx.request.post("/api/public/messages", {
       headers: ORIGIN,
-      data: { publicToken: vehicle.publicToken, reason: "LIGHTS_ON", body: "Your lights are on" },
+      data: { publicToken: vehicle.publicToken, categoryId: CONTACT.categoryId, messageId: CONTACT.messageId },
     });
     expect(send.status()).toBe(201);
     const { visitorToken } = await send.json();
@@ -87,7 +88,7 @@ test.describe("guest vs Google owner access", () => {
     // Own conversations are visible.
     const conv = await page.request.post("/api/public/messages", {
       headers: ORIGIN,
-      data: { publicToken: second.publicToken, reason: "LIGHTS_ON", body: "hello A" },
+      data: { publicToken: second.publicToken, categoryId: CONTACT.categoryId, messageId: CONTACT.messageId },
     });
     expect(conv.status()).toBe(201);
     const listA = (await (await page.request.get("/api/messages")).json()).conversations as { id: string }[];
@@ -97,7 +98,7 @@ test.describe("guest vs Google owner access", () => {
     const vB = await testDb.vehicle.findFirstOrThrow({ where: { ownerId: ownerB.userId } });
     const convB = await pageB.request.post("/api/public/messages", {
       headers: ORIGIN,
-      data: { publicToken: vB.publicToken, reason: "LIGHTS_ON", body: "hello B" },
+      data: { publicToken: vB.publicToken, categoryId: CONTACT.categoryId, messageId: CONTACT.messageId },
     });
     expect(convB.status()).toBe(201);
     const convBRow = await testDb.conversation.findFirstOrThrow({ where: { vehicleId: vB.id } });

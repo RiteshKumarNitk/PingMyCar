@@ -42,6 +42,7 @@ class ConversationCard extends StatelessWidget {
     final whenStyle = t.bodySmall?.copyWith(color: unread ? c.comm : c.muted); // teal = new message, as on Home
     final bodyStyle = t.bodyMedium?.copyWith(color: unread ? c.ink : c.slate);
     final badges = <Widget>[
+      if (cv.isUrgent) UrgentBadge(priority: cv.topic!.priority),
       if (cv.status != 'OPEN') StatusBadge.conversation(cv.status),
       if (cv.unreadCount > 0) CountBadge(cv.unreadCount),
     ];
@@ -56,6 +57,7 @@ class ConversationCard extends StatelessWidget {
         if (unread) cv.unreadCount > 0 ? '${cv.unreadCount} unread' : 'Unread',
         cv.vehicleName,
         cv.reasonLabel,
+        if (cv.isUrgent) cv.topic!.priority == 'EMERGENCY' ? 'Emergency' : 'Urgent',
         if (cv.lastMessageBody != null) cv.lastMessageBody!,
         when,
         if (cv.status != 'OPEN') cv.status.toLowerCase(),

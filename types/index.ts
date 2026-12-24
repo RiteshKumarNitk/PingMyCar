@@ -29,29 +29,6 @@ export type ContactFlags = {
   allowEmergencyAlerts: boolean;
 };
 
-/**
- * Which VehicleProfile flag gates each reason. "always" means it only needs
- * allowMessages (the master switch) — it has no dedicated category flag.
- */
-export const REASON_VISIBILITY: Record<ContactReasonId, keyof Omit<ContactFlags, "allowMessages"> | "always"> = {
-  LIGHTS_ON: "allowParkingAlerts",
-  MOVE_VEHICLE: "allowParkingAlerts",
-  DOOR_OPEN: "allowParkingAlerts",
-  VEHICLE_ISSUE: "allowVehicleIssues",
-  DAMAGE: "allowDamageReports",
-  SECURITY: "allowEmergencyAlerts",
-  URGENT: "allowEmergencyAlerts",
-  OTHER: "always",
-};
-
-export function visibleReasons(flags: ContactFlags): typeof CONTACT_REASONS[number][] {
-  if (!flags.allowMessages) return [];
-  return CONTACT_REASONS.filter((reason) => {
-    const gate = REASON_VISIBILITY[reason.id];
-    return gate === "always" || flags[gate];
-  });
-}
-
 export type PublicVehicleView = {
   publicToken: string;
   vehicleName: string | null;

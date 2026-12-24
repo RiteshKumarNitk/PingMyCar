@@ -21,6 +21,10 @@ export type ApiErrorCode =
   | "VALIDATION"
   | "CONFLICT"
   | "CONVERSATION_CLOSED"
+  /** 400: the chosen predefined message is disabled, deleted or doesn't exist. */
+  | "TEMPLATE_UNAVAILABLE"
+  /** 409: the same predefined message was sent moments ago (cooldown). */
+  | "DUPLICATE"
   | "RATE_LIMITED"
   | "CROSS_ORIGIN"
   | "UNAVAILABLE"

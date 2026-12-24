@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { withLatestMessage } from "@/lib/conversations/latest";
 import { requireOwner } from "@/lib/api/http";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 import { scheduleCleanup } from "@/lib/maintenance/cleanup";
 
 /**
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
         where: { vehicle: { ownerId } },
         include: {
           vehicle: { select: { id: true, name: true } },
+          category: TOPIC_CATEGORY_SELECT,
           // PF-03: latest message is attached below (one row per conversation).
         },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -65,7 +66,9 @@ export async function GET(request: NextRequest) {
         vehicleId: c.vehicle.id,
         vehicleName: c.vehicle.name,
         reason: c.reason,
-        reasonLabel: reasonLabel(c.reason),
+        reasonLabel: conversationTopic(c).label,
+        // Additive (predefined messages): icon, color and priority.
+        topic: conversationTopic(c),
         status: c.expiresAt < now ? "CLOSED" : c.status,
         unread: unreadIds.has(c.id),
         lastMessageBody: last?.body ?? null,

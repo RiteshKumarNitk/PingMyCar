@@ -118,8 +118,7 @@ export async function rateLimit(options: RateLimitOptions): Promise<RateLimitRes
 
 export function visitorMessageLimit() {
   const limit = Number(process.env.RATE_LIMIT_VISITOR_PER_MINUTE ?? 5);
-  const maxChars = Number(process.env.MESSAGE_MAX_CHARS ?? 500);
-  return { limit, windowMs: 60_000, maxChars };
+  return { limit, windowMs: 60_000 };
 }
 
 function envInt(name: string, fallback: number): number {

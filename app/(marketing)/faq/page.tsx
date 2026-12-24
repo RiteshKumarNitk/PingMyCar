@@ -22,7 +22,7 @@ const GROUPS = [
       },
       {
         q: "What happens when someone scans my QR?",
-        a: "They land on your vehicle's contact page: it shows what you've chosen to make visible, offers message reasons you allow, and lets them send you a private message. You get notified, and you reply from your dashboard.",
+        a: "They land on your vehicle's contact page: it shows what you've chosen to make visible, offers the kinds of message you allow, and lets them pick a ready-made message to send you privately. You get notified and answer by choosing a reply, on the website or in the app.",
       },
     ],
   },
@@ -73,7 +73,7 @@ const GROUPS = [
     items: [
       {
         q: "Can someone misuse my QR?",
-        a: "We've built layered protections: rate limits on anonymous messages, message length limits, and reporting — visitors can report a conversation and you can block any conversation. Abusive senders lose the ability to reach you through that conversation. If you receive threatening messages, contact your local emergency service and report the conversation so it's flagged for moderation.",
+        a: "We've built layered protections: visitors can only pick ready-made messages, so nobody can type insults or links to you; rate limits on anonymous messages; and reporting — visitors can report a conversation and you can block any conversation. Abusive senders lose the ability to reach you through that conversation. If you receive threatening messages, contact your local emergency service and report the conversation so it's flagged for moderation.",
       },
     ],
   },

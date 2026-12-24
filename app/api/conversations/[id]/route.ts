@@ -3,6 +3,8 @@ import { isRecordNotFound, prisma } from "@/lib/db";
 import { apiError, notFound, requireOwner } from "@/lib/api/http";
 import { auditContext, writeAudit } from "@/lib/admin/audit";
 import { OPEN_REPORT_STATUSES } from "@/lib/account/deletion";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
+import { listCategories } from "@/lib/templates/store";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,10 +18,13 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     include: {
       vehicle: { select: { id: true, name: true, registrationNumber: true } },
       messages: { orderBy: { createdAt: "asc" } },
+      category: TOPIC_CATEGORY_SELECT,
     },
   });
   if (!conversation) return notFound();
 
+  const status = conversation.expiresAt < new Date() ? "CLOSED" : conversation.status;
+  const topic = conversationTopic(conversation);
   return NextResponse.json({
     id: conversation.id,
     vehicleId: conversation.vehicle.id,
@@ -27,7 +32,11 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     // Additive (2026-12-23): the owner's own plate, for the thread header.
     registrationNumber: conversation.vehicle.registrationNumber,
     reason: conversation.reason,
-    status: conversation.expiresAt < new Date() ? "CLOSED" : conversation.status,
+    // Additive (predefined messages): what the conversation is about, as the
+    // owner should see it (category name, or the old reason's label).
+    reasonLabel: topic.label,
+    topic,
+    status,
     messages: conversation.messages.map((m) => ({
       senderType: m.senderType,
       body: m.body,
@@ -36,6 +45,9 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       // only, never the time.
       ...(m.senderType === "OWNER" ? { seen: m.readAt !== null } : {}),
     })),
+    // Additive: the replies the owner can send (admin-managed). Free text
+    // isn't accepted; a closed thread gets an empty list.
+    replyOptions: status === "OPEN" ? await listCategories("OWNER_REPLY") : [],
   });
 }
 

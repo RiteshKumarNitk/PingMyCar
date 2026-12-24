@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pingmycar_mobile/core/api_client.dart';
 import 'package:pingmycar_mobile/models/models.dart';
 import 'package:pingmycar_mobile/services/fcm/fcm_service.dart';
-import 'package:pingmycar_mobile/ui/screens/message_detail_screen.dart' show kQuickReplies;
 import 'package:pingmycar_mobile/ui/stickers/sticker_designs.dart' show StickerCopy;
 
 void main() {
@@ -73,9 +72,7 @@ void main() {
     });
   });
 
-  test('copy matches the web (lib/messages/quick-replies.ts, lib/qr/sticker-copy.ts)', () {
-    expect(kQuickReplies.first, 'On my way, 2 minutes.');
-    expect(kQuickReplies, hasLength(5));
+  test('sticker copy matches the web (lib/qr/sticker-copy.ts)', () {
     expect(StickerCopy.headline, 'NEED THE OWNER?');
     expect(StickerCopy.cta, 'SCAN TO MESSAGE');
   });

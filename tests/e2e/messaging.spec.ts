@@ -1,6 +1,24 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { signInWithGoogleAndOnboard, type TestOwner } from "../helpers/auth";
 import { deleteUserById, testDb } from "../helpers/db";
+import { OWNER_REPLY, VISITOR_REPLY } from "../helpers/templates";
+
+/**
+ * Picks a predefined message the way a person does: by tapping its row. The
+ * radio inside is visually hidden, so clicking it directly would hit the row's
+ * drawn circle instead. The check afterwards proves the choice reached the
+ * radio that screen readers and the form use.
+ */
+async function pick(page: Page, text: string) {
+  await page.locator("label").filter({ hasText: text }).click();
+  await expect(page.getByRole("radio", { name: text })).toBeChecked();
+}
+
+/** The visitor's first message: a category, then one of its predefined messages. */
+async function chooseLightsOn(page: Page) {
+  await page.getByRole("button", { name: /Lights and doors/ }).click();
+  await pick(page, "Your vehicle's lights are on.");
+}
 
 test.describe("messaging", () => {
   let owner: TestOwner | undefined;
@@ -22,8 +40,10 @@ test.describe("messaging", () => {
     const visitorPage = await visitorContext.newPage();
 
     await visitorPage.goto(`/v/${publicToken}`);
-    await visitorPage.click('button:has-text("Lights are on")');
-    await visitorPage.fill("textarea", "Your headlights are on!");
+    await chooseLightsOn(visitorPage);
+    // The preview shows exactly what the owner gets; nothing can be typed.
+    await expect(visitorPage.getByText("Lights and doors: Your vehicle's lights are on.")).toBeVisible();
+    await expect(visitorPage.locator("textarea")).toHaveCount(0);
     await Promise.all([
       visitorPage.waitForResponse((r) => r.url().includes("/api/public/messages") && r.request().method() === "POST"),
       visitorPage.click('button:has-text("Send message")'),
@@ -32,18 +52,29 @@ test.describe("messaging", () => {
     const visitorToken = visitorPage.url().split("/").pop()!;
 
     await page.goto("/dashboard/messages");
-    await expect(page.locator("body")).toContainText("Your headlights are on!");
-    await page.click('a:has-text("Lights are on")');
+    await expect(page.locator("body")).toContainText("Your vehicle's lights are on.");
+    await page.click('a:has-text("Lights and doors")');
     await page.waitForURL(/\/dashboard\/messages\/[a-f0-9-]+$/);
 
-    await page.fill("textarea", "Thanks, on my way!");
+    // The owner replies by choosing; there is no reply text box.
+    await expect(page.locator("textarea")).toHaveCount(0);
+    await pick(page, OWNER_REPLY.text);
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/conversations/") && r.request().method() === "POST"),
-      page.click('button:has-text("Reply")'),
+      page.getByRole("button", { name: "Send reply" }).click(),
     ]);
 
     await visitorPage.goto(`/c/${visitorToken}`);
-    await expect(visitorPage.locator("body")).toContainText("Thanks, on my way!");
+    await expect(visitorPage.locator("body")).toContainText(OWNER_REPLY.text);
+
+    // The visitor's follow-up is chosen too.
+    await pick(visitorPage, VISITOR_REPLY.text);
+    await Promise.all([
+      visitorPage.waitForResponse((r) => r.url().includes(`/api/public/conversations/${visitorToken}`) && r.request().method() === "POST"),
+      visitorPage.getByRole("button", { name: "Send reply" }).click(),
+    ]);
+    await page.reload();
+    await expect(page.locator("body")).toContainText(VISITOR_REPLY.text);
 
     await visitorContext.close();
   });
@@ -63,8 +94,7 @@ test.describe("messaging", () => {
     const visitorPage = await visitorContext.newPage();
 
     await visitorPage.goto(`/v/${publicToken}`);
-    await visitorPage.click('button:has-text("Lights are on")');
-    await visitorPage.fill("textarea", "Test message");
+    await chooseLightsOn(visitorPage);
     await Promise.all([
       visitorPage.waitForResponse((r) => r.url().includes("/api/public/messages")),
       visitorPage.click('button:has-text("Send message")'),
@@ -87,7 +117,7 @@ test.describe("messaging", () => {
     await expect(visitorPage.locator("body")).toContainText("no longer active");
 
     await visitorPage.goto(`/c/${visitorToken}`);
-    await expect(visitorPage.locator("textarea")).toBeVisible();
+    await expect(visitorPage.locator("label").filter({ hasText: VISITOR_REPLY.text })).toBeVisible();
 
     await visitorContext.close();
   });
@@ -100,8 +130,7 @@ test.describe("messaging", () => {
     const visitorPage = await visitorContext.newPage();
 
     await visitorPage.goto(`/v/${publicToken}`);
-    await visitorPage.click('button:has-text("Lights are on")');
-    await visitorPage.fill("textarea", "Test message");
+    await chooseLightsOn(visitorPage);
     await Promise.all([
       visitorPage.waitForResponse((r) => r.url().includes("/api/public/messages")),
       visitorPage.click('button:has-text("Send message")'),
@@ -130,7 +159,7 @@ test.describe("messaging", () => {
     await expect(page.locator("body")).toContainText("blocked");
 
     const replyAfterBlock = await visitorPage.request.post(`/api/public/conversations/${visitorToken}`, {
-      data: { body: "trying to reply after block" },
+      data: { messageId: VISITOR_REPLY.messageId },
     });
     expect(replyAfterBlock.status()).toBe(400);
 

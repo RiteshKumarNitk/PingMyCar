@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/badge";
 import { MessageThread } from "@/components/messages/MessageThread";
 import { ReportConversationLink } from "@/components/public/ReportConversationLink";
+import type { PublicCategory } from "@/lib/templates/rules";
 
 type ConversationData = {
   vehicleName: string | null;
@@ -15,6 +16,8 @@ type ConversationData = {
   messages: { senderType: "VISITOR" | "OWNER"; body: string; createdAt: string; seen?: boolean }[];
   /** True once the owner got a reminder and still hasn't replied. */
   ownerReminded?: boolean;
+  /** The follow-ups the visitor can send (empty once the thread is closed). */
+  replyOptions?: PublicCategory[];
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -187,8 +190,6 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
 
   const closed = data.status !== "OPEN";
   const reminded = Boolean(data.ownerReminded) && !closed && !data.messages.some((m) => m.senderType === "OWNER");
-  // Server enforces the real limit; this is a soft client-side cap.
-  const maxChars = 500;
 
   return (
     <Shell>
@@ -242,7 +243,7 @@ export function VisitorConversation({ visitorToken }: { visitorToken: string }) 
             viewerRole="VISITOR"
             messages={data.messages}
             closed={closed}
-            maxChars={maxChars}
+            replyOptions={data.replyOptions ?? []}
             // This page fetches its own data: reload it right after a send
             // instead of refreshing the server tree on a timer.
             pollMs={0}

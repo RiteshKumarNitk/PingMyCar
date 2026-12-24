@@ -4,7 +4,9 @@ import { generateVisitorToken, hashVisitorToken, appBaseUrl } from "@/lib/securi
 import { hashedIp } from "@/lib/security/ip";
 import { rateLimit, vehicleConversationLimit, visitorMessageLimit } from "@/lib/security/rate-limit";
 import { startConversationSchema } from "@/lib/validation/publicMessage";
-import { visibleReasons, reasonLabel, type ContactReasonId } from "@/types";
+import { resolveTemplate, startConversationFromTemplate } from "@/lib/templates/store";
+import { alertBody, alertTitle, effectivePriority, lockScreenBody, switchAllows } from "@/lib/templates/rules";
+import { duplicateSend, templateUnavailable } from "@/lib/templates/responses";
 import { notifyOwner } from "@/lib/notifications";
 import { apiError, notFound, parseJson, rateLimited } from "@/lib/api/http";
 
@@ -17,7 +19,7 @@ export async function POST(request: NextRequest) {
 
   const input = await parseJson(request, startConversationSchema);
   if ("response" in input) return input.response;
-  const { publicToken, reason, body: messageBody } = input.data;
+  const { publicToken, categoryId, messageId } = input.data;
 
   const vehicle = await prisma.vehicle.findUnique({
     where: { publicToken },
@@ -31,9 +33,13 @@ export async function POST(request: NextRequest) {
     return apiError(403, "This vehicle isn't accepting messages", "FORBIDDEN");
   }
 
-  const allowedReasonIds = new Set(visibleReasons(vehicle.profile).map((r) => r.id));
-  if (!allowedReasonIds.has(reason as ContactReasonId)) {
-    return apiError(400, "That reason isn't available for this vehicle", "VALIDATION");
+  // The text comes from the database, never from the request: an unknown,
+  // disabled or deleted message, or one from another category, is refused.
+  const template = await resolveTemplate({ use: "CONTACT", categoryId, messageId });
+  if (!template) return templateUnavailable();
+  // The owner's per-vehicle switches hide categories; a hidden one can't be sent.
+  if (!switchAllows(template.category.ownerSwitch, vehicle.profile)) {
+    return apiError(400, "The owner doesn't accept this kind of message", "VALIDATION");
   }
 
   // S-02: per-vehicle cap — independent of the (proxy-dependent) client IP.
@@ -45,31 +51,28 @@ export async function POST(request: NextRequest) {
   const visitorToken = generateVisitorToken();
   const expiresAt = new Date(Date.now() + CONVERSATION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
-  const conversation = await prisma.conversation.create({
-    data: {
-      vehicleId: vehicle.id,
-      visitorTokenHash: hashVisitorToken(visitorToken),
-      reason: reason as ContactReasonId,
-      expiresAt,
-      messages: {
-        create: { senderType: "VISITOR", reason: reason as ContactReasonId, body: messageBody },
-      },
-    },
-    select: { id: true },
+  const sent = await startConversationFromTemplate({
+    vehicleId: vehicle.id,
+    visitorTokenHash: hashVisitorToken(visitorToken),
+    expiresAt,
+    template,
   });
+  if (!sent.ok) return duplicateSend(sent.retryAt, "owner");
 
   // PF-04: the message is saved; notifying runs after the response so the
   // visitor never waits on email / push providers. notifyOwner never throws.
-  const label = reasonLabel(reason);
+  const priority = effectivePriority(template, template.category);
+  const body = alertBody(template.category.name, template.text);
   after(() =>
     notifyOwner({
       // Owner comes from the database (QR token → vehicle → owner), never the visitor.
       userId: vehicle.ownerId,
-      title: `New message about ${vehicle.name}`,
-      body: `${label}: ${messageBody}`,
-      pushBody: `${label} — someone contacted you about your vehicle.`,
-      conversationId: conversation.id,
-      url: `${appBaseUrl()}/dashboard/messages/${conversation.id}`,
+      title: alertTitle(priority, vehicle.name),
+      body,
+      // S-08: the lock screen names the category, never the message.
+      pushBody: lockScreenBody(template.category.name),
+      conversationId: sent.conversationId,
+      url: `${appBaseUrl()}/dashboard/messages/${sent.conversationId}`,
     })
   );
 

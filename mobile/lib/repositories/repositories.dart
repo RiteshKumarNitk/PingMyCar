@@ -262,8 +262,10 @@ class ConversationRepository {
     await _client.post('/api/conversations/$id/report', body: {if (reason != null) 'reason': reason});
   }
 
-  Future<void> reply(String id, String body) async {
-    await _client.post('/api/conversations/$id/reply', body: {'body': body});
+  /// Sends one of the admin's predefined replies, by id. The server builds
+  /// the text; there is no free-text reply.
+  Future<void> reply(String id, String messageId) async {
+    await _client.post('/api/conversations/$id/reply', body: {'messageId': messageId});
   }
 
   Future<void> block(String id) async {

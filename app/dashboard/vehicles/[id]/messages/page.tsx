@@ -4,7 +4,7 @@ import { MessageSquare } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { withLatestMessage } from "@/lib/conversations/latest";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -31,6 +31,7 @@ export default async function VehicleMessagesPage({
     await prisma.conversation.findMany({
       where: { vehicleId: vehicle.id },
       orderBy: { updatedAt: "desc" },
+      include: { category: TOPIC_CATEGORY_SELECT },
     })
   );
   const unreadGroups = conversations.length
@@ -73,7 +74,7 @@ export default async function VehicleMessagesPage({
                   className="block rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium">{reasonLabel(c.reason)}</span>
+                    <span className="text-sm font-medium">{conversationTopic(c).label}</span>
                     <Badge
                       variant={status === "OPEN" ? "success" : status === "BLOCKED" ? "danger" : "secondary"}
                     >

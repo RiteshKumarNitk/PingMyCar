@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { withLatestMessage } from "@/lib/conversations/latest";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 import { Car, MessageSquare, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ export default async function MessagesPage({
     },
     include: {
       vehicle: { select: { id: true, name: true } },
+      category: TOPIC_CATEGORY_SELECT,
       // PF-03: latest message is attached below (one row per conversation).
       // Report indicator only (open reports) — no report content is loaded.
       _count: { select: { reports: { where: { status: { in: ["NEW", "INVESTIGATING"] } } } } },
@@ -169,7 +170,7 @@ export default async function MessagesPage({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className={cn("truncate text-[0.9375rem]", unreadCount > 0 ? "font-semibold" : "font-medium")}>
-                      {reasonLabel(c.reason)}
+                      {conversationTopic(c).label}
                     </span>
                     <time dateTime={c.updatedAt.toISOString()} className="meta shrink-0">
                       {c.updatedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ·{" "}

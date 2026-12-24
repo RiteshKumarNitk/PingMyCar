@@ -105,3 +105,41 @@ class CountBadge extends StatelessWidget {
     );
   }
 }
+
+/// "Emergency" / "Urgent" next to a conversation whose message the admin
+/// marked high priority. Icon plus text, never color alone.
+class UrgentBadge extends StatelessWidget {
+  const UrgentBadge({super.key, required this.priority});
+
+  /// HIGH or EMERGENCY (NORMAL shows nothing).
+  final String priority;
+
+  @override
+  Widget build(BuildContext context) {
+    if (priority == 'NORMAL') return const SizedBox.shrink();
+    final c = AppColors.of(context);
+    final emergency = priority == 'EMERGENCY';
+    final fg = emergency ? c.danger : c.warning;
+    final bg = emergency ? c.dangerSoft : c.warningSoft;
+    final text = emergency ? 'Emergency' : 'Urgent';
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Radii.pill)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(emergency ? Icons.emergency_outlined : Icons.warning_amber_rounded, size: 13, color: fg),
+            const SizedBox(width: 4),
+            Text(
+              text,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

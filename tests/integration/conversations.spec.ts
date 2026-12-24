@@ -10,6 +10,7 @@
 import { test, expect, type APIRequestContext, type Browser, type BrowserContext } from "@playwright/test";
 import { signInAsGoogleUser } from "../helpers/auth";
 import { E2E_BASE_URL, isLocalDatabaseUrl, E2E_DATABASE_URL, testDb as prisma } from "../helpers/db";
+import { CONTACT, OWNER_REPLY, VISITOR_REPLY } from "../helpers/templates";
 
 test.skip(!isLocalDatabaseUrl(E2E_DATABASE_URL), "Set E2E_DATABASE_URL to a localhost database (refusing to touch any other DB).");
 
@@ -30,10 +31,16 @@ async function createVehicle(owner: Actor, name: string): Promise<string> {
   return (await res.json()).vehicle.publicToken as string;
 }
 
-async function visitorMessage(req: APIRequestContext, publicToken: string, body: string) {
+/**
+ * Starts a conversation the way a visitor does (a predefined message), then
+ * stores `secret` as a second visitor message straight in the test database:
+ * a stand-in for the free-text messages written before predefined messages,
+ * so the privacy checks below have unique content to look for.
+ */
+async function visitorMessage(req: APIRequestContext, publicToken: string, secret: string) {
   const res = await req.post("/api/public/messages", {
     headers: { Origin: ORIGIN },
-    data: { publicToken, reason: "LIGHTS_ON", body },
+    data: { publicToken, categoryId: CONTACT.categoryId, messageId: CONTACT.messageId },
   });
   expect(res.status(), await res.text()).toBe(201);
   const { visitorToken } = (await res.json()) as { visitorToken: string };
@@ -42,6 +49,7 @@ async function visitorMessage(req: APIRequestContext, publicToken: string, body:
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
+  await prisma.message.create({ data: { conversationId: conv.id, senderType: "VISITOR", body: secret } });
   return { visitorToken, conversationId: conv.id };
 }
 
@@ -82,7 +90,7 @@ test.describe.serial("conversation privacy & authorization", () => {
 
     const foreign = `/api/conversations/${convB.conversationId}`;
     expect((await ownerA.req.get(foreign)).status()).toBe(404);
-    expect((await ownerA.req.post(`${foreign}/reply`, { headers: { Origin: ORIGIN }, data: { body: "x" } })).status()).toBe(404);
+    expect((await ownerA.req.post(`${foreign}/reply`, { headers: { Origin: ORIGIN }, data: { messageId: OWNER_REPLY.messageId } })).status()).toBe(404);
     expect((await ownerA.req.patch(`${foreign}/read`, { headers: { Origin: ORIGIN } })).status()).toBe(404);
     expect((await ownerA.req.post(`${foreign}/block`, { headers: { Origin: ORIGIN } })).status()).toBe(404);
     expect((await ownerA.req.delete(foreign, { headers: { Origin: ORIGIN } })).status()).toBe(404);
@@ -98,7 +106,19 @@ test.describe.serial("conversation privacy & authorization", () => {
     await prisma.vehicle.update({ where: { id: vA.id }, data: { registrationNumber: "KA01AB1234" } });
     const detail = await (await ownerA.req.get(`/api/conversations/${convA.conversationId}`)).json();
     expect(detail.registrationNumber).toBe("KA01AB1234");
-    expect(Object.keys(detail).sort()).toEqual(["id", "messages", "reason", "registrationNumber", "status", "vehicleId", "vehicleName"]);
+    // reasonLabel, topic and replyOptions: additive (predefined messages, 2026-12-24).
+    expect(Object.keys(detail).sort()).toEqual([
+      "id",
+      "messages",
+      "reason",
+      "reasonLabel",
+      "registrationNumber",
+      "replyOptions",
+      "status",
+      "topic",
+      "vehicleId",
+      "vehicleName",
+    ]);
   });
 
   test("2. Visitor token only opens its own conversation; no owner data exposed", async ({ playwright }) => {
@@ -106,9 +126,10 @@ test.describe.serial("conversation privacy & authorization", () => {
     const own = await (await visitor.get(`/api/public/conversations/${convA.visitorToken}`)).json();
     // `ownerReminded` (2026-12-24) is a boolean only: whether the owner was
     // sent a "still waiting" reminder. It says nothing about the owner.
-    expect(Object.keys(own).sort()).toEqual(["messages", "ownerReminded", "status", "vehicleName"]);
+    // `replyOptions` (2026-12-24): the admin's follow-up messages, the same for everyone.
+    expect(Object.keys(own).sort()).toEqual(["messages", "ownerReminded", "replyOptions", "status", "vehicleName"]);
     expect(typeof own.ownerReminded).toBe("boolean");
-    expect(own.messages.map((m: { body: string }) => m.body)).toEqual([SECRET_A]);
+    expect(own.messages.map((m: { body: string }) => m.body)).toEqual([CONTACT.text, SECRET_A]);
     expect(JSON.stringify(own)).not.toContain(SECRET_B);
     // U-09: visitor messages may carry a boolean `seen` (never the read time);
     // nothing else is exposed.
@@ -135,7 +156,7 @@ test.describe.serial("conversation privacy & authorization", () => {
     const conv = await visitorMessage(visitor, token, `seen-check-${run}`);
     const reply = await ownerB.req.post(`/api/conversations/${conv.conversationId}/reply`, {
       headers: { Origin: ORIGIN },
-      data: { body: "Moving it now." },
+      data: { messageId: OWNER_REPLY.messageId },
     });
     expect(reply.status(), await reply.text()).toBeLessThan(300);
 
@@ -147,7 +168,7 @@ test.describe.serial("conversation privacy & authorization", () => {
     expect((await ownerView()).map((m) => m.seen)).toEqual([false]);
 
     const visitorView = await (await visitor.get(`/api/public/conversations/${conv.visitorToken}`)).json();
-    expect(visitorView.messages.map((m: { body: string }) => m.body)).toContain("Moving it now.");
+    expect(visitorView.messages.map((m: { body: string }) => m.body)).toContain(OWNER_REPLY.text);
 
     expect((await ownerView()).map((m) => m.seen)).toEqual([true]);
   });
@@ -216,7 +237,7 @@ test.describe.serial("conversation privacy & authorization", () => {
     const visitor = await playwright.request.newContext({ baseURL: ORIGIN });
     const reply = await visitor.post(`/api/public/conversations/${convA.visitorToken}`, {
       headers: { Origin: ORIGIN },
-      data: { body: "still here?" },
+      data: { messageId: VISITOR_REPLY.messageId },
     });
     expect(reply.status()).toBe(400);
 
@@ -244,7 +265,7 @@ test.describe.serial("conversation privacy & authorization", () => {
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { action: "ADMIN_DELETED_CONVERSATION", actorId: admin.userId, resourceId: convB.conversationId },
     });
-    expect(audit.metadata).toMatchObject({ count: 1 });
+    expect(audit.metadata).toMatchObject({ count: 2 });
     expect(JSON.stringify(audit)).not.toContain(SECRET_B);
 
     const visitor = await playwright.request.newContext({ baseURL: ORIGIN });

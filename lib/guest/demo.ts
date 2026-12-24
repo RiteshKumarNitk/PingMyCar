@@ -1,5 +1,7 @@
 import { publicVehicleUrl, DEMO_PUBLIC_TOKEN } from "@/lib/security/tokens";
 import { reasonLabel } from "@/types";
+import { defaultCategories } from "@/lib/templates/defaults";
+import { conversationTopic } from "@/lib/templates/topic";
 
 /**
  * Guest/reviewer demo data — static, in-memory, clearly labelled "Demo".
@@ -75,7 +77,7 @@ const CONVERSATIONS: {
     reason: "LIGHTS_ON",
     status: "OPEN",
     messages: [
-      { senderType: "VISITOR", body: "Hi! Your headlights are still on — parked near gate 2. (Demo message)", minutesAgo: 4, read: false },
+      { senderType: "VISITOR", body: "Your vehicle's lights are on. (Demo message)", minutesAgo: 4, read: false },
     ],
   },
   {
@@ -84,8 +86,8 @@ const CONVERSATIONS: {
     reason: "MOVE_VEHICLE",
     status: "OPEN",
     messages: [
-      { senderType: "VISITOR", body: "Your car is blocking my driveway, could you move it please? (Demo message)", minutesAgo: 95, read: true },
-      { senderType: "OWNER", body: "So sorry — coming down in 2 minutes. (Demo reply)", minutesAgo: 90, read: true },
+      { senderType: "VISITOR", body: "Your car is blocking my vehicle. (Demo message)", minutesAgo: 95, read: true },
+      { senderType: "OWNER", body: "On my way, 2 minutes. (Demo reply)", minutesAgo: 90, read: true },
       { senderType: "VISITOR", body: "Thank you! (Demo message)", minutesAgo: 80, read: true },
     ],
   },
@@ -95,7 +97,7 @@ const CONVERSATIONS: {
     reason: "DAMAGE",
     status: "CLOSED",
     messages: [
-      { senderType: "VISITOR", body: "Someone scraped your scooter's mirror while parking. (Demo message)", minutesAgo: 60 * 26, read: true },
+      { senderType: "VISITOR", body: "Someone hit your vehicle while it was parked. (Demo message)", minutesAgo: 60 * 26, read: true },
     ],
   },
 ];
@@ -118,6 +120,8 @@ function messageList(now: Date, vehicleId?: string) {
         vehicleId: c.vehicleId,
         vehicleName: vehicleName(now, c.vehicleId),
         reason: c.reason,
+        reasonLabel: reasonLabel(c.reason),
+        topic: conversationTopic(c),
         status: c.status,
         lastMessage: { body: last.body, senderType: last.senderType, createdAt: minutesAgo(now, last.minutesAgo) },
         updatedAt: minutesAgo(now, last.minutesAgo),
@@ -160,8 +164,12 @@ function conversation(now: Date, id: string) {
     vehicleName: vehicleName(now, c.vehicleId),
     registrationNumber: vehicles(now).find((v) => v.id === c.vehicleId)!.registrationNumber,
     reason: c.reason,
+    reasonLabel: reasonLabel(c.reason),
+    topic: conversationTopic(c),
     status: c.status,
     messages: c.messages.map((m) => ({ senderType: m.senderType, body: m.body, createdAt: minutesAgo(now, m.minutesAgo) })),
+    // Same shape as the owner API; a guest's send is simulated in the app.
+    replyOptions: c.status === "OPEN" ? defaultCategories("OWNER_REPLY") : [],
   };
 }
 

@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/admin/auth";
 import { roleHasPermission } from "@/lib/admin/permissions";
 import { deleteConversation, moderateConversation, readMessageContent } from "@/lib/admin/actions";
 import { prisma } from "@/lib/db";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 import { Badge } from "@/components/ui/badge";
 import { AdminActionDialog, AdminActionRow } from "@/components/admin/AdminActionDialog";
 import { RevealConversationContent } from "@/components/admin/RevealConversationContent";
@@ -35,6 +35,7 @@ export default async function AdminConversationPage({ params }: { params: Promis
       updatedAt: true,
       expiresAt: true,
       vehicle: { select: { id: true, name: true, ownerId: true, owner: { select: { name: true } } } },
+      category: TOPIC_CATEGORY_SELECT,
       messages: { select: { senderType: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       reports: { select: { id: true, status: true, createdAt: true }, orderBy: { createdAt: "desc" } },
     },
@@ -59,7 +60,7 @@ export default async function AdminConversationPage({ params }: { params: Promis
 
       <section className="rounded-xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="page-title">{reasonLabel(conversation.reason)}</h1>
+          <h1 className="page-title">{conversationTopic(conversation).label}</h1>
           <Badge variant={conversation.status === "OPEN" ? "success" : conversation.status === "BLOCKED" ? "danger" : "secondary"}>
             {conversation.status}
           </Badge>

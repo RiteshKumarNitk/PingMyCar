@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { StatCard } from "@/components/shared/StatCard";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 import { VEHICLE_TYPE_LABELS } from "@/lib/validation/vehicle";
 import { Greeting } from "@/components/dashboard/Greeting";
 import { EnableNotifications } from "@/components/dashboard/EnableNotifications";
@@ -40,6 +40,7 @@ export default async function DashboardPage() {
       where: { vehicle: { ownerId } },
       include: {
         vehicle: { select: { name: true } },
+        category: TOPIC_CATEGORY_SELECT,
         // PF-03: latest message is attached below (one row per conversation).
       },
       orderBy: { updatedAt: "desc" },
@@ -171,7 +172,7 @@ export default async function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
                           <span className={cn("truncate text-sm", unread ? "font-semibold" : "font-medium")}>
-                            {reasonLabel(c.reason)}
+                            {conversationTopic(c).label}
                           </span>
                           <span className="meta shrink-0">{timeAgo(c.updatedAt)}</span>
                         </div>

@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Send } from "lucide-react";
+import { Check, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { FormMessage } from "@/components/ui/field";
 import { friendlyError } from "@/lib/ui/errors";
 import { cn } from "@/lib/utils";
-import { QUICK_REPLIES } from "@/lib/messages/quick-replies";
+import type { PublicCategory } from "@/lib/templates/rules";
 
 type Message = {
   senderType: "VISITOR" | "OWNER";
@@ -35,7 +34,7 @@ export function MessageThread({
   viewerRole,
   closed,
   closedLabel = "This conversation has ended.",
-  maxChars,
+  replyOptions,
   pollMs = 15000,
   onSent,
 }: {
@@ -46,7 +45,11 @@ export function MessageThread({
   viewerRole: "VISITOR" | "OWNER";
   closed: boolean;
   closedLabel?: string;
-  maxChars: number;
+  /**
+   * The admin's predefined replies for this viewer. Replies are chosen,
+   * never typed: only the chosen message's id is posted.
+   */
+  replyOptions: PublicCategory[];
   /** How often to refresh while the page is open (0 disables). */
   pollMs?: number;
   /**
@@ -56,10 +59,10 @@ export function MessageThread({
   onSent?: () => void;
 }) {
   const router = useRouter();
-  const [body, setBody] = useState("");
+  const [messageId, setMessageId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const groups = replyOptions.filter((c) => c.messages.length > 0);
   // Messages on screen at mount open still; ones that arrive later (a poll,
   // or this viewer's own send) rise in. Keys are indexes and messages are
   // append-only, so each one mounts — and animates — exactly once.
@@ -83,7 +86,7 @@ export function MessageThread({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (sending) return;
+    if (sending || !messageId) return;
     setError(null);
     setSending(true);
 
@@ -92,7 +95,7 @@ export function MessageThread({
       res = await fetch(submitUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ messageId }),
       });
     } catch {
       setSending(false);
@@ -108,7 +111,7 @@ export function MessageThread({
       return;
     }
 
-    setBody("");
+    setMessageId(null);
     if (onSent) onSent();
     else router.refresh();
   }
@@ -157,53 +160,57 @@ export function MessageThread({
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="surface space-y-3 p-3">
-          <label htmlFor="replyBody" className="sr-only">
-            Write a reply
-          </label>
-          {viewerRole === "OWNER" && (
-            <div role="group" aria-label="Quick replies" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              {QUICK_REPLIES.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  onClick={() => {
-                    setBody(text);
-                    textareaRef.current?.focus();
-                  }}
-                  className="press shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-sm text-foreground hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {text}
-                </button>
-              ))}
+          {groups.length === 0 ? (
+            <p className="supporting px-1 py-2 text-center">No replies are available right now. Please check back later.</p>
+          ) : (
+            groups.map((g) => (
+              <fieldset key={g.id}>
+                <legend className={cn("text-sm font-medium", groups.length === 1 && "sr-only")}>
+                  {groups.length === 1 ? "Choose a reply" : g.name}
+                </legend>
+                <div className="mt-1 flex flex-wrap gap-2 px-0.5 pb-0.5">
+                  {g.messages.map((m) => {
+                    const selected = messageId === m.id;
+                    return (
+                      <label
+                        key={m.id}
+                        className={cn(
+                          "press flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-surface-2 text-foreground hover:border-primary hover:text-primary"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="reply"
+                          value={m.id}
+                          checked={selected}
+                          onChange={() => {
+                            setMessageId(m.id);
+                            setError(null);
+                          }}
+                          className="sr-only"
+                        />
+                        {selected && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+                        {m.text}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))
+          )}
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          {groups.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+              <span className="meta">{messageId ? "Ready to send" : "Choose a reply above"}</span>
+              <Button type="submit" disabled={!messageId} loading={sending}>
+                {!sending && <Send aria-hidden />}
+                {sending ? "Sending…" : "Send reply"}
+              </Button>
             </div>
           )}
-          <Textarea
-            ref={textareaRef}
-            id="replyBody"
-            rows={2}
-            className="min-h-20 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
-            placeholder="Write a reply…"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-            maxLength={maxChars}
-            required
-          />
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-            <span className="meta">
-              {body.length}/{maxChars} · Cmd/Ctrl+Enter to send
-            </span>
-            <Button type="submit" disabled={!body.trim()} loading={sending}>
-              {!sending && <Send aria-hidden />}
-              {sending ? "Sending…" : "Reply"}
-            </Button>
-          </div>
         </form>
       )}
     </div>

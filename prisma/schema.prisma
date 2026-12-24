@@ -181,9 +181,10 @@ model Vehicle {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @default(now()) @updatedAt
 
-  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner         User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   profile       VehicleProfile?
   conversations Conversation[]
+  sendHistory   NotificationHistory[]
 
   @@index([ownerId])
 }
@@ -228,10 +229,16 @@ model Conversation {
   /// Reserved for a future retention feature; currently unused. No
   /// conversations or messages are deleted automatically.
   keptAt           DateTime?
+  /// The admin-managed category the visitor chose. Null for conversations
+  /// started before categories existed (they only have `reason`). `reason`
+  /// is still filled, from the category's reasonCode, for older clients.
+  categoryId       String?
 
-  vehicle  Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  messages Message[]
-  reports  Report[]
+  vehicle     Vehicle               @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  category    NotificationCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  messages    Message[]
+  reports     Report[]
+  sendHistory NotificationHistory[]
 
   @@index([vehicleId, createdAt])
   /// Inbox ordering: an owner's conversations, most recently active first.
@@ -240,6 +247,7 @@ model Conversation {
   @@index([vehicleId, status])
   /// Reserved with keptAt for future retention; currently unused.
   @@index([keptAt, updatedAt])
+  @@index([categoryId])
 }
 
 model Report {
@@ -271,13 +279,19 @@ model Message {
   createdAt      DateTime       @default(now())
   /// When the owner first viewed this message in the dashboard.
   readAt         DateTime?
+  /// The predefined message this was sent from. Null for messages written
+  /// before predefined messages replaced free text. `body` keeps the text as
+  /// it was sent, so later template edits never rewrite history.
+  templateId     String?
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation Conversation                 @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  template     NotificationMessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
   @@index([conversationId, createdAt])
   /// Unread badges: count VISITOR messages where readAt IS NULL without a
   /// table scan as message volume grows.
   @@index([conversationId, senderType, readAt])
+  @@index([templateId])
 }
 
 model Notification {
@@ -347,4 +361,113 @@ model AuditLog {
   @@index([severity])
   @@index([resourceType, resourceId])
   @@index([result])
+}
+
+// ---------------------------------------------------------------------------
+// Predefined messages (admin-managed). Visitors, owners and visitor follow-ups
+// pick one of these; nobody types free text. The server builds every message
+// from these rows, never from text a client sends.
+// ---------------------------------------------------------------------------
+
+/// Where a category's messages are offered.
+enum CategoryUse {
+  /// The QR page: a visitor's first message to an owner.
+  CONTACT
+  /// The owner's replies in a conversation.
+  OWNER_REPLY
+  /// The visitor's follow-up messages in a conversation.
+  VISITOR_REPLY
+}
+
+enum TemplatePriority {
+  NORMAL
+  HIGH
+  EMERGENCY
+}
+
+/// Which of the owner's per-vehicle contact switches (VehicleProfile) can
+/// hide a CONTACT category. ALWAYS: shown whenever the vehicle accepts
+/// messages at all.
+enum OwnerContactSwitch {
+  PARKING
+  VEHICLE_ISSUES
+  DAMAGE
+  EMERGENCY
+  ALWAYS
+}
+
+model NotificationCategory {
+  id          String             @id @default(uuid())
+  use         CategoryUse        @default(CONTACT)
+  name        String
+  description String?
+  /// Key from the fixed icon list (lib/templates/icons.ts, mirrored in the app).
+  icon        String
+  /// #RRGGBB, dark enough to read on white (checked when saved).
+  color       String
+  priority    TemplatePriority   @default(NORMAL)
+  ownerSwitch OwnerContactSwitch @default(ALWAYS)
+  /// The fixed reason stored on conversations from this category, so older
+  /// app versions and reports keep working.
+  reasonCode  ContactReason      @default(OTHER)
+  enabled     Boolean            @default(true)
+  sortOrder   Int                @default(0)
+  /// Soft delete: hidden everywhere, kept so old conversations keep their label.
+  deletedAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @default(now()) @updatedAt
+
+  templates     NotificationMessageTemplate[]
+  conversations Conversation[]
+  sendHistory   NotificationHistory[]
+
+  @@index([use, deletedAt, sortOrder])
+}
+
+model NotificationMessageTemplate {
+  id              String            @id @default(uuid())
+  categoryId      String
+  text            String
+  enabled         Boolean           @default(true)
+  /// Null: use the category's priority.
+  priority        TemplatePriority?
+  sortOrder       Int               @default(0)
+  /// The same message can't be sent to the same vehicle again within this
+  /// many minutes (0 = only the short duplicate guard applies).
+  cooldownMinutes Int               @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @default(now()) @updatedAt
+
+  category    NotificationCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  messages    Message[]
+  sendHistory NotificationHistory[]
+
+  @@index([categoryId, deletedAt, sortOrder])
+}
+
+/// One row per predefined message sent. Keeps a snapshot of the category
+/// name, text and priority as sent, so editing or deleting a template never
+/// changes history. Used for cooldowns and duplicate checks. No IP address
+/// or other visitor detail is stored.
+model NotificationHistory {
+  id             String           @id @default(uuid())
+  vehicleId      String?
+  conversationId String?
+  categoryId     String?
+  templateId     String?
+  senderType     SenderType
+  categoryName   String
+  messageText    String
+  priority       TemplatePriority
+  createdAt      DateTime         @default(now())
+
+  vehicle      Vehicle?                     @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  conversation Conversation?                @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  category     NotificationCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  template     NotificationMessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId, templateId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([createdAt])
 }

@@ -45,7 +45,7 @@ test.describe("theme", () => {
     const visitor = await browser.newContext({ colorScheme: "dark" });
     const v = await visitor.newPage();
     await v.goto(`/v/${publicToken}`);
-    await expect(v.getByRole("button", { name: /Lights are on/ })).toBeVisible();
+    await expect(v.getByRole("button", { name: /Lights and doors/ })).toBeVisible();
 
     expect(await bodyLightness(v)).toBeLessThan(0.15);
     // Text stays readable on the dark card: light ink, light muted text.
@@ -65,7 +65,7 @@ test.describe("theme", () => {
     const visitor = await browser.newContext({ colorScheme: "light" });
     const v = await visitor.newPage();
     await v.goto(`/v/${publicToken}`);
-    await expect(v.getByRole("button", { name: /Lights are on/ })).toBeVisible();
+    await expect(v.getByRole("button", { name: /Lights and doors/ })).toBeVisible();
     expect(await bodyLightness(v)).toBeGreaterThan(0.9);
     const note = v.getByText("You don't need to share your phone number or email.");
     expect(await lightness(note, "color")).toBeLessThan(0.35);

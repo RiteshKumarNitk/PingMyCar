@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { FormMessage } from "@/components/ui/field";
 import { VehiclePublicCard } from "@/components/vehicles/VehiclePublicCard";
+import type { PreviewCategory } from "@/lib/templates/store";
 import { hasRealName } from "@/lib/auth/identity";
 import type { VEHICLE_TYPES } from "@/lib/validation/vehicle";
 
@@ -80,6 +81,7 @@ export function VehicleProfileForm({
   vehicle,
   toggles: initialToggles,
   owner,
+  categories,
 }: {
   vehicle: {
     id: string;
@@ -95,6 +97,8 @@ export function VehicleProfileForm({
     image: string | null;
     phoneNumber: string | null;
   };
+  /** Active first-message categories, for the "What visitors see" preview. */
+  categories: PreviewCategory[];
 }) {
   const router = useRouter();
   const [toggles, setToggles] = useState<Toggles>(initialToggles);
@@ -247,6 +251,7 @@ export function VehicleProfileForm({
             allowDamageReports: toggles.allowDamageReports,
             allowEmergencyAlerts: toggles.allowEmergencyAlerts,
           }}
+          categories={categories}
         />
       </div>
     </div>

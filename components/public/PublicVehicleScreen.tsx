@@ -14,6 +14,9 @@ import { StartConversationForm } from "@/components/public/StartConversationForm
 import type { VehicleType } from "@prisma/client";
 import { demoPublicView, DEMO_INACTIVE_TOKEN, isDemoPublicToken } from "@/lib/guest/demo";
 import type { ContactFlags } from "@/types";
+import { listCategories } from "@/lib/templates/store";
+import { defaultCategories } from "@/lib/templates/defaults";
+import type { PublicCategory } from "@/lib/templates/rules";
 
 export async function PublicVehicleScreen({
   token,
@@ -26,14 +29,18 @@ export async function PublicVehicleScreen({
   // reach a real owner: the page renders static demo data and the send is
   // simulated in the browser.
   if (isDemoPublicToken(token)) {
-    return token === DEMO_INACTIVE_TOKEN ? <InactiveQr /> : <VehicleContactPage view={demoPublicView()} token={token} demo />;
+    return token === DEMO_INACTIVE_TOKEN ? (
+      <InactiveQr />
+    ) : (
+      <VehicleContactPage view={demoPublicView()} token={token} categories={defaultCategories("CONTACT")} demo />
+    );
   }
 
   const vehicle = await prisma.vehicle.findUnique({
     where: { publicToken: token },
     include: {
       profile: true,
-      owner: { select: { name: true, preferredName: true, image: true, phoneNumber: true } },
+      owner: { select: { name: true, preferredName: true, image: true, phoneNumber: true, suspendedAt: true } },
     },
   });
 
@@ -57,8 +64,11 @@ export async function PublicVehicleScreen({
   }
 
   const view = buildPublicVehicleView(vehicle, vehicle.profile, vehicle.owner);
+  // Admin-managed categories the owner's switches allow. A suspended owner
+  // can't reply, so their vehicle offers none (the send is refused anyway).
+  const categories = vehicle.owner.suspendedAt ? [] : await listCategories("CONTACT", vehicle.profile);
 
-  return <VehicleContactPage view={view} token={token} />;
+  return <VehicleContactPage view={view} token={token} categories={categories} />;
 }
 
 async function shouldCountScan(ownerId: string): Promise<boolean> {
@@ -109,8 +119,17 @@ type ContactView = {
   contact: ContactFlags;
 };
 
-function VehicleContactPage({ view, token, demo = false }: { view: ContactView; token: string; demo?: boolean }) {
-  const maxChars = Number(process.env.MESSAGE_MAX_CHARS ?? 500);
+function VehicleContactPage({
+  view,
+  token,
+  categories,
+  demo = false,
+}: {
+  view: ContactView;
+  token: string;
+  categories: PublicCategory[];
+  demo?: boolean;
+}) {
   return (
     <div className="theme-auto visitor-readable min-h-dvh bg-background">
       <header className="bg-navy text-white">
@@ -147,12 +166,7 @@ function VehicleContactPage({ view, token, demo = false }: { view: ContactView; 
           ownerPhotoUrl={view.ownerPhotoUrl}
           contactFlags={view.contact}
           contactSection={
-            <StartConversationForm
-              publicToken={token}
-              contactFlags={view.contact}
-              maxChars={maxChars}
-              demo={demo}
-            />
+            <StartConversationForm publicToken={token} categories={categories} demo={demo} />
           }
         />
 

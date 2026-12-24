@@ -66,7 +66,7 @@ export default function PrivacyPolicyPage() {
         <LegalSection title="What visitors leave behind">
           <p>
             Visitors don&apos;t create an account and aren&apos;t asked for a name, phone number or email. We keep the
-            message they write, the reason they choose and a one-way hash of their IP address for spam limits. Their
+            message they choose, the reason they choose and a one-way hash of their IP address for spam limits. Their
             conversation opens only through a secret link that is not tied to who they are.
           </p>
         </LegalSection>

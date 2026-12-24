@@ -2,10 +2,10 @@ import { Lightbulb, CarFront, TriangleAlert, MessageCircle, Lock } from "lucide-
 import { Badge } from "@/components/ui/badge";
 
 const MESSAGES = [
-  { icon: Lightbulb, text: "Your headlights are still on." },
-  { icon: CarFront, text: "Your vehicle is blocking the exit." },
-  { icon: TriangleAlert, text: "Someone may have hit your vehicle." },
-  { icon: MessageCircle, text: "I need to let you know something about your car." },
+  { icon: Lightbulb, text: "Your vehicle's lights are on." },
+  { icon: CarFront, text: "Your car is blocking my vehicle." },
+  { icon: TriangleAlert, text: "Someone hit your vehicle while it was parked." },
+  { icon: MessageCircle, text: "Please come to your vehicle when you can." },
 ];
 
 export function ExampleMessages() {
@@ -15,7 +15,7 @@ export function ExampleMessages() {
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow">What lands in your inbox</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            Real messages from people who spotted your car.
+            Ready-made messages from people who spotted your car.
           </h2>
         </div>
 

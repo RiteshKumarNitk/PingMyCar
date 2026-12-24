@@ -14,6 +14,7 @@ import {
   ScrollText,
   ShieldAlert,
   UserCog,
+  ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/users", label: "Users", icon: Users, permission: "USER_READ" },
   { href: "/admin/vehicles", label: "Vehicles", icon: Car, permission: "VEHICLE_READ" },
   { href: "/admin/messages", label: "Messages", icon: MessageSquare, permission: "MESSAGE_READ_METADATA" },
+  { href: "/admin/categories", label: "Categories", icon: ListChecks, permission: "TEMPLATE_MANAGE" },
   { href: "/admin/reports", label: "Reports", icon: Flag, permission: "REPORT_READ" },
   { href: "/admin/stickers", label: "Stickers", icon: Sticker, permission: "STICKER_READ", disabled: true },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, permission: "ORDER_READ", disabled: true },

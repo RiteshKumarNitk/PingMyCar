@@ -5,7 +5,7 @@ import { roleHasPermission } from "@/lib/admin/permissions";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { reasonLabel } from "@/types";
+import { conversationTopic, TOPIC_CATEGORY_SELECT } from "@/lib/templates/topic";
 
 export const metadata = { title: "Conversations — Admin" };
 
@@ -73,6 +73,7 @@ export default async function AdminConversationsPage({ searchParams }: { searchP
         updatedAt: true,
         expiresAt: true,
         vehicle: { select: { name: true, ownerId: true, owner: { select: { name: true } } } },
+        category: TOPIC_CATEGORY_SELECT,
         _count: { select: { messages: true, reports: { where: OPEN_REPORT } } },
       },
     }),
@@ -137,7 +138,7 @@ export default async function AdminConversationsPage({ searchParams }: { searchP
               <li key={c.id} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/admin/messages/${c.id}`} className="font-medium text-primary hover:underline">
-                    {reasonLabel(c.reason)}
+                    {conversationTopic(c).label}
                   </Link>
                   <Badge variant={shownStatus === "OPEN" ? "success" : shownStatus === "BLOCKED" ? "danger" : "secondary"}>
                     {shownStatus}
