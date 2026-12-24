@@ -48,9 +48,9 @@ Architecture details: [ARCHITECTURE.md](ARCHITECTURE.md). Endpoints:
   49 browser tests (against a throwaway local database), 19 QR scan tests;
   271 Flutter tests. See [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
 - **Before public launch:** rotate the leaked production credentials, get a
-  lawyer to review the policies, run the Google Play closed test, and ideally
-  move the server region next to the database. See
-  [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+  lawyer to review the policies, make the operator name match the Play
+  organization account, and ideally move the server region next to the
+  database. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ## Where to start
 

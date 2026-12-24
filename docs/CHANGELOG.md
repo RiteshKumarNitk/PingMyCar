@@ -38,7 +38,9 @@ Findings and evidence: [BUG_REPORT.md](BUG_REPORT.md). No database migration, no
 
 **Docs**
 
-- New: BUG_REPORT, QA_TEST_REPORT, PRODUCTION_READINESS, PROJECT_OVERVIEW. Renamed to the requested names: PROJECT_ARCHITECTURE → ARCHITECTURE (the old MVP plan → MVP_PLAN), UI_UX_REVIEW → UI_UX_AUDIT, PERFORMANCE_AUDIT → PERFORMANCE_REPORT (now with live measurements), play-store-launch → RELEASE (permissions, icons, build steps, policy URLs, closed-testing rule). Updated SECURITY_AUDIT, API_DOCUMENTATION, DATABASE_DOCUMENTATION, KNOWN_ISSUES, DEVELOPMENT_GUIDE, PROJECT_STRUCTURE, NEON_SETUP.
+- New: BUG_REPORT, QA_TEST_REPORT, PRODUCTION_READINESS, PROJECT_OVERVIEW. Renamed to the requested names: PROJECT_ARCHITECTURE → ARCHITECTURE (the old MVP plan → MVP_PLAN), UI_UX_REVIEW → UI_UX_AUDIT, PERFORMANCE_AUDIT → PERFORMANCE_REPORT (now with live measurements), play-store-launch → RELEASE (permissions, icons, build steps, policy URLs, testing before production). Updated SECURITY_AUDIT, API_DOCUMENTATION, DATABASE_DOCUMENTATION, KNOWN_ISSUES, DEVELOPMENT_GUIDE, PROJECT_STRUCTURE, NEON_SETUP.
+
+- The Play developer account is an organization account, so the 12-tester closed test does not apply (RELEASE §5). New open item: the operator in the policies must match the organization's legal name and address (PRODUCTION_READINESS blocker 3).
 
 **Not changed (needs the owner):** Vercel function region (BR-10, measured `iad1` vs a Singapore database), Neon cold starts (BR-13), credential rotation.
 

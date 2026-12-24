@@ -1,9 +1,9 @@
 # Production readiness
 
 Status on 2026-12-24. **Verdict: not ready for a public launch yet.** The code
-and tests are in good shape, but two operational blockers are open (rotation of
-leaked credentials, lawyer review), and several operational items are NOT
-VERIFIED. Each item says how it was checked.
+and tests are in good shape, but three blockers are open (rotation of leaked
+credentials, lawyer review, operator name versus the Play organization), and
+several operational items are NOT VERIFIED. Each item says how it was checked.
 
 ## Go-live blockers
 
@@ -11,10 +11,14 @@ VERIFIED. Each item says how it was checked.
 |---|---|---|---|
 | 1 | Production database password and storage keys are in the public git history (S-15 / BR-01) | Rotate both, update Vercel, redeploy ([SECURITY_AUDIT.md](SECURITY_AUDIT.md#s-15--production-credentials-in-the-public-repository-critical)) | **Open** |
 | 2 | Policy pages and business promises written by an engineer, not a lawyer | Have the pages and the promises below reviewed | **Open** |
-| 3 | Google Play: closed test with 12+ testers for 14 days (personal account) | See [RELEASE.md](RELEASE.md) §5 | Open (not started from here) |
+| 3 | Policies name Ritesh Kumar as operator; the Play organization account shows the organization's legal name and address | Confirm the legal name and address (D-U-N-S record); change `config/business.json` | **Open** |
+
+Not needed: the 12-tester closed test (it applies to personal developer
+accounts; this is an organization account, see [RELEASE.md](RELEASE.md) §5).
 
 Strongly recommended before launch: move Vercel functions to Singapore (BR-10,
-[PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+[PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)), and an internal test on a few
+real phones.
 
 ## Business promises chosen in this audit (for review)
 
@@ -31,7 +35,7 @@ All in [`config/business.json`](../config/business.json); change them there.
 | Refunds | Nothing to refund: the service is free, no payments exist in the code | Refund & Cancellation page |
 | Shipping | Nothing shipped: stickers are downloads | Shipping & Delivery page |
 | Courts and law | Laws of India; courts at Jaipur, Rajasthan | Terms |
-| Operator | Ritesh Kumar ("developed under the InnovateX Technology name") | Every policy page, footer, app Settings |
+| Operator | Ritesh Kumar ("developed under the InnovateX Technology name"); must match the Play organization's legal name (blocker 3) | Every policy page, footer, app Settings |
 
 Facts the policies state, taken from the code: conversations close after 30
 days but are kept until the owner deletes them; sessions last 30 days; guest

@@ -54,7 +54,7 @@ Core product rule (from the root README): *vehicle â†’ private contact profile â
 | [BUG_REPORT.md](BUG_REPORT.md) | 2026-12-24 audit findings: file, cause, severity, fix, reproduced |
 | [QA_TEST_REPORT.md](QA_TEST_REPORT.md) | What was tested, how, and the results (and what was not run) |
 | [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | Go-live checklist: env vars, migrations, backups, health, monitoring, rollback, blockers |
-| [RELEASE.md](RELEASE.md) | Android build and signing, Google Play listing, Data safety answers, closed testing |
+| [RELEASE.md](RELEASE.md) | Android build and signing, Google Play listing, Data safety answers, testing before production |
 | [NEON_SETUP.md](NEON_SETUP.md) | Neon database and storage setup (no real values) |
 | [MVP_PLAN.md](MVP_PLAN.md) | The original MVP plan (historical) |
 
