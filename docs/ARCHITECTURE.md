@@ -105,6 +105,8 @@ There is no service or repository layer. Route handlers and pages call Prisma di
 
 Failures never fail the visitor's request.
 
+The senders return how many devices accepted the message; only the test route (`POST /api/devices/test`) uses that. Since 2026-12-24 the visitor's poll (`GET /api/public/conversations/:visitorToken`) can send **one reminder** per conversation when the owner hasn't replied or opened the message within 3 minutes (up to 60 minutes after the first message). The reminder is recorded as a `Notification` row and sent with `notifyOwner()` after the response; the rules live in `lib/notifications/reminderRules.ts` and are free of database code so they can be unit-tested. No cron is involved: the reminder rides on the visitor's own polling, so a visitor who closes the page before 3 minutes gets no reminder sent. The admin dashboard shows reply rate, median time to first reply and reminders sent for the last 30 days (`lib/admin/responseStats.ts`).
+
 ### 3.6 Storage
 
 `lib/storage/s3.ts` is a singleton S3 client and a no-op when `AWS_*` is unset. It mints pre-signed PUT URLs (5 min; at most 30 per owner per hour, never for suspended owners) and GET URLs (60 s) under `userprofile/<userId>/…`. No web or app screen uploads through it today. Account deletion removes that prefix. The sticker-asset route also writes inside it (B-04 fixed).
@@ -164,7 +166,7 @@ Verification (Better Auth tokens + guest sessions)
 - Status codes stay inconsistent for compatibility (e.g. closed conversation → 400); the additive `code` field disambiguates (A-01, A-02).
 - Expired-data cleanup needs some traffic to run (no scheduler), and conversation retention is undecided (D-04).
 - Rate limits still need Upstash in production to be shared across instances (PF-09). The CSP is Report-Only (S-06).
-- Dead or legacy artifacts: phone-login fields, the unused `Notification` table, `keptAt`, unused permissions, stray scripts (A-04, A-05, D-03).
+- Dead or legacy artifacts: phone-login fields, `keptAt`, unused permissions, stray scripts (A-04, A-05, D-03). The `Notification` table is used since 2026-12-24, for owner reminders.
 - The original MVP plan is kept as a historical design document in [MVP_PLAN.md](MVP_PLAN.md).
 
 ## 8. Changes in the 2026-12-24 audit

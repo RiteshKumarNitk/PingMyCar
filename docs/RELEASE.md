@@ -129,9 +129,22 @@ Connect with vehicle owners privately using a simple QR code.
 >
 > OwnerPing is developed by InnovateX Technology (innovatex-technology.com).
 
-Assets to upload: 512×512 icon (`mobile/store/play-icon-512.png`, generated), 1024×500
-feature graphic, at least 2 phone screenshots (use real screens: Home,
-Vehicles, Sticker designer, Messages, a conversation, the notification).
+Assets to upload, all ready in `mobile/store/` (24-bit PNG without alpha, as
+Play requires):
+
+| Play Console field | File |
+|---|---|
+| App icon (512 × 512) | `play-icon-512.png` |
+| Feature graphic (1024 × 500) | `feature-graphic.png` |
+| Phone screenshots (1080 × 1920, in this order) | `phone/01-home.png`, `02-reply.png`, `03-qr.png`, `04-sticker.png`, `05-visibility.png`, `06-messages.png` |
+
+The screenshots are the real app screens with demo data (a made-up owner,
+Riya Sharma, and her Honda City), drawn in a phone outline under a short
+caption; the feature graphic shows the real window sticker. Every QR code in
+them opens `https://ping-my-car.vercel.app/how-it-works`. To regenerate after
+a design change (from `mobile/`):
+`PMC_STORE_SHOTS=store flutter test --no-pub test/store_screenshots_test.dart`.
+The test fails if a caption no longer fits on two lines.
 
 ## 3. Data safety (Play Console → Policy → App content → Data safety)
 
@@ -238,9 +251,13 @@ phone, send a message and check that the push notification arrives.
    certificate") and add each as an Android OAuth client (package name as
    above) in Google Cloud Console → project 25207232577 → APIs & Services →
    Credentials → Create credentials → OAuth client ID → Android.
-3. **Crash monitoring.** None installed. Firebase Crashlytics fits the
-   existing Firebase setup; adding it adds "Crash logs"/"Diagnostics" to Data
+3. **Crash monitoring.** Use Play Console → Monitor and improve → Android
+   vitals: Google collects crash and ANR reports for apps installed from Play,
+   with no SDK in the app and nothing extra to declare in Data safety. It
+   covers the first releases. Firebase Crashlytics (more detail, custom logs)
+   can come later; adding it adds "Crash logs" and "Diagnostics" to Data
    safety.
-4. **Demo QR URLs on the website** encode `https://pingmycar.app/v/EXAMPLE1`
-   (homepage hero, sticker showcase, stickers page). Confirm you own that
-   domain, or change them to an OwnerPing URL.
+4. ~~Demo QR URLs on the website encode `pingmycar.app`.~~ Resolved: they
+   use the configured site URL (`demoVehicleUrl()` in
+   `lib/security/tokens.ts`), and a unit test fails if `pingmycar.app`
+   comes back.

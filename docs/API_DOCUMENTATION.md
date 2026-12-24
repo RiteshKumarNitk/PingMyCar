@@ -161,6 +161,13 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 ### `DELETE /api/devices/mobile` 📱
 - **Body:** `{ token }`. Deletes only the caller's row for that token. **200** `{ ok: true }`.
 
+### `POST /api/devices/test` 📱
+- **Purpose (2026-12-24):** sends a test notification to all of the caller's registered browsers and phones, so an owner can check alerts work. Used by the website's Profile page and the app's notification settings.
+- **Auth:** owner session (cookie or bearer). Cross-site requests get **403** (CSRF check). Without a session **401**.
+- **Rate limit:** 5 per owner per 10 minutes, then **429** `RATE_LIMITED`.
+- **Response 200** (`Cache-Control: no-store`): `{ web: { configured, devices, delivered, error? }, mobile: { configured, devices, delivered, error? } }`. `error` (when known) is a code only: `credentials` (the server key can't be used), `sender-mismatch` (the key is for another Firebase project), `token-expired` (a phone's registration was gone and removed) or `other`. `configured` is false when the server has no push keys for that channel; `devices` is how many devices of that kind are registered; `delivered` is how many the push service accepted. The test message has `data.type = "test"` (FCM), and the app neither counts it as unread nor opens a conversation for it.
+- Tested in `tests/integration/notifications.spec.ts`.
+
 ### `DELETE /api/account` 📱
 - Deletes the caller's account (see `lib/account/deletion.ts`). Staff accounts get **409**. Open reports keep an anonymized, suspended shell plus the reported conversations. Writes audit `ACCOUNT_DELETED_BY_OWNER` and clears auth cookies (both plain and `__Secure-` names).
 - **Response 200** `{ ok: true }`. 500 on failure, with the session preserved.
@@ -191,6 +198,8 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - `seen` (additive, U-09) appears only on `VISITOR` messages: `true` once the owner has opened it. It is a boolean only; the read time is never exposed.
 - Not rate limited. Polled every 10 s while the tab is visible, paused while hidden, backing off to 60 s on errors (PF-05).
 - Side effect (2026-12-22): marks the owner's unseen replies as read (`readAt`), which is what the owner's "Seen" shows. Written only when there is an unseen owner reply, so polling doesn't write every time.
+- `ownerReminded` (additive, 2026-12-24): `true` once the owner has been reminded about this conversation. The visitor page then says "No reply yet, so we sent the owner a reminder."
+- Side effect (2026-12-24): **one reminder per conversation.** When the owner hasn't replied, hasn't opened the visitor's message, the first message is between 3 and 60 minutes old and the conversation is open, the next poll sends the owner a second alert ("Still waiting: someone messaged you about …") by email, web push and FCM, after the response. A `Notification` row (`type = "visitor_waiting_reminder"`, `messageId` = the conversation id) records it; an advisory lock makes parallel polls send it once. Rules in `lib/notifications/reminderRules.ts`.
 
 ### `POST /api/public/conversations/:visitorToken`
 - Visitor reply. Rate limited per IP hash and per conversation. **Body** `{ body }`. **201** `{ ok: true }`. **400** `CONVERSATION_CLOSED` if closed. Message and `updatedAt` are one nested write; the owner is notified after the response.
@@ -266,5 +275,6 @@ Status after the 2026-12 implementation pass (see [IMPROVEMENT_ROADMAP.md](IMPRO
 Everything is additive except one intentional behaviour change, which matches what the mobile client already tries to do:
 - **Vehicle PATCH:** `""` and `null` now clear `registrationNumber` / `color` / `photoUrl`. The Flutter app sends `""` to clear, so clearing starts working there. No client relies on `""` meaning "keep".
 - **Vehicle PATCH:** `photoUrl` must be `https`. Neither client sends other schemes.
-- **New fields:** `code`, `fieldErrors`, `alreadyReported`, `seen`, `qrDisabledByAdminAt`. JSON consumers ignore unknown keys (the Flutter models read named fields only).
+- **New fields:** `code`, `fieldErrors`, `alreadyReported`, `seen`, `qrDisabledByAdminAt`, `ownerReminded`. JSON consumers ignore unknown keys (the Flutter models read named fields only).
+- **New endpoint:** `POST /api/devices/test` (above). FCM messages now carry `data.type` (`new_message` or `test`); app versions without this change treat every push as a new message, so a test push from an old app version shows as a normal alert.
 - **Duplicate report:** returns 200 instead of 201. The Flutter client treats any 2xx as success.

@@ -16,7 +16,8 @@ against production.
 | ID | Severity | Area | Problem | Status |
 |---|---|---|---|---|
 | BR-01 | **Critical** | Secrets | Production database password, storage keys and database identifiers committed to the public repository | Removed from the repo. **Rotation is still needed (owner action)** |
-| BR-10 | **High** | Performance | Server functions run in the USA while the database is in Singapore | Open: infrastructure change, needs the owner's approval |
+| BR-15 | **High** | Notifications | Owner reports that phone notifications don't arrive | App and token registration checked and fine; the server-side cause is NOT VERIFIED (needs the Vercel key checked). Diagnostics and two fixes shipped, see below |
+| BR-10 | **High** | Performance | Server functions run in the USA while the database is in Singapore | Fixed in code: `vercel.json` pins Singapore (`sin1`); see below for the check after deploy |
 | BR-07 | Medium | Auth | Deleting the account didn't sign out other browsers for up to 5 minutes | Fixed and tested |
 | BR-06 | Medium | Storage | Unused upload-URL endpoint: no rate limit, open to suspended owners | Fixed (limit + suspension check); size cap not possible, see below |
 | BR-09 | Medium | Store readiness | App icons had a white frame; no adaptive, monochrome or Play icon | Fixed (generated from one source) |
@@ -57,6 +58,47 @@ bugs to look for.
   `AWS_SECRET_ACCESS_KEY`, revoke the old ones. Rewriting git history is
   optional once the credentials are rotated.
 
+### BR-15: Phone notifications don't arrive (High)
+
+- **Reported:** by the owner on 2026-12-24 ("mobile notification not working").
+- **Checked, and fine:**
+  - The release APK is built for Firebase project `pingmycar-da11d`
+    (sender 399111291922), the same project as `google-services.json`.
+  - Phones register: production has 3 Android device rows for 2 owners,
+    updated on 2026-12-24 (read-only count; no tokens read). The owner who
+    got today's visitor message had 2 phones registered at the time.
+  - The server builds a valid high-priority FCM message on the app's
+    channel (`ownerping_messages`), unit-tested.
+- **Not verifiable from here:** whether Vercel's
+  `GOOGLE_APPLICATION_CREDENTIALS_JSON` is set, readable and from
+  `pingmycar-da11d`. Every one of those failures is silent today: the
+  visitor's message still saves, and only Vercel's function log says why.
+- **Fixed:**
+  - A key pasted with real line breaks inside the private key (invalid JSON)
+    or with its line breaks still written as `\n` is now read correctly
+    (`parseServiceAccount`, unit-tested). Both are common when pasting into a
+    hosting dashboard.
+  - When the server key belonged to another Firebase project, every send
+    returned `mismatched-credential` and the server **deleted every phone's
+    registration** as if it were dead. Those rows are now kept; only truly
+    dead tokens are removed.
+  - The app re-registers its token at most an hour after the last time
+    (was 6 hours), and right before a test notification.
+- **New diagnostics:**
+  - Admin dashboard → **Alerts**: "Phone alerts (FCM): working, Firebase
+    project …" or "NOT working: <reason>" (variable missing, key unreadable,
+    or key for the wrong project).
+  - "Send a test notification" (app and website) says when the failure is on
+    the server side rather than the phone.
+- **Owner action:** after this deploy, open `/admin` and read the Alerts line.
+  If it says NOT working, set `GOOGLE_APPLICATION_CREDENTIALS_JSON` in Vercel
+  (Production) to the service-account JSON of `pingmycar-da11d` (Firebase →
+  Project settings → Service accounts → Generate new private key), redeploy,
+  then use "Send a test notification" in the app. If it says working and the
+  test still doesn't arrive, it's the phone: notifications allowed for
+  OwnerPing, and battery set to Unrestricted (the app's "Alerts not
+  arriving?" steps).
+
 ### BR-10: Function region far from the database (High)
 
 - **Where:** Vercel project settings (no `vercel.json`, so the default region
@@ -69,9 +111,9 @@ bugs to look for.
   `/api/health` (no database) median 0.50 s; `/api/health?deep=1` (one
   `SELECT 1`) median 0.56 to 0.74 s; `/v/<unknown>` (one lookup) median 0.74 s.
   Numbers in [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
-- **Fix (proposed, not applied):** Vercel → Project → Settings → Functions →
-  Function Region → **Singapore (sin1)**, then redeploy. It changes production
-  infrastructure, so it waits for the owner's approval.
+- **Fix (2026-12-24, with the owner's go-ahead):** `vercel.json` sets
+  `"regions": ["sin1"]` (Singapore), which overrides the project setting on
+  the next deploy.
 
 ### BR-07: Account deletion left other browsers signed in (Medium)
 

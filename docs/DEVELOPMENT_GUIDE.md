@@ -64,6 +64,7 @@ Variables prefixed `NEXT_PUBLIC_` are embedded in the client bundle. Never put s
 | `pnpm build` | `prisma generate && next build` (needs `NEXT_PUBLIC_APP_URL`) |
 | `pnpm start` | Serve the production build |
 | `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm lint` | ESLint with the Next.js rules (`eslint.config.mjs`); `next build` skips it, CI runs it |
 | `pnpm test:unit` | Pure-logic Playwright tests (no DB or browser), about 5 s |
 | `pnpm test:scan` | Renders stickers in Chromium and decodes the QR codes (no DB) |
 | `pnpm test:e2e` | Browser flows. Starts its own dev server on `E2E_DATABASE_URL` |
@@ -280,7 +281,7 @@ Tests: `mobile/test/motion_test.dart` and `tests/e2e/motion.spec.ts` (stagger ca
 3. Implement it while following the existing conventions: Zod schemas in `lib/validation`, ownership scoping on every query, audit rows for privileged actions, no new dependencies without justification.
 4. **API changes:** check `mobile/lib/repositories/repositories.dart` for consumers. Changes must be additive or versioned. Update [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
 5. **Schema changes:** `pnpm db:migrate --name <change>`, review the SQL (no destructive changes without a data plan), and update [DATABASE_DOCUMENTATION.md](DATABASE_DOCUMENTATION.md).
-6. Verify: `pnpm typecheck && pnpm test:unit && pnpm build` (with env). Run `pnpm test:e2e` for anything touching auth, messaging or vehicles. CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, `db:deploy` on a throwaway Postgres, the E2E and integration suites against that database, build and a critical-level audit on every PR and push to `main`. On failure, Playwright traces are uploaded as the `playwright-test-results` artifact. The scan suite is not in CI (see KNOWN_ISSUES).
+6. Verify: `pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build` (with env). Run `pnpm test:e2e` for anything touching auth, messaging or vehicles. CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, `db:deploy` on a throwaway Postgres, the QR scan suite, the E2E and integration suites against that database, build and a critical-level audit on every PR and push to `main`. On failure, Playwright traces are uploaded as the `playwright-test-results` artifact. A separate workflow (`.github/workflows/uptime.yml`) checks the live site every 30 minutes.
 7. Record the change in [CHANGELOG.md](CHANGELOG.md). Set the roadmap status to *Completed*, then *Verified* once tested. Update [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Troubleshooting

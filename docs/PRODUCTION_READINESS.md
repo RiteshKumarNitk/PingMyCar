@@ -110,9 +110,20 @@ normal requests (`lib/maintenance/cleanup.ts`), so no cron secret is needed.
 
 - Logs: Vercel function logs (no message content or tokens are logged).
 - Audit log: `AuditLog` table, viewable in `/admin/activity`.
-- **No uptime monitor, alerting or error tracking is set up** (NOT VERIFIED
-  that any exists outside the repo). Recommended: an uptime check on
-  `/api/health?deep=1` every 5 minutes, and Sentry or Firebase Crashlytics.
+- **Uptime check (added 2026-12-24):** `.github/workflows/uptime.yml` checks
+  the home page and `/api/health` every 30 minutes, and every 6 hours also the
+  database (`/api/health?deep=1`) and a sticker-link lookup (an unknown
+  sticker must return 404; a missing migration would give 500, as in B-20).
+  Each check is retried 3 times, 20 s apart, so a database cold start
+  (BR-13) doesn't raise a false alarm. A failed run makes GitHub email the
+  repository owner. The check script was run against production on
+  2026-12-24 (all passed; the deep check needed one retry during a cold
+  start); the first scheduled run on GitHub is NOT VERIFIED yet.
+- **App crashes:** Play Console Android vitals (no SDK needed), see
+  [RELEASE.md](RELEASE.md) §6.
+- **Server error tracking (Sentry or similar): not set up.** Errors are only
+  in the Vercel function logs. Needs an account and a decision to add its
+  SDK.
 
 ## Rollback
 

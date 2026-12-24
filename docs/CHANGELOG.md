@@ -6,6 +6,41 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-24 — Owner alerts: test notification, battery help, one reminder; reply stats; lint, uptime check, Singapore region, store images
+
+No database migration: reminders use the existing `Notification` table. New packages are development-only (`eslint`, `eslint-config-next`, `@eslint/eslintrc`); nothing new ships to users.
+
+**Added**
+
+- **Send a test notification.** The website's Profile page (once browser notifications are on) and the app's Settings → Notifications have a button that sends a test alert to all of the owner's browsers and phones. New `POST /api/devices/test` (owner only, 5 per 10 minutes) reports per channel whether the server can send, how many devices are registered and how many were reached, so the message says what to do ("This phone isn't connected for alerts yet…").
+- **"Alerts not arriving?" in the app (Android).** Battery steps for the phone's maker (Xiaomi/Redmi/POCO, Oppo/Realme/OnePlus, Vivo/iQOO, Samsung, Huawei/Honor, or general steps) and an "Open app settings" button. Two new methods on the app's `app.ownerping/notification_settings` channel: `appDetails` and `manufacturer`.
+- **One reminder when the owner doesn't reply.** If a visitor's message is neither answered nor opened 3 minutes after it was sent (open thread, under an hour old), the owner gets one more alert by email, web push and FCM: "Still waiting: someone messaged you about …". The lock-screen text has none of the visitor's words. The visitor's page then says "No reply yet, so we sent the owner a reminder." Parallel polls send it once (advisory lock plus a `Notification` row). Additive `ownerReminded` in `GET /api/public/conversations/:visitorToken`.
+- **Admin dashboard: "Owner responses (last 30 days)".** Conversations started, share answered by the owner, median time to the first reply, reminders sent.
+- **ESLint** (`pnpm lint`, Next.js core-web-vitals and TypeScript rules): no errors; the 7 warnings (unused imports and variables) are fixed. CI now runs lint and the QR scan suite (A-07).
+- **Uptime check** (`.github/workflows/uptime.yml`): home page and `/api/health` every 30 minutes; the database and a sticker-link lookup every 6 hours; 3 tries, 20 s apart, before it fails.
+- **Play store images** in `mobile/store/`: a 1024 × 500 feature graphic and six 1080 × 1920 phone screenshots, rendered from the real app screens with demo data by `mobile/test/store_screenshots_test.dart` (skipped in normal test runs).
+
+**Fixed**
+
+- **Phone alerts (BR-15).** The server now reads a Firebase key pasted with real line breaks or with `\n` left in the private key; a key for the wrong Firebase project no longer makes the server delete every phone's registration; the app re-registers at most an hour after the last time (was 6) and right before a test. The admin dashboard has a new **Alerts** line that says whether phone alerts work and, if not, why. The root cause of the owner's report can only be confirmed with that line after the deploy.
+- App: the OwnerPing wordmark (sign-in, splash) overflowed by 118 px on a 320 dp phone at 200 % text; it now grows only to 130 % and never past the screen.
+
+**Changed**
+
+- Server functions run in Singapore (`vercel.json`, `sin1`), next to the database, instead of Washington DC (BR-10).
+- FCM data carries `type` (`new_message` or `test`); the app doesn't count a test alert as unread and shows its text in the foreground banner.
+- The push senders return how many devices accepted a message (only the test endpoint uses it).
+- Privacy policy, "Why we use it": also to remind the owner once when a visitor is still waiting.
+- `next build` no longer runs ESLint (CI does), so a lint finding can't block an urgent deploy.
+
+**Docs**
+
+- BUG_REPORT (BR-15 new, BR-10 fixed in code), API_DOCUMENTATION, ARCHITECTURE, DATABASE_DOCUMENTATION (`Notification` in use; D-03 partly resolved), IMPROVEMENT_ROADMAP (A-07 done, B-08 partly), KNOWN_ISSUES, RELEASE (store images, Android vitals for crash reports, demo-QR item resolved), PRODUCTION_READINESS (monitoring, region), DEVELOPMENT_GUIDE, QA_TEST_REPORT.
+
+**Verification:** lint 0 errors and 0 warnings; type check passes; production build passes (57 pages); unit 141/141; integration 34/34; e2e 49/49 (run before the BR-15 changes, re-run after them: 49/49); QR scan 19/19; Flutter analyzer clean; Flutter 280/280 (7 skipped: the store-image tool). New tests failed first where they found something: the key-repair test (a line break after the key's END line), and the 320 dp / 200 % test (the wordmark overflow). Release APK: built and signed with the upload key, 57.0 MB, version 0.1.0 (code 1), Firebase project pingmycar-da11d, contains the new code (checked by file hash and text). Details: [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
+
+---
+
 ## 2026-12-24 — Full audit: leaked credentials, races, account deletion, legal pages, icons, docs
 
 Findings and evidence: [BUG_REPORT.md](BUG_REPORT.md). No database migration, no new package.
