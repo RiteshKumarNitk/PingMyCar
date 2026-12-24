@@ -18,8 +18,8 @@ notification and an email, and replies from the website or the Android app.
 | User | How they use it | Account |
 |---|---|---|
 | Vehicle owner | Adds vehicles, chooses what is public, prints stickers, reads and answers messages, blocks or reports abuse | Google sign-in (web and app) |
-| Visitor | Scans a sticker, picks a reason, writes a message, follows replies on a private link | None |
-| Staff (support, moderators, admins) | Reviews reports, suspends abusers, turns off QR codes, reads reported conversations with a logged reason | Pre-created staff accounts with email + password |
+| Visitor | Scans a sticker, chooses what it's about and a message from the admin's list (nothing is typed), follows the owner's replies and answers from a list, on a private link | None |
+| Staff (support, moderators, admins) | Reviews reports, suspends abusers, turns off QR codes, reads reported conversations with a logged reason; admins manage the message categories and messages | Pre-created staff accounts with email + password |
 | App reviewer / curious user | Explores a read-only demo in the app | Guest session (24 h) |
 
 ## What it is made of

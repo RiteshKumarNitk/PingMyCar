@@ -4,6 +4,46 @@ What was run for the audit in [BUG_REPORT.md](BUG_REPORT.md), on the final
 code of that audit. Every result below comes from a run on this date. Anything
 not run says **NOT RUN** or **NOT VERIFIED**.
 
+## Third round, 2026-12-24: predefined messages (branch `feature/message-templates`)
+
+Same machine and the same kind of throwaway test database (PGlite), with
+the new migration `20261224120000_predefined_messages` applied by
+`prisma migrate deploy`; email, storage, push and the shared rate-limit store
+switched off for every test server. Production was not touched: the
+migration is not applied there yet.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `pnpm typecheck` | Pass, no errors |
+| Lint | `pnpm lint` | Pass: 0 errors, 0 warnings |
+| Production build | `pnpm build` | Pass: 58 pages, including `/admin/categories` and the two new public endpoints |
+| Unit tests | `pnpm test:unit` | **153 / 153 passed** (17 new; the 5 tests of the old reason rules removed with them) |
+| Integration tests | `pnpm test:integration` | **44 / 44 passed** (10 new) |
+| Browser tests (e2e) | `pnpm test:e2e` | First run: 46 passed, **3 failed** (see `messaging.spec.ts` below). After the fix: **49 / 49 passed** (5.1 min). After the last copy edits (FAQ, home page examples, demo data) the specs that open those pages: **19 / 19 passed** (`csp`, `legal`) |
+| QR scan tests | `pnpm test:scan` | **19 / 19 passed** |
+| Flutter analyzer | `flutter analyze --no-pub` | No issues |
+| Flutter tests | `flutter test --no-pub` | **283 / 283 passed** (3 new), 7 skipped (the store-image tool) |
+| Android release build | `flutter build apk --release` | **Built** from fresh Dart code (the old Flutter build folder deleted first): 57.0 MB, signed with the upload key, version 0.1.0 (code 1), Firebase project pingmycar-da11d; the app code differs from the previous APK and contains the reply picker's text ("Choose a reply", "Ready to send", "Send reply") |
+
+### Tests added or changed in this round
+
+| File | Tests | What it proves |
+|---|---|---|
+| `tests/integration/predefined-messages.spec.ts` | 7 | The QR page's categories follow the owner's switches; the text is built from the database (typed text is ignored, the old `{ reason, message }` format is refused); unknown, disabled, deleted and mismatched messages are refused; the same message to the same vehicle waits for its cooldown while another message doesn't; two sends of the same message at once: exactly one gets through; owner replies and visitor follow-ups are predefined too; editing a message later never rewrites what was sent |
+| `tests/integration/admin-categories.spec.ts` | 3 | An admin creates a category and a message and the QR page shows them; turning the only message off hides the category from visitors; SUPPORT staff and owners can't open or change categories |
+| `tests/unit/predefined-messages.spec.ts` | 17 | Owner switches hide only their own categories (also on the demo page); a message's priority wins over its category's; the cooldown is never under the duplicate window; urgent alert titles; the lock-screen text has the category and never the message; the request formats (two ids, typed text dropped, old format refused); the admin form rules (markup, unknown icons and colors too light for a white icon refused; reply lists can't be urgent or hidden by owner switches); only ADMIN and SUPER_ADMIN manage categories; the migration inserts exactly the defaults and only adds |
+| `mobile/test/reply_picker_test.dart` | 3 | The app reads reply options and the topic (an older server sends none); the owner picks a reply and only its id is sent; with no replies offered the screen says so instead of showing a text field |
+| `tests/e2e/messaging.spec.ts` | changed | The visitor chooses a category and a message, sees exactly what the owner gets, and finds no text box; the owner and the visitor reply by choosing. The first full run failed 3 tests here: the tests clicked the hidden radio inside each row and hit the row's drawn circle; they now click the row, as a person does, and check that its radio is selected |
+| `tests/integration/conversations.spec.ts`, `tests/e2e/access.spec.ts`, `tests/e2e/theme.spec.ts` | changed | Send ids instead of text; field lists include `topic`, `reasonLabel` and `replyOptions` |
+
+### Not verified in this round
+
+- The migration on the production database (not applied; needs approval).
+- A real phone with the new APK against the deployed server.
+- Older app builds against the new server: by design they can read but not
+  reply (checked by the integration test that the old `{ body }` request gets
+  400; not tried on a phone).
+
 ## Second round, 2026-12-24: owner alerts, lint, uptime check, region, store images
 
 Same machine and the same throwaway test database (PGlite, migrations

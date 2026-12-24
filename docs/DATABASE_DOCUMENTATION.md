@@ -16,8 +16,16 @@ User ─┬─< Session            (cascade)
       └─< Report.assignedAdmin (SET NULL)
 
 Vehicle ─┬─1 VehicleProfile  (cascade)
-         └─< Conversation    (cascade) ─┬─< Message (cascade)
-                                        └─< Report  (cascade)
+         ├─< Conversation    (cascade) ─┬─< Message (cascade)
+         │                              ├─< Report  (cascade)
+         │                              └─< NotificationHistory (SET NULL)
+         └─< NotificationHistory (SET NULL)
+
+NotificationCategory ─┬─< NotificationMessageTemplate (RESTRICT; deletes are soft)
+                      ├─< Conversation.categoryId      (SET NULL)
+                      └─< NotificationHistory          (SET NULL)
+NotificationMessageTemplate ─┬─< Message.templateId     (SET NULL)
+                             └─< NotificationHistory    (SET NULL)
 
 Verification   standalone (Better Auth tokens; also guest sessions "guest-session:<sha256>")
 ```
@@ -39,9 +47,15 @@ Verification   standalone (Better Auth tokens; also guest sessions "guest-sessio
 
 **`VehicleProfile`** (1:1, `vehicleId` UNIQUE): visibility flags `showVehicleName/Type/Photo` (default true), `showRegistrationNumber/OwnerName/OwnerPhoto/PreferredName` (default false). Contact flags `allowMessages/ParkingAlerts/VehicleIssues/DamageReports/EmergencyAlerts` (default true). `allowCallRequest`, `allowWhatsApp` (default false, *stored, never used*).
 
-**`Conversation`**: `vehicleId` FK, `visitorTokenHash` UNIQUE (SHA-256 hex; the raw token is never stored), `reason` ContactReason, `status` OPEN|CLOSED|BLOCKED, `expiresAt` (created + 30 days; expiry is computed at read time and never written back), `keptAt` NULL (*unused*, D-03), `createdAt`, `updatedAt` (bumped on each new message to order the inbox).
+**`Conversation`**: `vehicleId` FK, `visitorTokenHash` UNIQUE (SHA-256 hex; the raw token is never stored), `reason` ContactReason (since 2026-12-24 taken from the category's `reasonCode`), `categoryId` NULL (the visitor's category; null for older conversations), `status` OPEN|CLOSED|BLOCKED, `expiresAt` (created + 30 days; expiry is computed at read time and never written back), `keptAt` NULL (*unused*, D-03), `createdAt`, `updatedAt` (bumped on each new message to order the inbox).
 
-**`Message`**: `conversationId` FK, `senderType` VISITOR|OWNER, `reason` NULL (set on the first visitor message), `body` TEXT (length enforced in the app only, default 500), `readAt` NULL (owner read receipt for VISITOR messages), `createdAt`.
+**`Message`**: `conversationId` FK, `senderType` VISITOR|OWNER, `reason` NULL (set on the first visitor message), `body` TEXT, `readAt` NULL (owner read receipt for VISITOR messages), `templateId` NULL (since 2026-12-24: the predefined message it was sent from; null for older free-text messages), `createdAt`. Since predefined messages, `body` is always a copy of the template's text at send time, so editing a template never changes sent messages.
+
+**`NotificationCategory`** (2026-12-24): `use` CategoryUse (CONTACT = the QR page's first message, OWNER_REPLY, VISITOR_REPLY), `name`, `description` NULL, `icon` (key from `lib/templates/icons.ts`), `color` (#RRGGBB, ≥ 3:1 on white), `priority` TemplatePriority (NORMAL|HIGH|EMERGENCY), `ownerSwitch` OwnerContactSwitch (which `VehicleProfile.allow*` flag hides it; ALWAYS = only `allowMessages`), `reasonCode` ContactReason (stored on new conversations for older clients), `enabled`, `sortOrder`, `deletedAt` NULL (soft delete), timestamps. Managed in `/admin/categories`.
+
+**`NotificationMessageTemplate`** (2026-12-24): `categoryId` FK (RESTRICT: categories are soft-deleted, never removed), `text` (one line, 2–160 characters), `enabled`, `priority` NULL (null = the category's), `sortOrder`, `cooldownMinutes` (the same message can't go to the same vehicle, or the same conversation side, again within this; never less than one minute), `deletedAt` NULL, timestamps.
+
+**`NotificationHistory`** (2026-12-24): one row per predefined message sent. `vehicleId`, `conversationId`, `categoryId`, `templateId` (all nullable, SET NULL when the row they point to is deleted), `senderType`, and a snapshot of `categoryName`, `messageText` and `priority` as sent. Used for cooldowns and duplicate checks. Holds no IP, token or other visitor detail. When an owner deletes their account the rows stay with every link set to null (only the admin-written template text remains); they are not personal data.
 
 **`Report`**: `conversationId` FK, `reason` NULL (≤ 500 in the app), `status` NEW|INVESTIGATING|RESOLVED|DISMISSED, `adminNotes`, `assignedAdminId` FK→User SET NULL (indexed since `20261221090000_admin_qr_hold`, D-01), `createdAt`, `updatedAt`.
 
@@ -53,7 +67,7 @@ Verification   standalone (Better Auth tokens; also guest sessions "guest-sessio
 
 ### Enums
 
-`AdminRole` (USER, SUPPORT, MODERATOR, OPERATIONS, ANALYST, ADMIN, SUPER_ADMIN) · `ReportStatus` · `AuditResult` · `AuditSeverity` · `VehicleType` · `ContactReason` (LIGHTS_ON, MOVE_VEHICLE, DOOR_OPEN, VEHICLE_ISSUE, DAMAGE, SECURITY, URGENT, OTHER) · `ConversationStatus` · `SenderType` · `DevicePlatform`.
+`AdminRole` (USER, SUPPORT, MODERATOR, OPERATIONS, ANALYST, ADMIN, SUPER_ADMIN) · `ReportStatus` · `AuditResult` · `AuditSeverity` · `VehicleType` · `ContactReason` (LIGHTS_ON, MOVE_VEHICLE, DOOR_OPEN, VEHICLE_ISSUE, DAMAGE, SECURITY, URGENT, OTHER) · `ConversationStatus` · `SenderType` · `DevicePlatform` · `CategoryUse` (CONTACT, OWNER_REPLY, VISITOR_REPLY) · `TemplatePriority` (NORMAL, HIGH, EMERGENCY) · `OwnerContactSwitch` (PARKING, VEHICLE_ISSUES, DAMAGE, EMERGENCY, ALWAYS).
 
 ## 3. Indexes
 
@@ -69,6 +83,10 @@ Verification   standalone (Better Auth tokens; also guest sessions "guest-sessio
 | Message | (`conversationId`,`createdAt`); (`conversationId`,`senderType`,`readAt`) | thread order, unread counts |
 | Report | `conversationId`; (`status`,`createdAt`); `assignedAdminId` | per-conversation open-report check, admin queue, SET NULL on user delete |
 | Notification | (`userId`,`readAt`,`createdAt`) | reminder lookups filter by `userId` first |
+| Conversation / Message | `categoryId` / `templateId` | SET NULL on delete, category labels |
+| NotificationCategory | (`use`,`deletedAt`,`sortOrder`) | the QR page's and reply lists |
+| NotificationMessageTemplate | (`categoryId`,`deletedAt`,`sortOrder`) | a category's messages |
+| NotificationHistory | (`vehicleId`,`templateId`,`createdAt`); (`conversationId`,`createdAt`); `createdAt` | cooldown checks per vehicle and per conversation |
 | Device | `fcmToken` U, `userId` | push fan-out |
 | AuditLog | `createdAt`, `actorId`, `action`, `category`, `severity`, (`resourceType`,`resourceId`), `result` | admin activity and security views |
 
@@ -87,6 +105,7 @@ Verification   standalone (Better Auth tokens; also guest sessions "guest-sessio
 | `20260925090000_sticker_scan_analytics` | `variantScanCounts`, `lastScanAt` |
 | `20260928100000_conversation_retention` | `Conversation.keptAt` + index. The migration comment says a daily purge cron deletes unkept conversations after 5 days. **That never existed**: the cleanup added in 2026-12 (`lib/maintenance/cleanup.ts`, no cron) purges only expired guest sessions, verifications and sessions; conversations are kept until a retention policy is decided (D-04). `keptAt` remains unused |
 | `20261221090000_admin_qr_hold` | Adds nullable `Vehicle.qrDisabledByAdminAt` (S-03) and index `Report_assignedAdminId_idx` (D-01). Additive and non-destructive: no data is rewritten. Existing admin-deactivated QRs have no hold until an admin toggles them again |
+| `20261224120000_predefined_messages` | Three enums, `NotificationCategory`, `NotificationMessageTemplate`, `NotificationHistory`, nullable `Conversation.categoryId` and `Message.templateId`. Additive: no existing row is changed. **Inserts data:** the 9 starting categories and 30 messages from `lib/templates/defaults.ts` (fixed ids; a unit test keeps the two in step). Must be applied to production **before** the code that uses it is deployed |
 
 Workflow: `pnpm db:migrate` (dev, creates migrations) and `pnpm db:deploy` (applies, used by the compose `migrate` service).
 

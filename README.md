@@ -96,7 +96,7 @@ Set these in the shell (or an `.env` file `docker compose` reads) before `docker
 | `NEXT_PUBLIC_APP_URL` | yes | The real public origin — this is what gets encoded into every QR sticker. Get it right before printing any. |
 | `RESEND_API_KEY` / `ALERT_EMAIL_FROM` | no | Without these, owner notifications log to the container's stdout instead of sending. |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | no | Browser push is inert without these. Generate your own with `npx web-push generate-vapid-keys` — don't reuse the dev pair in `.env.example`. |
-| `MESSAGE_MAX_CHARS` / `RATE_LIMIT_VISITOR_PER_MINUTE` | no | Defaults to `500` / `5`. |
+| `RATE_LIMIT_VISITOR_PER_MINUTE` | no | Defaults to `5`. |
 
 ### TLS
 

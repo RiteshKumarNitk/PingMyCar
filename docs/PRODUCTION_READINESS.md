@@ -65,7 +65,7 @@ Set in Vercel → Settings → Environment Variables. Values never go in the rep
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Shared rate limits across instances | Recommended (falls back to per-instance memory) |
 | `TRUSTED_PROXY_HOPS` | Reading the client IP behind proxies | Optional |
 | `INITIAL_SUPER_ADMIN_EMAIL` | First super admin | Optional, once |
-| `RATE_LIMIT_VISITOR_PER_MINUTE`, `RATE_LIMIT_VEHICLE_PER_HOUR`, `RATE_LIMIT_CONVERSATION_PER_10_MIN`, `MESSAGE_MAX_CHARS` | Tuning | Optional (safe defaults) |
+| `RATE_LIMIT_VISITOR_PER_MINUTE`, `RATE_LIMIT_VEHICLE_PER_HOUR`, `RATE_LIMIT_CONVERSATION_PER_10_MIN` | Tuning | Optional (safe defaults) |
 | `CSP_REPORT_ONLY` | Emergency switch: CSP report-only | Optional |
 
 Which of these are actually set in Vercel: **NOT VERIFIED** from here (no

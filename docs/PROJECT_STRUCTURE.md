@@ -54,7 +54,8 @@ PingMyCar-1/
 │   ├── db/index.ts           Prisma client singleton
 │   ├── guest/                Guest session store + static demo data
 │   ├── maintenance/          Expired-data cleanup triggered by traffic (no cron) + its throttle
-│   ├── messages/quick-replies.ts  Owner quick-reply presets
+│   ├── templates/            Predefined messages: rules, store (DB), validation, defaults
+│   │                         (starting data, = the migration), icons and colors
 │   ├── notifications/        notifyOwner fan-out: email (Resend), push (web-push), fcm (firebase-admin)
 │   ├── qr/                   matrix (memoized qrMatrix), style.ts (the modern QR look: dots, soft
 │   │                         eyes; every renderer uses it), sticker variants + copy (English, Hindi

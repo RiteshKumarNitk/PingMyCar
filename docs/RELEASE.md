@@ -125,7 +125,8 @@ Connect with vehicle owners privately using a simple QR code.
 > • Turn a QR off at any time, block a conversation, or report abuse.
 >
 > For people contacting an owner:
-> • Scan the sticker, pick a reason, write a message, send. That's it.
+> • Scan the sticker, choose what it's about and a ready-made message, send.
+>   That's it.
 >
 > OwnerPing is developed by InnovateX Technology (innovatex-technology.com).
 

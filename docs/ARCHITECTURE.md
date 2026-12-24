@@ -84,14 +84,18 @@ There is no service or repository layer. Route handlers and pages call Prisma di
 
 **Visitor sends first message:** `POST /api/public/messages`
 
-1. Rate limit per hashed IP (`RATE_LIMIT_VISITOR_PER_MINUTE`, default 5/min), then per vehicle (`RATE_LIMIT_VEHICLE_PER_HOUR`, default 30/h).
-2. Zod validation (`publicToken`, `reason`, `body` ≤ `MESSAGE_MAX_CHARS`).
-3. Vehicle lookup by `publicToken`. Checks `qrActive`, owner not suspended, `allowMessages`, and that the reason is enabled.
-4. Create `Conversation` (expires in 30 days) and its first `Message` in one nested write.
-5. `after(() => notifyOwner())`: web push, FCM and email in parallel via `Promise.allSettled`, **after** the response is sent (PF-04).
-6. Return `{ visitorToken }`. The client navigates to `/c/<visitorToken>`.
+Since 2026-12-24 nobody types messages. Visitors, owners and visitor follow-ups choose admin-managed predefined messages (`NotificationCategory` → `NotificationMessageTemplate`, edited in `/admin/categories`). Clients send ids; the server copies the template's text into `Message.body` and never stores text from the request. Code: `lib/templates/` (rules, store, validation, defaults, icons).
 
-**Owner replies:** `POST /api/conversations/:id/reply`. Session + origin check → suspension guard → ownership → open and not expired → one nested write (message + `updatedAt`). The visitor is not notified; they see the reply on their next poll.
+1. Rate limit per hashed IP (`RATE_LIMIT_VISITOR_PER_MINUTE`, default 5/min).
+2. Zod validation (`publicToken`, `categoryId`, `messageId`; anything else is dropped).
+3. Vehicle lookup by `publicToken`. Checks `qrActive`, owner not suspended, `allowMessages`.
+4. `resolveTemplate`: the message must exist, be enabled and not deleted, and belong to an enabled `CONTACT` category with that id. Then the category's `ownerSwitch` must be allowed by the vehicle's profile.
+5. Per-vehicle rate limit (`RATE_LIMIT_VEHICLE_PER_HOUR`, default 30/h).
+6. One transaction holding `pg_advisory_xact_lock(hashtext('template-send'), hashtext(vehicleId))`: refuse with 409 if `NotificationHistory` has the same message for this vehicle within its cooldown (at least a minute); else create `Conversation` (expires in 30 days, `reason` = the category's `reasonCode`, `categoryId`), its first `Message` (`templateId`) and a `NotificationHistory` row (snapshot of category name, text, priority).
+7. `after(() => notifyOwner())`: web push, FCM and email in parallel via `Promise.allSettled`, **after** the response is sent (PF-04). Title by priority ("Emergency: …", "Urgent: …", "New message about …").
+8. Return `{ visitorToken }`. The client navigates to `/c/<visitorToken>`.
+
+**Owner replies:** `POST /api/conversations/:id/reply` with `{ messageId }` (an `OWNER_REPLY` template). Session + origin check → suspension guard → ownership → open and not expired → template check → one transaction with a per-conversation advisory lock: duplicate/cooldown check, message + `updatedAt`, history row. The visitor is not notified; they see the reply on their next poll. Visitor follow-ups work the same way with `VISITOR_REPLY` templates.
 
 **Public page view:** `/v/<publicToken>` → `PublicVehicleScreen`. Demo tokens render static data. Otherwise: vehicle + profile + owner → inactive screen, or `buildPublicVehicleView()` (the privacy boundary). A fire-and-forget `scanCount++` runs, plus a per-variant JSONB increment when `?s=<variant>` is present. Bots, link previews and the owner's own visits are not counted (B-07).
 

@@ -6,6 +6,49 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-24 — Predefined messages: admin-managed categories, nothing typed
+
+**Needs a database migration on production before the deploy:** `20261224120000_predefined_messages`. It only adds: 3 tables, 3 enums, 2 nullable columns (`Conversation.categoryId`, `Message.templateId`), and the starting list (9 categories, 30 messages). It drops nothing and changes no existing row. No new package.
+
+**Breaking for free text.** Visitors, owners and visitor follow-ups now send the id of a message from the admin's list; the server refuses typed text. App builds made before this change can still read messages but **can't send replies**; install the new APK. Consumers and migration steps: [API_DOCUMENTATION.md](API_DOCUMENTATION.md), "Consumer impact of predefined messages".
+
+**Added**
+
+- **Admin → Categories** (`/admin/categories`, new permission `TEMPLATE_MANAGE` for ADMIN and SUPER_ADMIN). Three lists: the visitor's first message, owner replies and visitor follow-ups. For each category: name, description, icon, color (a white icon must stay readable on it), on/off, order, Emergency or High priority, and which owner privacy switch hides it. For each message: text (2–160 characters, one line), on/off, priority, order, cooldown in minutes and a preview of how it looks on the visitor's page, in the owner's inbox and as an alert. Delete is soft: past conversations keep their text. A warning shows when a list has nothing active. Every change is in the audit log (`template.category.*`, `template.message.*`).
+- **Starting list:** Emergency, Parking, Lights and doors, Vehicle issue, Damage, Security and General for the first message; 6 owner replies; 5 visitor follow-ups. Same ids on every database, so tests and the demo page use them.
+- **Visitor page (`/v/<token>`):** 1) choose what it's about, 2) choose a message, 3) check exactly what the owner gets ("Lights and doors: Your vehicle's lights are on.") and send.
+- **Replies are chosen, not typed:** the owner's thread (website and app) and the visitor's conversation page show the reply list instead of a text box.
+- **Emergency and High** show as a badge on the owner's inbox and thread (website and app), and the alert title says "Emergency: …" or "Urgent: …".
+- New public endpoints: `GET /api/public/vehicles/:publicToken/categories` and `…/categories/:categoryId/messages` (only active categories and messages, filtered by the owner's switches).
+- `NotificationHistory` records every message sent, with a copy of its category, text and priority, so editing or deleting a template never changes what was sent.
+
+**Security**
+
+- **The server writes every message from the database.** `POST /api/public/messages` takes `{ publicToken, categoryId, messageId }`; replies take `{ messageId }`. The message must be on, not deleted, in that category, in an active category, and of the right kind (a visitor can't send an owner reply). Otherwise 400 `TEMPLATE_UNAVAILABLE`.
+- **Duplicates:** the same message to the same vehicle within its cooldown (never under a minute) gets 409 `DUPLICATE` with `retryAfterSeconds`; so does the same reply sent twice in one conversation within its cooldown. Checked under a database lock, so parallel taps can't both get through. The existing rate limits still apply first.
+- Each category follows one of the owner's privacy switches (parking, vehicle issues, damage, emergency, or always on), so owners' current settings keep working.
+- Phone and browser alerts show only the category on the lock screen ("Parking: someone contacted you about your vehicle."), as the privacy policy promises; email shows the message too.
+
+**Changed**
+
+- `POST /api/public/messages`: `{ reason, message }` → `{ categoryId, messageId }`. `POST /api/conversations/:id/reply` and `POST /api/public/conversations/:visitorToken`: `{ body }` → `{ messageId }`. The old bodies get 400 with "Choose a reply from the list. If there is no list, update the OwnerPing app."
+- Conversation responses add `replyOptions`; inbox and summary items add `topic` (name, icon, color, priority) and take `reasonLabel` from the category. `Conversation.reason` is still filled from the category, for older readers.
+- Privacy policy, "What we collect": "the message they write" → "the message they choose". Effective date unchanged.
+- `MESSAGE_MAX_CHARS` is gone (admins set message length); removed from `.env.example`, `docker-compose.yml` and the docs. A value left in Vercel does nothing.
+- Website copy that described typing: the FAQ (what a visitor sees, how misuse is limited) and the home page's example messages, now taken from the starting list. The guest demo's messages and reply use the starting list too.
+
+**Removed**
+
+- The visitor's text box (including "Other" with free text), the owner's reply box on the website and in the app, and the quick-reply chips that filled it (`lib/messages/quick-replies.ts`, `kQuickReplies`); `components/public/reasonIcons.tsx` and `REASON_VISIBILITY` (replaced by the category's own icon and switch).
+
+**Docs**
+
+- API_DOCUMENTATION (new and changed endpoints, admin actions, consumer impact), DATABASE_DOCUMENTATION, ARCHITECTURE, PROJECT_STRUCTURE, KNOWN_ISSUES (predefined only, older apps can't reply, empty reply list, no icons in the app yet), PROJECT_OVERVIEW, RELEASE (the Play listing's visitor line no longer says "write a message"), DEVELOPMENT_GUIDE, PRODUCTION_READINESS, README, QA_TEST_REPORT.
+
+**Verification:** lint 0 errors and 0 warnings; type check passes; production build passes (58 pages); unit 153/153; integration 44/44; e2e 49/49 (the first run failed 3 messaging tests, which clicked the hidden radio inside a row instead of the row; fixed in the tests); QR scan 19/19; Flutter analyzer clean; Flutter 283/283 (7 skipped: the store-image tool). The migration ran only on the throwaway test database. Release APK: built from fresh Dart code, signed with the upload key, 57.0 MB, version 0.1.0 (code 1), Firebase project pingmycar-da11d, contains the reply picker (checked by file hash and text). Details: [QA_TEST_REPORT.md](QA_TEST_REPORT.md).
+
+---
+
 ## 2026-12-24 — Owner alerts: test notification, battery help, one reminder; reply stats; lint, uptime check, Singapore region, store images
 
 No database migration: reminders use the existing `Notification` table. New packages are development-only (`eslint`, `eslint-config-next`, `@eslint/eslintrc`); nothing new ships to users.

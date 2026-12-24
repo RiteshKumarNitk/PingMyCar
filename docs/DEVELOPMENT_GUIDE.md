@@ -35,7 +35,6 @@ To provision the first staff account on a real deployment, sign in with Google u
 | `BETTER_AUTH_URL` | recommended | server | Auth base URL (falls back to the app URL) |
 | `NEXT_PUBLIC_APP_URL` | **yes for `pnpm build`/prod** | public | Origin encoded into QR stickers and notification links. Build and prod throw without it |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | for owner login | server/public | Google OAuth. Redirect URI: `{APP_URL}/api/auth/callback/google` |
-| `MESSAGE_MAX_CHARS` | no (500) | server | Message length cap |
 | `RATE_LIMIT_VISITOR_PER_MINUTE` | no (5) | server | Public endpoint limit |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` (or `KV_REST_API_URL` / `_TOKEN`) | prod: strongly recommended | server | Shared rate limiting |
 | `RESEND_API_KEY` / `ALERT_EMAIL_FROM` | no | server | Email alerts. Without a key, development logs the email; production logs only that it was skipped (S-08) |
@@ -190,7 +189,7 @@ The website and the app share the brand colours and type. Colours are defined on
 - The main text pairs meet WCAG AA (4.5:1), checked when these values were set: white on blue 5.2, white on teal 5.2, teal on the page 4.8, muted on white 6.0, warning on its tint 4.9; in dark mode muted 8.4, blue text 8.3, navy on teal 9.3. Re-check before changing a value.
 - Navy chrome (`--navy` `#0B1524` on the web, `navy` `#0B1730` in the app, close to the logo tile colour) differs by a hair.
 - **Dark mode on the web is limited to the visitor pages** (`/v`, `/vehicle`, `/c`): a QR is often scanned at night. They carry `.theme-auto`, which follows `prefers-color-scheme` (the `:root:has(.theme-auto)` rule also darkens the body). Fills stay brand blue; blue text and icons switch to `#8AB4FF`. The owner dashboard stays light. The app follows the system theme everywhere.
-- **Visitor readability:** `.visitor-readable` (same pages) makes `.supporting` text 16 px, `.meta` 13 px and muted text darker (7.4:1 on white), because the page is read outside, often in sunlight. Reason chips are 15 px text and at least 56 px tall (76 px in the two-column grid), and Send is full width.
+- **Visitor readability:** `.visitor-readable` (same pages) makes `.supporting` text 16 px, `.meta` 13 px and muted text darker (7.4:1 on white), because the page is read outside, often in sunlight. Category buttons have 15 px text and are at least 76 px tall (56 px when the last one spans both columns), message rows have 15 px text, and Send is full width.
 
 **Type:** Inter on both. The web loads `@fontsource-variable/inter`. The app bundles four static weights (400, 500, 600 and 700) in `mobile/assets/fonts`, about 60 KB each. They were cut from Google Fonts' variable Inter at `opsz` 14 and subset to Latin plus `₹ € ✓ ✕`. Static files avoid relying on variable-font weight support across Android versions. The licence (`Inter-OFL.txt`) is registered in `main.dart`. `test/flutter_test_config.dart` loads the font for widget tests, so layout tests measure real text; without it, text falls back to a font of 1 em squares.
 - The fontsource files don't contain Inter's `cv11`/`ss01`/`zero` features, so neither platform uses them. The web's old `font-feature-settings` line had no effect and was removed.

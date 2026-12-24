@@ -111,12 +111,15 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 }
 ```
 - `status` is reported as `CLOSED` when `expiresAt` has passed.
-- **DB:** `conversation.findMany` (include vehicle), one `DISTINCT ON` query for the latest message per conversation (PF-03, `lib/conversations/latest.ts`) and one `message.groupBy` for unread counts (skipped for an empty page).
+- `reasonLabel` and `topic` (additive, 2026-12-24, predefined messages): `reasonLabel` is the category's name (or the fixed reason's label for older conversations); `topic` is `{ label, icon: string|null, color: "#RRGGBB"|null, priority: "NORMAL"|"HIGH"|"EMERGENCY" }`. The app shows an "Urgent"/"Emergency" badge from `topic.priority`.
+- **DB:** `conversation.findMany` (include vehicle and category), one `DISTINCT ON` query for the latest message per conversation (PF-03, `lib/conversations/latest.ts`) and one `message.groupBy` for unread counts (skipped for an empty page).
 - Omitting `limit` gives the default page size of 20 (B-03 fixed).
 
 ### `GET /api/conversations/:id` 📱
 - **Response 200:** `{ id, vehicleId, vehicleName, registrationNumber, reason, status, messages: [{ senderType, body, createdAt, seen? }] }` (all messages, ascending).
 - `registrationNumber` (additive, 2026-12-23): `string|null`, the owner's own plate, shown as a plate chip in the thread header. Only consumer: the mobile app (`ConversationDetail`), which treats it as optional, so older app builds and older servers need no migration. The guest demo (`/api/guest/...`) returns it too.
+- `reasonLabel`, `topic` (additive, 2026-12-24): as in `GET /api/messages`.
+- `replyOptions` (additive, 2026-12-24): the replies the owner may send, `[{ id, name, description, icon, color, priority, messages: [{ id, text, priority }] }]` (active `OWNER_REPLY` categories, admin order). Empty when the conversation is closed. The guest demo returns the starting replies.
 - `seen` (additive, 2026-12-22) appears only on `OWNER` messages: `true` once the visitor has loaded their thread after the reply. Boolean only.
 - Does **not** mark messages as read. The web thread page does that server-side; mobile calls `/read`.
 
@@ -128,9 +131,9 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Marks unread VISITOR messages as read. **Response 200** `{ ok: true, markedRead: number }`.
 
 ### `POST /api/conversations/:id/reply` 📱
-- **Auth:** owner + not suspended. **Body:** `{ body: string(1–MESSAGE_MAX_CHARS) }`.
-- **Response 201** `{ ok: true }`. **400** `{"error":"This conversation is closed","code":"CONVERSATION_CLOSED"}` when the conversation is not open or has expired (status kept at 400 for mobile compatibility; the `code` disambiguates).
-- **DB:** one nested write, `conversation.update({ updatedAt, messages: { create } })`, so the message and the inbox ordering commit together (B-06).
+- **Auth:** owner + not suspended. **Body (since 2026-12-24):** `{ messageId: uuid }`, an active `OWNER_REPLY` message from `replyOptions`. The server stores that message's text; any `body` sent is ignored. Free text is no longer accepted.
+- **Response 201** `{ ok: true }`. **400** `{"error":"This conversation is closed","code":"CONVERSATION_CLOSED"}` when the conversation is not open or has expired (status kept at 400 for mobile compatibility; the `code` disambiguates). **400** `VALIDATION` without a valid `messageId` (an app build that still sends `{ body }` gets "Choose a reply from the list. If there is no list, update the OwnerPing app."). **400** `TEMPLATE_UNAVAILABLE` for an unknown, disabled or deleted message, or one that isn't an owner reply. **409** `DUPLICATE` `{ retryAfterSeconds }` when the same reply was sent in this conversation within its cooldown (at least a minute).
+- **DB:** in one transaction holding an advisory lock per conversation: the cooldown check, `conversation.update({ updatedAt, messages: { create: { body: <template text>, templateId } } })` (B-06) and a `NotificationHistory` row.
 
 ### `POST /api/conversations/:id/block` 📱
 - Sets `status = BLOCKED` (idempotent). **Response 200** `{ ok: true }`. Suspended owners get 403. Writes audit `CONVERSATION_BLOCKED_BY_OWNER`. Owners cannot unblock (support can, via `moderateConversation`); the confirmation copy says so.
@@ -186,15 +189,22 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 
 ## 5. Public (visitor) — no authentication
 
+### `GET /api/public/vehicles/:publicToken/categories` (new, 2026-12-24)
+- What a visitor can send to this vehicle: `{ categories: [{ id, name, description, icon, color, priority, messages: [{ id, text, priority }] }] }`. Only enabled, not-deleted `CONTACT` categories with at least one enabled message, and only those the owner's switches allow (`ownerSwitch` → `VehicleProfile.allow*`). Empty for a suspended owner or a vehicle that doesn't accept messages. **404** for an unknown or inactive QR. `Cache-Control: no-store`. The demo QR returns the starting categories without reading the database.
+
+### `GET /api/public/vehicles/:publicToken/categories/:categoryId/messages` (new, 2026-12-24)
+- One category's active messages: `{ category: { id, name, priority }, messages: [{ id, text, priority }] }`. **404** when the QR or the category isn't available to this vehicle.
+
 ### `POST /api/public/messages`
 - **Rate limit:** `RATE_LIMIT_VISITOR_PER_MINUTE`/min per IP hash (default 5) and `RATE_LIMIT_VEHICLE_PER_HOUR` new conversations per vehicle (default 30).
-- **Body:** `{ publicToken: string, reason: ContactReason, body: string(1–MESSAGE_MAX_CHARS) }`.
+- **Body (since 2026-12-24):** `{ publicToken: string, categoryId: uuid, messageId: uuid }`. Any `body` or `reason` sent is ignored: the stored text is the template's, and `Conversation.reason` is the category's `reasonCode`.
 - **Response 201:** `{ "visitorToken": "<43-char base64url>" }`. This is the visitor's only credential for the conversation.
-- **Errors:** 400 validation or reason disabled, 403 owner suspended or messages disabled, 404 unknown or inactive token, 429.
-- **Side effects:** creates the conversation and first message; `notifyOwner` (email, web push, FCM) runs **after** the response via `after()` (PF-04), so a slow push provider no longer delays the visitor.
+- **Errors:** 400 `VALIDATION` (missing ids, or the owner turned this kind of message off), 400 `TEMPLATE_UNAVAILABLE` (unknown, disabled or deleted message or category, or a message from another category or use), 403 owner suspended or messages disabled, 404 unknown or inactive token, **409** `DUPLICATE` `{ retryAfterSeconds }` when the same message went to this vehicle within its cooldown, 429.
+- **Side effects:** in one transaction with an advisory lock per vehicle: the cooldown check, the conversation and first message (`templateId`, `categoryId`) and a `NotificationHistory` row. Then `notifyOwner` (email, web push, FCM) runs **after** the response via `after()` (PF-04). The alert title is "Emergency: <vehicle>" / "Urgent: <vehicle>" / "New message about <vehicle>" by priority. Email gets "<category>: <message>"; the lock screen (web push, FCM) gets only "<category>: someone contacted you about your vehicle." (S-08, as the privacy policy promises).
 
 ### `GET /api/public/conversations/:visitorToken`
-- **Response 200:** `{ vehicleName: string|null (respects showVehicleName), status, messages: [{ senderType, body, createdAt, seen? }] }`. **404** for an unknown token. `Cache-Control: no-store`.
+- **Response 200:** `{ vehicleName: string|null (respects showVehicleName), status, messages: [{ senderType, body, createdAt, seen? }], ownerReminded, replyOptions }`. **404** for an unknown token. `Cache-Control: no-store`.
+- `replyOptions` (additive, 2026-12-24): the visitor's follow-ups (active `VISITOR_REPLY` categories, same shape as the owner's). Empty when the conversation is closed.
 - `seen` (additive, U-09) appears only on `VISITOR` messages: `true` once the owner has opened it. It is a boolean only; the read time is never exposed.
 - Not rate limited. Polled every 10 s while the tab is visible, paused while hidden, backing off to 60 s on errors (PF-05).
 - Side effect (2026-12-22): marks the owner's unseen replies as read (`readAt`), which is what the owner's "Seen" shows. Written only when there is an unseen owner reply, so polling doesn't write every time.
@@ -202,7 +212,7 @@ Errors redirect to `/login?error=…` (`onAPIError.errorURL`). CSRF and origin c
 - Side effect (2026-12-24): **one reminder per conversation.** When the owner hasn't replied, hasn't opened the visitor's message, the first message is between 3 and 60 minutes old and the conversation is open, the next poll sends the owner a second alert ("Still waiting: someone messaged you about …") by email, web push and FCM, after the response. A `Notification` row (`type = "visitor_waiting_reminder"`, `messageId` = the conversation id) records it; an advisory lock makes parallel polls send it once. Rules in `lib/notifications/reminderRules.ts`.
 
 ### `POST /api/public/conversations/:visitorToken`
-- Visitor reply. Rate limited per IP hash and per conversation. **Body** `{ body }`. **201** `{ ok: true }`. **400** `CONVERSATION_CLOSED` if closed. Message and `updatedAt` are one nested write; the owner is notified after the response.
+- Visitor follow-up. Rate limited per IP hash and per conversation. **Body (since 2026-12-24)** `{ messageId: uuid }`, an active `VISITOR_REPLY` message; free text is refused. **201** `{ ok: true }`. **400** `CONVERSATION_CLOSED` if closed, `VALIDATION` / `TEMPLATE_UNAVAILABLE` as for owner replies, **409** `DUPLICATE`. Same transaction as owner replies; the owner is notified after the response.
 
 ### `POST /api/public/conversations/:visitorToken/report`
 - Rate limited. **Body** `{ reason?: string(≤500) }`. **201** `{ ok: true, alreadyReported: false }`, or **200** `{ ok: true, alreadyReported: true }` when an open report already exists.
@@ -252,6 +262,23 @@ These are not REST endpoints. Next.js exposes them as POST server actions called
 
 All arguments are runtime-validated with Zod (S-10): ids, the reason/notes text, and enum values. Invalid input returns `{ ok: false, error }` instead of throwing a Prisma exception.
 
+### Categories and predefined messages (`lib/admin/templateActions.ts`, 2026-12-24)
+
+Used by `/admin/categories`. Permission `TEMPLATE_MANAGE` (ADMIN and SUPER_ADMIN). No reason text is asked for; every change writes an `AuditLog` row (category `SYSTEM`, severity `INFO`). Input rules: `lib/templates/validation.ts` (one line of plain text, no `<` `>`; name 2–40, description ≤ 80, message 2–160 characters; icon from `ICON_KEYS`; color `#RRGGBB` with at least 3:1 contrast against white; cooldown 0–1440 minutes). Each returns `{ ok: true, id? } | { ok: false, error }`.
+
+| Action | Effect | Audit action |
+|---|---|---|
+| `createCategory({ use, name, description, icon, color, priority, ownerSwitch, reasonCode, enabled })` | New category at the end of its list. Reply categories are forced to `NORMAL`, `ALWAYS`, `OTHER` | `template.category.create` |
+| `updateCategory(id, {…same without use})` | Edit; `use` never changes | `template.category.update` |
+| `setCategoryEnabled(id, enabled)` | Show or hide | `template.category.enable` / `.disable` |
+| `moveCategory(id, "up"\|"down")` | Swap with its neighbour, renumber 10, 20, 30… | `template.category.reorder` |
+| `deleteCategory(id)` | Soft delete (`deletedAt`), its messages too. Past conversations keep their label | `template.category.delete` |
+| `createTemplate(categoryId, { text, priority, cooldownMinutes, enabled })` | New message at the end. Reply messages carry no priority | `template.message.create` |
+| `updateTemplate(id, {…})` | Edit; future sends only (sent messages keep their text) | `template.message.update` |
+| `setTemplateEnabled(id, enabled)` | Show or hide | `template.message.enable` / `.disable` |
+| `moveTemplate(id, "up"\|"down")` | Reorder within its category | `template.message.reorder` |
+| `deleteTemplate(id)` | Soft delete | `template.message.delete` |
+
 ---
 
 ## 9. Assessment and recommendations
@@ -278,3 +305,12 @@ Everything is additive except one intentional behaviour change, which matches wh
 - **New fields:** `code`, `fieldErrors`, `alreadyReported`, `seen`, `qrDisabledByAdminAt`, `ownerReminded`. JSON consumers ignore unknown keys (the Flutter models read named fields only).
 - **New endpoint:** `POST /api/devices/test` (above). FCM messages now carry `data.type` (`new_message` or `test`); app versions without this change treat every push as a new message, so a test push from an old app version shows as a normal alert.
 - **Duplicate report:** returns 200 instead of 201. The Flutter client treats any 2xx as success.
+
+### Consumer impact of predefined messages (2026-12-24) — breaking for free text
+
+Sending changed from free text to ids. Consumers and what happens to each:
+- **Website (QR page form, visitor thread, owner thread):** changed in the same release; nothing to migrate.
+- **Owner app, this release:** sends `{ messageId }` from `replyOptions` and shows the server's `reasonLabel` and urgency badge.
+- **Owner app, older builds** (sideloaded test APKs; nothing is on Play yet): reading works unchanged (all new fields are additive). **Replying fails** with 400 and the message "Choose a reply from the list. If there is no list, update the OwnerPing app." Fix: install the new APK.
+- **Scripts or other clients** posting `{ reason, body }` or `{ body }` get 400 `VALIDATION`.
+- **Stored data:** untouched. Old conversations keep `reason` and their free-text messages; new ones also get `categoryId` / `templateId`.
