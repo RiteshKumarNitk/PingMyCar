@@ -38,6 +38,7 @@ void main() {
     expect(Business.productName, b['productName']);
     expect(Business.websiteUrl, b['websiteUrl']);
     expect(Business.operatorName, op['name']);
+    expect(Business.cin, op['cin']);
     expect(Business.developerBrand, op['developerBrand']);
     expect(Business.developerUrl, op['developerUrl']);
     expect(Business.postalAddress,

@@ -7,7 +7,8 @@ class Business {
 
   static const productName = 'OwnerPing';
   static const websiteUrl = 'https://ping-my-car.vercel.app';
-  static const operatorName = 'Ritesh Kumar';
+  static const operatorName = 'InnovateX Technology Private Limited';
+  static const cin = 'U62013RJ2023PTC091046';
   static const developerBrand = 'InnovateX Technology';
   static const developerUrl = 'https://innovatex-technology.com/';
   static const postalAddress = '18-19-A Pawan General Store, Kartarpura Rd, Jaipur, Rajasthan 302006, India';

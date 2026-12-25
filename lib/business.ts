@@ -11,10 +11,17 @@ export const business = details;
 
 export type Business = typeof details;
 
-/** "18-19-A Pawan General Store, Kartarpura Rd, Jaipur, Rajasthan 302006, India" */
+type Address = Business["operator"]["address"];
+const formatAddress = (a: Address) => `${a.line1}, ${a.line2}, ${a.city}, ${a.state} ${a.postalCode}, ${a.country}`;
+
+/** Office and postal address: "18-19-A Pawan General Store, Kartarpura Rd, Jaipur, Rajasthan 302006, India" */
 export function postalAddress(b: Business = business): string {
-  const a = b.operator.address;
-  return `${a.line1}, ${a.line2}, ${a.city}, ${a.state} ${a.postalCode}, ${a.country}`;
+  return formatAddress(b.operator.address);
+}
+
+/** The company's registered office, as on its certificate of incorporation. */
+export function registeredOffice(b: Business = business): string {
+  return formatAddress(b.operator.registeredOffice);
 }
 
 export const mailto = (email: string) => `mailto:${email}`;

@@ -88,21 +88,21 @@ export function Footer() {
             </li>
           </ul>
           <address className="mt-4 max-w-xs text-xs not-italic leading-relaxed text-slate-400">
-            {business.operator.name}, {postalAddress()}
+            {business.operator.name}, {postalAddress()}. CIN {business.operator.cin}
           </address>
         </nav>
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-sm text-slate-400 sm:px-6">
           <span>
-            © {new Date().getFullYear()} {business.productName}. Operated by {business.operator.name}. Developed by{" "}
+            © {new Date().getFullYear()} {business.productName}, a product of{" "}
             <a
               href={business.operator.developerUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-slate-300 hover:text-white"
             >
-              {business.operator.developerBrand}
+              {business.operator.name}
             </a>
           </span>
           {/* Deliberately subtle: staff entry point, not a public CTA. The

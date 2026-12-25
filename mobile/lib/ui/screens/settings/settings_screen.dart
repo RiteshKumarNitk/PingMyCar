@@ -138,7 +138,7 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 2),
           Center(
             child: Text(
-              'Operated by ${Business.operatorName} (${Business.developerBrand})',
+              'Operated by ${Business.operatorName}',
               textAlign: TextAlign.center,
               style: t.bodySmall,
             ),

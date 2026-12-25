@@ -3,7 +3,8 @@
   "productName": "OwnerPing",
   "websiteUrl": "https://ping-my-car.vercel.app",
   "operator": {
-    "name": "Ritesh Kumar",
+    "name": "InnovateX Technology Private Limited",
+    "cin": "U62013RJ2023PTC091046",
     "developerBrand": "InnovateX Technology",
     "developerUrl": "https://innovatex-technology.com/",
     "address": {
@@ -12,6 +13,14 @@
       "city": "Jaipur",
       "state": "Rajasthan",
       "postalCode": "302006",
+      "country": "India"
+    },
+    "registeredOffice": {
+      "line1": "Plot No. 31-D, Radha Swami Nagar",
+      "line2": "Mansarovar",
+      "city": "Jaipur",
+      "state": "Rajasthan",
+      "postalCode": "302020",
       "country": "India"
     }
   },
@@ -27,7 +36,7 @@
     "phoneDisplay": "+91 96643 61738"
   },
   "legal": {
-    "effectiveDate": "2026-12-24",
+    "effectiveDate": "2026-12-25",
     "governingLaw": "the laws of India",
     "courtsCity": "Jaipur",
     "courtsState": "Rajasthan",

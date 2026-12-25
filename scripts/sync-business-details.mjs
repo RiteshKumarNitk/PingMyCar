@@ -33,6 +33,7 @@ export function renderDart(b) {
     `  static const productName = ${dartString(b.productName)};`,
     `  static const websiteUrl = ${dartString(b.websiteUrl)};`,
     `  static const operatorName = ${dartString(b.operator.name)};`,
+    `  static const cin = ${dartString(b.operator.cin)};`,
     `  static const developerBrand = ${dartString(b.operator.developerBrand)};`,
     `  static const developerUrl = ${dartString(b.operator.developerUrl)};`,
     `  static const postalAddress = ${dartString(`${a.line1}, ${a.line2}, ${a.city}, ${a.state} ${a.postalCode}, ${a.country}`)};`,

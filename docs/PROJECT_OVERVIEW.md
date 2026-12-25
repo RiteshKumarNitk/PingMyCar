@@ -9,8 +9,8 @@ number or email, and without an app or an account**. The owner gets a push
 notification and an email, and replies from the website or the Android app.
 
 - Live website and API: https://ping-my-car.vercel.app
-- Operator: Ritesh Kumar, Jaipur (developed under the InnovateX Technology
-  name). All business details: [`config/business.json`](../config/business.json).
+- Operator: InnovateX Technology Private Limited, Jaipur (CIN
+  U62013RJ2023PTC091046). All business details: [`config/business.json`](../config/business.json).
 - Price: free. No payments, ads or analytics.
 
 ## Who uses it
