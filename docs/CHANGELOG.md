@@ -6,6 +6,19 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-25 — Terms match pick-from-a-list messages
+
+Website text only. No API change, no migration.
+
+**Changed**
+
+- Terms, "Messages and moderation": the old line "we are not responsible for what users write" is gone. It now says messages can't be typed, visitors and owners pick from a list we write, and each person is responsible for which message they send.
+- Terms, "Your responsibilities" and "Your content and our name": wording no longer assumes users type messages (rights cover the details users add, such as vehicle details).
+
+**Verification**
+
+- `tests/e2e/legal.spec.ts` 16/16, typecheck and lint clean. Wording still to be reviewed by a lawyer before launch.
+
 ## 2026-12-25 — The operator is Kiesh India LLP
 
 Website and app text only. No API change, no migration.

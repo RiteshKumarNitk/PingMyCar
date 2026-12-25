@@ -43,7 +43,7 @@ export default function TermsPage() {
           <ul>
             <li>Keep your vehicle details accurate and lawful.</li>
             <li>Place stickers where local vehicle and road-safety rules allow.</li>
-            <li>You are responsible for the messages you send and the details you choose to make public.</li>
+            <li>You are responsible for which messages you send, and for the details you choose to make public.</li>
           </ul>
         </LegalSection>
 
@@ -63,10 +63,10 @@ export default function TermsPage() {
 
         <LegalSection title="Messages and moderation">
           <p>
-            Owners and visitors can block and report conversations. Moderators review reports and may read a reported
-            conversation to do so. {productName} only passes messages on; we don&apos;t check them before they are
-            sent, and we are not responsible for what users write. To report illegal content, use the report option or
-            contact the Grievance Officer below.
+            Messages can&apos;t be typed. Visitors and owners pick from a list of messages that we write. You decide
+            which message to send and when, and you are responsible for that choice. Owners and visitors can block and
+            report conversations. Moderators review reports and may read a reported conversation to do so. To report
+            misuse, use the report option or contact the Grievance Officer below.
           </p>
         </LegalSection>
 
@@ -79,7 +79,8 @@ export default function TermsPage() {
 
         <LegalSection title="Your content and our name">
           <p>
-            You keep the rights to what you write. You let us store and show it only to run the service. The{" "}
+            You keep the rights to the details you add, such as your vehicle details. You let us store and show them
+            only to run the service. The{" "}
             {productName} name, logo and design belong to us; you may print your own stickers but not use our brand for
             anything else without permission.
           </p>
