@@ -239,7 +239,9 @@ phone, send a message and check that the push notification arrives.
    entity; if Google shows a different legal address, change `operator.address`
    in `config/business.json`.
 
-1. **Package name (decision).** `app.pingmycar.pingmycar_mobile` carries the
+1. **Package name: decided 2026-12-25, keep `app.pingmycar.pingmycar_mobile`.**
+   Firebase, the Google OAuth clients and the signing setup all use it.
+   For reference only, renaming would have meant: `app.pingmycar.pingmycar_mobile` carries the
    old brand and can never change after the first upload. It appears in:
    `mobile/android/app/build.gradle.kts` (namespace + applicationId),
    `android/app/src/main/kotlin/app/pingmycar/pingmycar_mobile/MainActivity.kt`
