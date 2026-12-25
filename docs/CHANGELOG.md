@@ -12,7 +12,7 @@ Website and app text only. No API change, no migration.
 
 **Changed**
 
-- Policies, footer, contact page and the app's Settings name the operator as **Kiesh India LLP** (LLPIN ACY-6255), registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027, with contact@kieshindia.com and +91 98230 93125. Ritesh Kumar stays the Grievance Officer (same email and phone). Courts: Pune, Maharashtra. Policies' effective date: 25 December 2026. Earlier the same day the pages briefly named another company; that was replaced in this change.
+- Policies, footer, contact page and the app's Settings name the operator as **Kiesh India LLP** (LLPIN ACY-6255), registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027, with contact@kieshindia.com and +91 98230 93125. Puja Sharma is the Grievance Officer (same email and phone). Courts: Pune, Maharashtra. Policies' effective date: 25 December 2026. Earlier the same day the pages briefly named another company; that was replaced in this change.
 - Fewer details on purpose: one address (the registered office), one email, one phone. `config/business.json` drops `salesEmail` and gains `operator.llpin`; the app's copy (`mobile/lib/core/business.dart`) was regenerated.
 
 **Verification:** typecheck and lint clean; unit 153/153 (LLPIN format checked); e2e `legal.spec.ts` 16/16 (privacy page shows the LLP with its LLPIN and registered office, footer shows the LLPIN); production build OK; Flutter analyzer clean, Flutter 293/293, 7 skipped.

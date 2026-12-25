@@ -15,7 +15,7 @@ class Business {
   static const supportEmail = 'contact@kieshindia.com';
   static const phoneDisplay = '+91 98230 93125';
   static const phoneE164 = '+919823093125';
-  static const grievanceOfficerName = 'Ritesh Kumar';
+  static const grievanceOfficerName = 'Puja Sharma';
   static const grievanceOfficerEmail = 'contact@kieshindia.com';
   static const minimumAge = 18;
   static const supportReplyBusinessDays = 1;

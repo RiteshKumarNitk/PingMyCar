@@ -38,7 +38,7 @@ All in [`config/business.json`](../config/business.json); change them there.
 | Refunds | Nothing to refund: the service is free, no payments exist in the code | Refund & Cancellation page |
 | Shipping | Nothing shipped: stickers are downloads | Shipping & Delivery page |
 | Courts and law | Laws of India; courts at Jaipur, Rajasthan | Terms |
-| Operator | Kiesh India LLP, LLPIN ACY-6255; registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027; contact@kieshindia.com, +91 98230 93125. Grievance Officer: Ritesh Kumar. Courts: Pune | Every policy page, footer, contact page, app Settings |
+| Operator | Kiesh India LLP, LLPIN ACY-6255; registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027; contact@kieshindia.com, +91 98230 93125. Grievance Officer: Puja Sharma. Courts: Pune | Every policy page, footer, contact page, app Settings |
 
 Facts the policies state, taken from the code: conversations close after 30
 days but are kept until the owner deletes them; sessions last 30 days; guest
