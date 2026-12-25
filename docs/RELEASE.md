@@ -171,6 +171,7 @@ crash-reporting SDK. All traffic is HTTPS (encrypted in transit).
 | Messages (Messages → Other in-app messages) | Visitors + owner replies | Required for the feature | App functionality | `Conversation`, `Message` | Deleted* |
 | FCM push token (Device or other IDs) | Firebase on the device | Optional (notifications) | App functionality (push) | `Device.fcmToken` | Deleted; also removed on sign-out |
 | Session token | Issued at sign-in | Required | Authentication | `Session` + device secure storage | Deleted |
+| User IDs (Personal info → User IDs) | Account ID, including the Google account ID from sign-in | Required | App functionality, Account management | `User.id`, `Account.accountId` | Deleted* |
 
 \* Exception: while an abuse report on a conversation is still open, that
 conversation and its messages are kept for moderation; the account is kept
@@ -178,6 +179,7 @@ as an anonymized, suspended record (no name/email/photo/vehicle details) and
 the vehicle's QR is turned off. A security audit entry records the deletion
 without personal details.
 
+- Partial deletion without deleting the account: **Yes**. A conversation, or a vehicle with its conversations, can be deleted in the app or on the website ("Delete only some data" on the delete-account page).
 - Users can request deletion: **Yes**: in the app (Profile → Account →
   Delete account), on the website without the app (sign in with Google →
   Settings → Delete account), or by email from the account's address
