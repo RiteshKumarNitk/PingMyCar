@@ -1,6 +1,6 @@
 # OwnerPing — Google Play launch guide
 
-Everything here is derived from the code (last checked 2026-12-24). If the
+Everything here is derived from the code (last checked 2026-12-25). If the
 code changes, re-check the Data safety answers: Play declarations must match
 real behaviour. Business details (operator, emails, phone, address) come from
 [`config/business.json`](../config/business.json).
@@ -98,6 +98,8 @@ google-services.json), otherwise the build has no Firebase and no push.
 
 **App name:** OwnerPing
 
+**App or game:** App. **Free or paid:** Free. **Category:** Auto & Vehicles.
+
 **Contact details** (Play Console → Grow → Store presence → Store settings →
 Store listing contact details): email `contact@kieshindia.com`,
 website `https://kieshindia.com/`. Developer name shown on Play
@@ -121,7 +123,8 @@ Connect with vehicle owners privately using a simple QR code.
 > • Add your vehicles and get a QR for each one.
 > • Choose from five sticker designs and download, share or print them at
 >   actual size.
-> • Get a notification when someone contacts you, and reply in the app.
+> • Get a notification when someone contacts you, and reply in one tap
+>   with a ready-made reply.
 > • Your phone number and email are never shown to the person contacting you.
 > • Turn a QR off at any time, block a conversation, or report abuse.
 >
@@ -193,6 +196,8 @@ without personal details.
   Delivery `…/shipping-policy`, Cookie Policy `…/cookie-policy`, Contact
   `…/contact`, Delete account `…/delete-account`.
 - **Ads:** No ads.
+- **Advertising ID:** No. The app doesn't use it (no `AD_ID` permission in the
+  merged manifest; checked with `aapt2 dump permissions` on 2026-12-25).
 - **App access:** choose "All or some functionality is restricted" and add
   instructions (no credentials needed): *Open the app and tap **Continue as
   Guest**. This opens a read-only demo account with sample vehicles, QR
