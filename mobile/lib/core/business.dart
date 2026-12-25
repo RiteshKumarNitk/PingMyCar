@@ -7,17 +7,16 @@ class Business {
 
   static const productName = 'OwnerPing';
   static const websiteUrl = 'https://ping-my-car.vercel.app';
-  static const operatorName = 'InnovateX Technology Private Limited';
-  static const cin = 'U62013RJ2023PTC091046';
-  static const developerBrand = 'InnovateX Technology';
-  static const developerUrl = 'https://innovatex-technology.com/';
-  static const postalAddress = '18-19-A Pawan General Store, Kartarpura Rd, Jaipur, Rajasthan 302006, India';
-  static const supportEmail = 'info@innovatex-technology.com';
-  static const salesEmail = 'sales@innovatex-technology.com';
-  static const phoneDisplay = '+91 96643 61738';
-  static const phoneE164 = '+919664361738';
+  static const operatorName = 'Kiesh India LLP';
+  static const llpin = 'ACY-6255';
+  static const developerBrand = 'Kiesh India';
+  static const developerUrl = 'https://kieshindia.com/';
+  static const postalAddress = 'T-603, Roseland Society, Pimple Saudagar, Pune, Maharashtra 411027, India';
+  static const supportEmail = 'contact@kieshindia.com';
+  static const phoneDisplay = '+91 98230 93125';
+  static const phoneE164 = '+919823093125';
   static const grievanceOfficerName = 'Ritesh Kumar';
-  static const grievanceOfficerEmail = 'info@innovatex-technology.com';
+  static const grievanceOfficerEmail = 'contact@kieshindia.com';
   static const minimumAge = 18;
   static const supportReplyBusinessDays = 1;
 

@@ -11,7 +11,7 @@ several operational items are NOT VERIFIED. Each item says how it was checked.
 |---|---|---|---|
 | 1 | Production database password and storage keys are in the public git history (S-15 / BR-01) | Rotate both, update Vercel, redeploy ([SECURITY_AUDIT.md](SECURITY_AUDIT.md#s-15--production-credentials-in-the-public-repository-critical)) | **Open** |
 | 2 | Policy pages and business promises written by an engineer, not a lawyer | Have the pages and the promises below reviewed | **Open** |
-| 3 | Policies named Ritesh Kumar as operator; the Play organization account shows the organization's legal name and address | Done 2026-12-25: operator is InnovateX Technology Private Limited (CIN U62013RJ2023PTC091046, from the certificate of incorporation), with its registered office. Check that Play shows the same name | **Closed** (check Play) |
+| 3 | Policies named Ritesh Kumar as operator; the Play organization account shows the organization's legal name and address | Done 2026-12-25: operator is Kiesh India LLP (LLPIN ACY-6255), Pune. The app must be published from a Play account of that same entity | **Closed** (Play account to match) |
 
 Not needed: the 12-tester closed test (it applies to personal developer
 accounts; this is an organization account, see [RELEASE.md](RELEASE.md) §5).
@@ -38,7 +38,7 @@ All in [`config/business.json`](../config/business.json); change them there.
 | Refunds | Nothing to refund: the service is free, no payments exist in the code | Refund & Cancellation page |
 | Shipping | Nothing shipped: stickers are downloads | Shipping & Delivery page |
 | Courts and law | Laws of India; courts at Jaipur, Rajasthan | Terms |
-| Operator | InnovateX Technology Private Limited, CIN U62013RJ2023PTC091046; registered office Plot No. 31-D, Radha Swami Nagar, Mansarovar, Jaipur 302020; office and postal address Kartarpura Rd, Jaipur 302006. Grievance Officer: Ritesh Kumar | Every policy page, footer, contact page, app Settings |
+| Operator | Kiesh India LLP, LLPIN ACY-6255; registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027; contact@kieshindia.com, +91 98230 93125. Grievance Officer: Ritesh Kumar. Courts: Pune | Every policy page, footer, contact page, app Settings |
 
 Facts the policies state, taken from the code: conversations close after 30
 days but are kept until the owner deletes them; sessions last 30 days; guest

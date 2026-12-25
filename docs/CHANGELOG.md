@@ -6,17 +6,16 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
-## 2026-12-25 — The operator is the company: InnovateX Technology Private Limited
+## 2026-12-25 — The operator is Kiesh India LLP
 
 Website and app text only. No API change, no migration.
 
 **Changed**
 
-- Policies, footer, contact page and the app's Settings now name the operator as **InnovateX Technology Private Limited** (CIN U62013RJ2023PTC091046), taken from the certificate of incorporation, instead of Ritesh Kumar. The policies also show the **registered office** (Plot No. 31-D, Radha Swami Nagar, Mansarovar, Jaipur 302020); the Kartarpura Rd address stays as the office and postal address. Ritesh Kumar stays the Grievance Officer. Indian companies must show their name, registered office and CIN on their website.
-- Policies' effective date: 25 December 2026.
-- `config/business.json` gains `operator.cin` and `operator.registeredOffice`; the app's copy (`mobile/lib/core/business.dart`) was regenerated and gains `Business.cin`.
+- Policies, footer, contact page and the app's Settings name the operator as **Kiesh India LLP** (LLPIN ACY-6255), registered office T-603, Roseland Society, Pimple Saudagar, Pune 411027, with contact@kieshindia.com and +91 98230 93125. Ritesh Kumar stays the Grievance Officer (same email and phone). Courts: Pune, Maharashtra. Policies' effective date: 25 December 2026. Earlier the same day the pages briefly named another company; that was replaced in this change.
+- Fewer details on purpose: one address (the registered office), one email, one phone. `config/business.json` drops `salesEmail` and gains `operator.llpin`; the app's copy (`mobile/lib/core/business.dart`) was regenerated.
 
-**Verification:** typecheck and lint clean; unit 153/153 (CIN format and registered office checked); e2e `legal.spec.ts` 16/16 (privacy page shows the company with its CIN and registered office, footer shows the CIN); production build OK; Flutter analyzer clean, Flutter 293/293, 7 skipped.
+**Verification:** typecheck and lint clean; unit 153/153 (LLPIN format checked); e2e `legal.spec.ts` 16/16 (privacy page shows the LLP with its LLPIN and registered office, footer shows the LLPIN); production build OK; Flutter analyzer clean, Flutter 293/293, 7 skipped.
 
 ---
 

@@ -3,43 +3,34 @@
   "productName": "OwnerPing",
   "websiteUrl": "https://ping-my-car.vercel.app",
   "operator": {
-    "name": "InnovateX Technology Private Limited",
-    "cin": "U62013RJ2023PTC091046",
-    "developerBrand": "InnovateX Technology",
-    "developerUrl": "https://innovatex-technology.com/",
+    "name": "Kiesh India LLP",
+    "llpin": "ACY-6255",
+    "developerBrand": "Kiesh India",
+    "developerUrl": "https://kieshindia.com/",
     "address": {
-      "line1": "18-19-A Pawan General Store",
-      "line2": "Kartarpura Rd",
-      "city": "Jaipur",
-      "state": "Rajasthan",
-      "postalCode": "302006",
-      "country": "India"
-    },
-    "registeredOffice": {
-      "line1": "Plot No. 31-D, Radha Swami Nagar",
-      "line2": "Mansarovar",
-      "city": "Jaipur",
-      "state": "Rajasthan",
-      "postalCode": "302020",
+      "line1": "T-603, Roseland Society",
+      "line2": "Pimple Saudagar",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "postalCode": "411027",
       "country": "India"
     }
   },
   "contact": {
-    "supportEmail": "info@innovatex-technology.com",
-    "salesEmail": "sales@innovatex-technology.com",
-    "phoneDisplay": "+91 96643 61738",
-    "phoneE164": "+919664361738"
+    "supportEmail": "contact@kieshindia.com",
+    "phoneDisplay": "+91 98230 93125",
+    "phoneE164": "+919823093125"
   },
   "grievanceOfficer": {
     "name": "Ritesh Kumar",
-    "email": "info@innovatex-technology.com",
-    "phoneDisplay": "+91 96643 61738"
+    "email": "contact@kieshindia.com",
+    "phoneDisplay": "+91 98230 93125"
   },
   "legal": {
     "effectiveDate": "2026-12-25",
     "governingLaw": "the laws of India",
-    "courtsCity": "Jaipur",
-    "courtsState": "Rajasthan",
+    "courtsCity": "Pune",
+    "courtsState": "Maharashtra",
     "minimumAge": 18,
     "supportReplyBusinessDays": 1,
     "grievanceAcknowledgeHours": 24,

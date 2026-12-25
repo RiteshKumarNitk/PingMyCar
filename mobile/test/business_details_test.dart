@@ -38,13 +38,12 @@ void main() {
     expect(Business.productName, b['productName']);
     expect(Business.websiteUrl, b['websiteUrl']);
     expect(Business.operatorName, op['name']);
-    expect(Business.cin, op['cin']);
+    expect(Business.llpin, op['llpin']);
     expect(Business.developerBrand, op['developerBrand']);
     expect(Business.developerUrl, op['developerUrl']);
     expect(Business.postalAddress,
         '${a['line1']}, ${a['line2']}, ${a['city']}, ${a['state']} ${a['postalCode']}, ${a['country']}');
     expect(Business.supportEmail, contact['supportEmail']);
-    expect(Business.salesEmail, contact['salesEmail']);
     expect(Business.phoneDisplay, contact['phoneDisplay']);
     expect(Business.phoneE164, contact['phoneE164']);
     expect(Business.grievanceOfficerName, g['name']);

@@ -33,8 +33,8 @@ test("privacy policy names the operator and the Grievance Officer with response 
   await expect(g).toContainText(`${business.legal.grievanceAcknowledgeHours} hours`);
   await expect(g).toContainText(`${business.legal.grievanceResolveDays} days`);
   await expect(page.getByText(`aged ${business.legal.minimumAge} or older`)).toBeVisible();
-  await expect(page.locator("main")).toContainText(`${business.operator.name} (CIN ${business.operator.cin})`);
-  await expect(page.locator("main")).toContainText(`Registered office: ${business.operator.registeredOffice.line1}`);
+  await expect(page.locator("main")).toContainText(`${business.operator.name} (LLPIN ${business.operator.llpin})`);
+  await expect(page.locator("main")).toContainText(`Registered office: ${business.operator.address.line1}`);
 });
 
 test("delete-account page explains deletion without the app", async ({ page }) => {
@@ -51,7 +51,7 @@ test("footer links to every policy and shows the contact routes", async ({ page 
   }
   await expect(footer.getByRole("link", { name: business.contact.phoneDisplay })).toHaveAttribute("href", `tel:${business.contact.phoneE164}`);
   await expect(footer).toContainText(business.operator.name);
-  await expect(footer).toContainText(`CIN ${business.operator.cin}`);
+  await expect(footer).toContainText(`LLPIN ${business.operator.llpin}`);
 });
 
 test("sign-in shows the age requirement and the consent links", async ({ page }) => {

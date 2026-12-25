@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { business, effectiveDateLabel, legalPaths, mailto, postalAddress, registeredOffice, tel } from "@/lib/business";
+import { business, effectiveDateLabel, legalPaths, mailto, postalAddress, tel } from "@/lib/business";
 
 /**
  * Shared layout for the legal pages (privacy, terms, refunds, shipping,
@@ -58,13 +58,10 @@ export function OperatorDetails() {
   return (
     <ul>
       <li>
-        <strong>Operator:</strong> {business.operator.name} (CIN {business.operator.cin})
+        <strong>Operator:</strong> {business.operator.name} (LLPIN {business.operator.llpin})
       </li>
       <li>
-        <strong>Registered office:</strong> {registeredOffice()}
-      </li>
-      <li>
-        <strong>Office and postal address:</strong> {postalAddress()}
+        <strong>Registered office:</strong> {postalAddress()}
       </li>
       <li>
         <strong>Email:</strong>{" "}

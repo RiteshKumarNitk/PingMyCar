@@ -88,7 +88,7 @@ export function Footer() {
             </li>
           </ul>
           <address className="mt-4 max-w-xs text-xs not-italic leading-relaxed text-slate-400">
-            {business.operator.name}, {postalAddress()}. CIN {business.operator.cin}
+            {business.operator.name}, {postalAddress()}. LLPIN {business.operator.llpin}
           </address>
         </nav>
       </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { business, legalPaths, mailto, postalAddress, registeredOffice, tel } from "@/lib/business";
+import { business, legalPaths, mailto, postalAddress, tel } from "@/lib/business";
 import { TextLink } from "@/components/site/LegalPage";
 
 export const metadata: Metadata = {
@@ -67,9 +67,7 @@ export default function ContactPage() {
           </CardHeader>
           <CardContent>
             <address className="text-sm not-italic leading-relaxed text-muted-foreground">{postalAddress()}</address>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Registered office: {registeredOffice()}. CIN {business.operator.cin}
-            </p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">LLPIN {business.operator.llpin}</p>
           </CardContent>
         </Card>
 
@@ -92,7 +90,7 @@ export default function ContactPage() {
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Business and partnership enquiries:{" "}
-        <TextLink href={mailto(contact.salesEmail)}>{contact.salesEmail}</TextLink>. Want to delete your account?{" "}
+        <TextLink href={mailto(contact.supportEmail)}>{contact.supportEmail}</TextLink>. Want to delete your account?{" "}
         <TextLink href={legalPaths.deleteAccount}>Here&apos;s how</TextLink>.
       </p>
     </section>
