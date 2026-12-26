@@ -174,7 +174,7 @@ void main() {
   testWidgets('the newest unread message gets a card; Reply opens its thread', (tester) async {
     await _pumpHome(tester);
     expect(find.text('2 new messages'), findsOneWidget);
-    expect(find.text('Hi, your headlights are still on. Parked near gate 2.'), findsWidgets);
+    expect(find.text("Your vehicle's lights are on."), findsWidgets);
     expect(find.text('4m ago'), findsWidgets);
     await tester.tap(find.text('Reply'));
     await _settle(tester);

@@ -162,7 +162,7 @@ void main() {
     container.read(deepLinkSignalProvider).emitRoute('/messages/c1');
     await _advance(tester, const Duration(milliseconds: 1500));
     expect(_onSplash(), isFalse);
-    expect(find.text('Lights are on'), findsWidgets); // conversation title
+    expect(find.text('Lights and doors'), findsWidgets); // conversation title
 
     final router = container.read(routerProvider);
     router.pop();

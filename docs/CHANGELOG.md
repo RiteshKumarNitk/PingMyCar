@@ -6,6 +6,23 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-26 — Store screenshots show the reply list
+
+Test data and store images only. No app, API or database change.
+
+**Fixed**
+- The Play Store reply screenshot (`mobile/store/phone/02-reply.png`) still showed the old typed reply box. The demo data the screenshots and widget tests use now carries the real seeded categories and messages ("Lights and doors", "Your vehicle's lights are on.") and the owner reply list, so the screenshot shows the one-row reply bar with Hide.
+- All six phone screenshots regenerated from the real app.
+
+**Docs**
+- Play App Signing was upgraded on 2026-12-25, so the Play build is signed with two keys. Each needs its own Android OAuth client in the sign-in Google Cloud project, or Google sign-in fails on the Play build. Both are registered; sign-in works on the Play build (checked on a real phone by the owner).
+
+**Verification**
+- `flutter test`: 293 passed, 7 skipped, 0 failed.
+- Screenshots regenerated with `PMC_STORE_SHOTS=store` (7 passed) and checked by eye.
+
+---
+
 ## 2026-12-25 — Terms match pick-from-a-list messages
 
 Website text only. No API change, no migration.
