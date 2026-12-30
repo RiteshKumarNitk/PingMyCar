@@ -1,5 +1,8 @@
 import { create } from "qrcode";
 
+/** M everywhere, except designs with an icon over the middle of the QR (H). */
+export type QrLevel = "M" | "Q" | "H";
+
 export type QrMatrix = { size: number; data: ArrayLike<number | boolean> };
 
 /**
@@ -10,13 +13,14 @@ export type QrMatrix = { size: number; data: ArrayLike<number | boolean> };
 const CACHE_LIMIT = 200;
 const cache = new Map<string, QrMatrix>();
 
-export function qrMatrix(text: string): QrMatrix {
-  const hit = cache.get(text);
+export function qrMatrix(text: string, level: QrLevel = "M"): QrMatrix {
+  const key = `${level}|${text}`;
+  const hit = cache.get(key);
   if (hit) return hit;
-  const { modules } = create(text, { errorCorrectionLevel: "M" });
+  const { modules } = create(text, { errorCorrectionLevel: level });
   const matrix: QrMatrix = { size: modules.size, data: modules.data };
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
-  cache.set(text, matrix);
+  cache.set(key, matrix);
   return matrix;
 }
 

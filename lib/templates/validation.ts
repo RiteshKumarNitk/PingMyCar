@@ -13,7 +13,7 @@ const reasonCode = z.enum(["LIGHTS_ON", "MOVE_VEHICLE", "DOOR_OPEN", "VEHICLE_IS
 export const categoryUse = z.enum(["CONTACT", "OWNER_REPLY", "VISITOR_REPLY"]);
 
 /** One line of plain text: no line breaks or control characters, spaces collapsed. */
-const line = (min: number, max: number, what: string) =>
+export const line = (min: number, max: number, what: string) =>
   z
     .string()
     .transform((s) => s.replace(/\s+/g, " ").trim())

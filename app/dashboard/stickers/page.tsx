@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { Sticker, Check, Info, Printer } from "lucide-react";
+import { ArrowRight, Sticker, Check, Info, Printer, Sparkles } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -40,6 +40,20 @@ export default async function StickersPage() {
           ) : undefined
         }
       />
+
+      <Link
+        href="/dashboard/stickers/designs"
+        className="flex items-center gap-4 rounded-xl bg-gradient-to-r from-navy to-navy-3 p-5 text-white shadow-card transition-opacity hover:opacity-95"
+      >
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10">
+          <Sparkles className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Designer stickers</span>
+          <span className="block text-sm text-white/75">See QR stickers shaped like cars, bikes and scooters.</span>
+        </span>
+        <ArrowRight className="size-5 shrink-0" aria-hidden />
+      </Link>
 
       {vehicles.length === 0 ? (
         <EmptyState

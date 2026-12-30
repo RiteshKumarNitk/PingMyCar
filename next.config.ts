@@ -41,6 +41,9 @@ const baseHeaders = [
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 
+/** Sticker SVGs served by our own routes: pictures only, nothing may run or load. */
+const svgHeaders = [{ key: "Content-Security-Policy", value: "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" }];
+
 const nextConfig: NextConfig = {
   // Standalone output is for the Docker image. Local Windows builds cannot
   // always create the required symlinks.
@@ -57,6 +60,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: baseHeaders },
+      { source: "/api/stickers/designs/:id/preview", headers: svgHeaders },
+      { source: "/api/vehicles/:id/designer-sticker", headers: svgHeaders },
       // Visitor URLs carry bearer tokens (/c/<visitorToken>) or identify a
       // vehicle (/v/<publicToken>): never send them as a Referer.
       { source: "/c/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },

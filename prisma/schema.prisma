@@ -471,3 +471,87 @@ model NotificationHistory {
   @@index([conversationId, createdAt])
   @@index([createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Designer stickers (admin-managed catalogue). The five standard stickers
+// stay in code (lib/qr/sticker.ts) and don't depend on these tables.
+// ---------------------------------------------------------------------------
+
+enum StickerStatus {
+  /// Only admins see it.
+  HIDDEN
+  /// In the gallery with the Coming Soon label; can't be downloaded.
+  COMING_SOON
+  /// In the gallery; owners can download and print it.
+  ACTIVE
+}
+
+enum StickerPricing {
+  FREE
+  PREMIUM
+}
+
+model StickerCategory {
+  id        String   @id @default(uuid())
+  name      String
+  /// Hidden categories keep their designs, but the gallery leaves both out.
+  enabled   Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  designs StickerDesign[]
+
+  @@index([sortOrder])
+}
+
+model StickerDesign {
+  id          String         @id @default(uuid())
+  categoryId  String
+  name        String
+  description String?
+  status      StickerStatus  @default(HIDDEN)
+  pricing     StickerPricing @default(PREMIUM)
+  /// Price in paise. Null: the default premium price (StickerSettings).
+  pricePaise  Int?
+  /// The whole drawing as data (lib/stickers/layout.ts), checked when saved.
+  layout      Json
+  /// Uploaded picture the layout draws, when it has one.
+  artworkId   String?
+  sortOrder   Int            @default(0)
+  /// Soft delete: hidden everywhere.
+  deletedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @default(now()) @updatedAt
+
+  category StickerCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  artwork  StickerArtwork? @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+
+  @@index([status, deletedAt, sortOrder])
+  @@index([categoryId])
+  @@index([artworkId])
+}
+
+/// Artwork an admin uploaded. Kept in the database (a few small pictures), so
+/// it works whether or not object storage is set up.
+model StickerArtwork {
+  id          String   @id @default(uuid())
+  contentType String
+  width       Int
+  height      Int
+  bytes       Bytes
+  createdAt   DateTime @default(now())
+
+  designs StickerDesign[]
+}
+
+/// One row (id "default"): settings for the whole gallery.
+model StickerSettings {
+  id                       String   @id @default("default")
+  defaultPremiumPricePaise Int      @default(1000)
+  comingSoonLabel          String   @default("Coming Soon")
+  /// There is no payment yet. True: active premium designs can be downloaded
+  /// free for now. False: they stay locked until payment exists.
+  premiumFreeForNow        Boolean  @default(true)
+  updatedAt                DateTime @default(now()) @updatedAt
+}

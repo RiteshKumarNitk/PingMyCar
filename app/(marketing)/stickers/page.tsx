@@ -51,6 +51,9 @@ export default function StickersPage() {
             Every vehicle&apos;s dashboard includes print-ready sticker files — download,
             print, and place.
           </p>
+          <Button asChild variant="outline" className="mt-6">
+            <Link href="/stickers/gallery">See the designer stickers</Link>
+          </Button>
         </div>
       </section>
 

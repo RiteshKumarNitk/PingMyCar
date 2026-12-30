@@ -40,7 +40,7 @@ test.describe("content security policy", () => {
 
   test("public pages load without violations", async ({ page }) => {
     const violations = await watchCsp(page);
-    for (const path of ["/", "/how-it-works", "/stickers", "/faq", "/privacy-policy", "/login", "/login/staff"]) {
+    for (const path of ["/", "/how-it-works", "/stickers", "/stickers/gallery", "/faq", "/privacy-policy", "/login", "/login/staff"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
     }
@@ -60,6 +60,7 @@ test.describe("content security policy", () => {
       `/dashboard/vehicles/${v.id}/qr`,
       `/dashboard/vehicles/${v.id}/profile`,
       "/dashboard/stickers",
+      "/dashboard/stickers/designs",
       "/dashboard/messages",
       "/dashboard/profile",
       "/dashboard/settings",

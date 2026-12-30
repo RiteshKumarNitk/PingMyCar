@@ -6,6 +6,23 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-30 — Designer stickers: vehicle-shaped QRs, admin-managed, Coming Soon
+
+Adds a migration (`20261230120000_designer_stickers`, additive: two enums, four tables, starting catalogue). Apply it before or with the deploy. The five standard stickers, their QR, their print pack and the mobile app are unchanged.
+
+**Added**
+- **12 designer stickers** (hatchback, sports car, SUV, motorcycle, helmet, scooter, truck, auto rickshaw, alloy wheel, contact card, ring badge, pixel car). The vehicle's normal QR is part of the drawing; decorative dots on the same grid fill the body and never enter the QR's margin (`lib/stickers/render.ts`).
+- **A design is data**: the drawing, colours, words, QR position, category, price and status are in `StickerDesign`. New designs need no code change.
+- **Gallery** at `/stickers/gallery` (public) and `/dashboard/stickers/designs` (owners), filtered by category. Active designs download as A4 PDF, PNG and SVG with the owner's own QR.
+- **Admin → Sticker designs** (`STICKER_MANAGE`): Hidden, Coming Soon or Active in one click; free or premium; price; colours; words; artwork upload with QR placement; copy; order; categories; Coming Soon label; default premium price (₹10).
+- `GET /api/vehicles/:id/designer-sticker?design=` refuses Coming Soon and locked designs (403 `DESIGN_LOCKED`). Previews carry the demo QR.
+
+**Not included**: payment. `designAccess()` in `lib/stickers/rules.ts` is the one place that decides a download; a server-checked purchase goes there. Until then the admin chooses whether active premium designs are free or locked.
+
+**Verification**: see the pull request.
+
+---
+
 ## 2026-12-29 — Admin Analytics and Stickers open; Orders removed
 
 Admin pages only. No API change, no migration.

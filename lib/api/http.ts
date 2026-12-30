@@ -25,6 +25,8 @@ export type ApiErrorCode =
   | "TEMPLATE_UNAVAILABLE"
   /** 409: the same predefined message was sent moments ago (cooldown). */
   | "DUPLICATE"
+  /** 403: a designer sticker that is Coming Soon or locked. */
+  | "DESIGN_LOCKED"
   | "RATE_LIMITED"
   | "CROSS_ORIGIN"
   | "UNAVAILABLE"

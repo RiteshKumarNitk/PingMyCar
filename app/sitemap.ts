@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/how-it-works",
     "/for-owners",
     "/stickers",
+    "/stickers/gallery",
     "/privacy",
     "/privacy-policy",
     "/delete-account",

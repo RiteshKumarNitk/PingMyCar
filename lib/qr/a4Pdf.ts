@@ -35,11 +35,10 @@ async function drawStickerWithMarks(
   pdf: PDFDocument,
   page: PDFPage,
   png: PDFImage,
-  variant: StickerVariant,
+  { w, h }: { w: number; h: number },
   xMm: number,
   yTopMm: number
 ): Promise<void> {
-  const { w, h } = STICKER_PRINT_MM[variant];
   const x = xMm * MM;
   // pdf-lib y-axis starts at the page bottom; convert top-origin to bottom-origin.
   const y = (A4.hMm - yTopMm - h) * MM;
@@ -246,7 +245,7 @@ export async function buildA4StickerPackPdf(
     if (!bytes) continue;
     const png = await pdf.embedPng(bytes);
     const mm = STICKER_PRINT_MM[slot.variant];
-    await drawStickerWithMarks(pdf, page, png, slot.variant, slot.xMm, slot.yTopMm);
+    await drawStickerWithMarks(pdf, page, png, mm, slot.xMm, slot.yTopMm);
     // Size caption under each sticker (captions end well above the guide).
     const captionY = (A4.hMm - slot.yTopMm - mm.h - 4) * MM;
     page.drawText(mm.label, {
@@ -287,7 +286,7 @@ export async function buildA4SingleStickerPdf(
 
   const { xMm, yMm } = singleStickerPosition(variant);
   const png = await pdf.embedPng(stickerPng);
-  await drawStickerWithMarks(pdf, page, png, variant, xMm, yMm);
+  await drawStickerWithMarks(pdf, page, png, mm, xMm, yMm);
 
   const left = 15 * MM;
   let y = (A4.hMm - yMm - mm.h - 14) * MM;
@@ -328,5 +327,40 @@ export async function buildA4SingleStickerPdf(
     by -= 4.6 * MM;
   }
 
+  return pdf.save();
+}
+
+/**
+ * A4 PDF with one designer sticker (lib/stickers) at its real print size,
+ * centred across the page, with the same crop marks.
+ */
+export async function buildA4DesignPdf(
+  vehicleName: string,
+  designName: string,
+  mm: { w: number; h: number },
+  stickerPng: Uint8Array
+): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`OwnerPing sticker — ${vehicleName} — ${designName}`);
+  pdf.setSubject("Print at 100% / actual size");
+
+  const page = pdf.addPage([A4_POINTS.w, A4_POINTS.h]);
+  const bold = await pdf.embedFont("Helvetica-Bold");
+  const regular = await pdf.embedFont("Helvetica");
+  const top = (mmFromTop: number) => (A4.hMm - mmFromTop) * MM;
+  const left = 15 * MM;
+  const size = `${Math.round(mm.w)} x ${Math.round(mm.h)} mm`;
+  const heading = `${vehicleName.slice(0, 40)} - ${designName} - ${size}`;
+  page.drawText(toWinAnsi(heading), { x: left, y: top(13), size: 11, font: bold, color: NAVY });
+  page.drawText("PRINT AT 100% / ACTUAL SIZE. Do not use Fit to Page. Reprint if you regenerate this QR.", {
+    x: left,
+    y: top(19),
+    size: 9,
+    font: regular,
+    color: BLUE,
+  });
+  // Up to 250 mm of sticker fits below the header (lib/stickers/layout.ts).
+  const png = await pdf.embedPng(stickerPng);
+  await drawStickerWithMarks(pdf, page, png, mm, (A4.wMm - mm.w) / 2, 32);
   return pdf.save();
 }

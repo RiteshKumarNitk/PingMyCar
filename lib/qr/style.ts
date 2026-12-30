@@ -1,4 +1,4 @@
-import { qrMatrix } from "@/lib/qr/matrix";
+import { qrMatrix, type QrLevel } from "@/lib/qr/matrix";
 
 /**
  * The modern OwnerPing QR look, defined once in module units and drawn by
@@ -63,10 +63,11 @@ function alignmentCentres(size: number): [number, number][] {
 
 const cache = new Map<string, QrShapes>();
 
-export function qrShapes(text: string): QrShapes {
-  const hit = cache.get(text);
+export function qrShapes(text: string, level: QrLevel = "M"): QrShapes {
+  const key = `${level}|${text}`;
+  const hit = cache.get(key);
   if (hit) return hit;
-  const { size, data } = qrMatrix(text);
+  const { size, data } = qrMatrix(text, level);
   const finders: [number, number][] = [
     [0, 0],
     [0, size - 7],
@@ -87,7 +88,7 @@ export function qrShapes(text: string): QrShapes {
   }
   const shapes = { size, finders, alignments, dots, dotGrid };
   if (cache.size > 200) cache.delete(cache.keys().next().value as string);
-  cache.set(text, shapes);
+  cache.set(key, shapes);
   return shapes;
 }
 
@@ -128,10 +129,15 @@ function circle(cx: number, cy: number, r: number): string {
  * The QR as two path strings in a `cell`-sized grid starting at 0,0:
  * `ink` (dots, eye frames, alignment patterns) and `eyes` (the three eye
  * centres, drawn in the accent colour). Both use the nonzero fill rule, so
- * they work unchanged in SVG and in pdf-lib's drawSvgPath.
+ * they work unchanged in SVG and in pdf-lib's drawSvgPath. `skip` leaves out
+ * dots that an icon covers (use level H then).
  */
-export function qrStyledPaths(text: string, cell: number): { ink: string; eyes: string; size: number } {
-  const { size, finders, alignments, dots } = qrShapes(text);
+export function qrStyledPaths(
+  text: string,
+  cell: number,
+  options: { level?: QrLevel; skip?: (row: number, col: number) => boolean } = {}
+): { ink: string; eyes: string; size: number } {
+  const { size, finders, alignments, dots } = qrShapes(text, options.level);
   let ink = "";
   let eyes = "";
   for (const [r, c] of finders) {
@@ -150,7 +156,7 @@ export function qrStyledPaths(text: string, cell: number): { ink: string; eyes: 
       rect(c * cell, r * cell, cell, cell);
   }
   const dr = QR_DOT_RADIUS * cell;
-  for (const [r, c] of dots) ink += circle((c + 0.5) * cell, (r + 0.5) * cell, dr);
+  for (const [r, c] of dots) if (!options.skip?.(r, c)) ink += circle((c + 0.5) * cell, (r + 0.5) * cell, dr);
   return { ink, eyes, size };
 }
 
