@@ -89,3 +89,16 @@ test.describe("frontend URL", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+test("every admin menu item opens a page that exists", () => {
+  // The menu used to show Stickers, Orders and Analytics as "soon". Each
+  // link left in it must have a page, or the admin gets a 404.
+  const nav = readFileSync("components/admin/AdminNav.tsx", "utf8");
+  const hrefs = [...nav.matchAll(/href: "(\/admin[^"]*)"/g)].map((m) => m[1]);
+  expect(hrefs).toContain("/admin/stickers");
+  expect(hrefs).toContain("/admin/analytics");
+  expect(hrefs).not.toContain("/admin/orders");
+  expect(nav).not.toMatch(/disabled: true/);
+  const missing = hrefs.filter((h) => !statSync(join("app", h), { throwIfNoEntry: false })?.isDirectory() || !readdirSync(join("app", h)).includes("page.tsx"));
+  expect(missing).toEqual([]);
+});

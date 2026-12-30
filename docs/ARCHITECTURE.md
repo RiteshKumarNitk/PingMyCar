@@ -77,6 +77,7 @@ There is no service or repository layer. Route handlers and pages call Prisma di
 | Suspended owners | `suspendedOwnerGuard()` returns 403 on vehicle CRUD, profile update and reply. It is not applied to block, report, devices or read | `lib/admin/guards.ts` |
 | Admin RBAC | 7 roles (`USER < SUPPORT < MODERATOR < OPERATIONS < ANALYST < ADMIN < SUPER_ADMIN`) and 21 permissions. The role is re-read from the DB on every check. `SUPER_ADMIN` holds every permission | `lib/admin/permissions.ts`, `lib/admin/auth.ts` |
 | Admin pages | The layout requires `ANALYTICS_READ`. Each page re-guards with its own permission | `app/admin/**` |
+| Admin analytics | `/admin/analytics` (`ANALYTICS_READ`): counts for the last 7, 30 or 90 India days, per-day columns, conversations by category, most-picked messages and replies, plus all-time scans by sticker style, vehicles by type and alert devices. Read-only queries on existing tables; nothing new is tracked. `/admin/stickers` (`STICKER_READ`) lists print layouts with scans and QR state. There is no Orders section: OwnerPing sells nothing | `lib/admin/analytics.ts`, `app/admin/analytics/`, `components/admin/charts/` |
 | Admin mutations | Server actions call `guard(permission)`, then mutate, then write an audit row | `lib/admin/actions.ts` |
 | Super-admin bootstrap | A Google-verified account whose email equals `INITIAL_SUPER_ADMIN_EMAIL` is elevated once, with an audit row | `lib/admin/bootstrap.ts` |
 

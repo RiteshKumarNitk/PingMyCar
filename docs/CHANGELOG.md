@@ -6,6 +6,25 @@ Format: `## YYYY-MM-DD — summary`, then **Changed / Fixed / Security / Docs**,
 
 ---
 
+## 2026-12-29 — Admin Analytics and Stickers open; Orders removed
+
+Admin pages only. No API change, no migration.
+
+**Changed**
+- **Admin → Analytics** (`/admin/analytics`, `ANALYTICS_READ`). Choose 7, 30 or 90 days (India time, today included). Tiles: new users, vehicles added, conversations started, messages sent (visitors and owners), answered by the owner, median time to first reply, vehicles scanned, reports filed. Charts: conversations, new users and vehicles added per day; conversations by category; the 8 messages visitors picked most; the 8 replies owners picked most. All time: scans by sticker style, vehicles by type, devices registered for alerts. Every chart has a table view, and the day charts can be read with the arrow keys. All counts come from tables the app already has (`lib/admin/analytics.ts`); nothing new is tracked.
+- **Admin → Stickers** is in the menu (the page existed but the menu showed it as "soon"). Each card now links to the vehicle and shows QR on, QR off or turned off by admin, the scan count and the last scan date.
+- **Orders** is gone from the admin menu. OwnerPing doesn't sell or ship stickers (see the Shipping Policy), so there is nothing to list. The `ORDER_*` permissions stay for later.
+- `responseStats()` takes an optional start time, so Analytics counts replies over the same India days as its charts.
+
+**Verification**
+- `tsc --noEmit` and `eslint .`: clean.
+- Unit suite: 159 passed (new: analytics period and India days; every admin menu link has a page).
+- Integration suite on PGlite (46 tests): the full run had 45 passed and 1 failed, a too-broad "soon" text check in the new `admin-analytics.spec.ts` that also matched message text. After narrowing it to the menu's disabled items, both tests in that file pass (counts by day, category, message, sticker style and vehicle type; an admin opens both pages from the menu; an owner gets Access denied).
+- `tests/e2e/access.spec.ts`: 3 passed.
+- Pages checked in screenshots at 1280 px and 390 px with seeded data.
+
+---
+
 ## 2026-12-26 — Store screenshots show the reply list
 
 Test data and store images only. No app, API or database change.

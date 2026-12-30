@@ -24,8 +24,9 @@ export type ResponseStats = {
 
 type StatsDb = Pick<PrismaClient, "$queryRaw" | "notification">;
 
-export async function responseStats(db: StatsDb, days = 30): Promise<ResponseStats> {
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+/** [since] overrides the start of the period (Analytics starts it at an India midnight). */
+export async function responseStats(db: StatsDb, days = 30, since?: Date): Promise<ResponseStats> {
+  since ??= new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const [rows, reminders] = await Promise.all([
     db.$queryRaw<{ conversations: number; replied: number; median_seconds: number | null }[]>`
       WITH firsts AS (

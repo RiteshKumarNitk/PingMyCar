@@ -16,6 +16,20 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // Each card renders a full sticker SVG, so pages stay small (PF-08).
 const PAGE_SIZE = 24;
 
+/** "29 Dec 2026", India time. */
+function lastScan(d: Date): string {
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
+function QrState({ active, adminHold }: { active: boolean; adminHold: boolean }) {
+  const [label, cls] = adminHold
+    ? ["Turned off by admin", "bg-danger-bg text-danger"]
+    : active
+      ? ["QR on", "bg-success-bg text-success"]
+      : ["QR off", "bg-muted text-muted-foreground"];
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
+}
+
 export default async function AdminStickersPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("STICKER_READ");
   const params = await searchParams;
@@ -43,6 +57,10 @@ export default async function AdminStickersPage({ searchParams }: { searchParams
         name: true,
         type: true,
         publicToken: true,
+        qrActive: true,
+        qrDisabledByAdminAt: true,
+        scanCount: true,
+        lastScanAt: true,
         owner: { select: { id: true, name: true, email: true } },
       },
     }),
@@ -71,7 +89,12 @@ export default async function AdminStickersPage({ searchParams }: { searchParams
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {vehicles.map((v) => (
             <article key={v.id} className="rounded-xl border border-border bg-card p-4">
-              <p className="font-medium">{v.name}</p>
+              <div className="flex items-start justify-between gap-2">
+                <Link href={`/admin/vehicles/${v.id}`} className="font-medium hover:text-primary hover:underline">
+                  {v.name}
+                </Link>
+                <QrState active={v.qrActive} adminHold={v.qrDisabledByAdminAt !== null} />
+              </div>
               <p className="text-xs text-muted-foreground">
                 <Link href={`/admin/users/${v.owner.id}`} className="text-primary hover:underline">
                   {v.owner.name}
@@ -85,6 +108,10 @@ export default async function AdminStickersPage({ searchParams }: { searchParams
                   className="w-40 max-w-none"
                 />
               </div>
+              <p className="meta mt-3">
+                {v.scanCount.toLocaleString("en-IN")} scan{v.scanCount === 1 ? "" : "s"}
+                {v.lastScanAt ? `, last on ${lastScan(v.lastScanAt)}` : ", never scanned"}
+              </p>
             </article>
           ))}
         </div>
