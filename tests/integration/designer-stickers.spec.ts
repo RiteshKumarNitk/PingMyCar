@@ -67,6 +67,12 @@ test.describe.serial("designer stickers", () => {
     const card = page.getByRole("listitem").filter({ hasText: NAME });
     await expect(card.getByText(LABEL)).toBeVisible();
     await expect(card.getByText("Premium ₹10")).toBeVisible();
+    // The five standard stickers are in the gallery too, as Free.
+    await page.goto("/stickers/gallery");
+    await page.getByRole("link", { name: "Standard (free)" }).click();
+    await expect(page).toHaveURL(/category=standard/);
+    await expect(page.getByRole("listitem").getByRole("link", { name: /^Get / })).toHaveCount(5);
+    await expect(page.getByRole("listitem").filter({ hasText: "Window vinyl" }).getByText("Free", { exact: true })).toBeVisible();
     const preview = await ctx.request.get(`/api/stickers/designs/${designId}/preview`);
     expect(preview.headers()["content-type"]).toContain("image/svg+xml");
     expect(preview.headers()["content-security-policy"]).toContain("default-src 'none'");
@@ -96,6 +102,7 @@ test.describe.serial("designer stickers", () => {
   test("an admin makes it Active, and the owner downloads the sticker for their own vehicle only", async () => {
     const adminPage = await admin.ctx.newPage();
     await adminPage.goto("/admin/sticker-designs");
+    await expect(adminPage.getByRole("region", { name: "Standard stickers" }).getByRole("listitem")).toHaveCount(5);
     const status = adminPage.getByRole("group", { name: `Status of ${NAME}` });
     await status.getByRole("button", { name: "Active" }).click();
     await expect(status.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");

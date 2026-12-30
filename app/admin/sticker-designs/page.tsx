@@ -3,6 +3,9 @@ import { Plus } from "lucide-react";
 import { requirePermission } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { StickerSvg } from "@/components/qr/StickerSvg";
+import { STICKER_PRINT_MM, STICKER_VARIANTS } from "@/lib/qr/sticker";
+import { demoVehicleUrl } from "@/lib/security/tokens";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EnabledToggle, MoveButtons } from "@/components/admin/templates/TemplateControls";
@@ -45,6 +48,34 @@ export default async function AdminStickerDesignsPage() {
           </Button>
         }
       />
+
+      <section aria-labelledby="standard-stickers" className="space-y-3">
+        <div>
+          <h2 id="standard-stickers" className="section-title">
+            Standard stickers
+          </h2>
+          <p className="supporting mt-1">
+            The five stickers owners already use on the website and in the app. They are free and always active, so they have no switch here.
+          </p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {STICKER_VARIANTS.map((v) => (
+            <li key={v.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+              <span className="flex h-24 w-28 shrink-0 items-center justify-center rounded-lg bg-navy p-2">
+                <StickerSvg publicUrl={demoVehicleUrl()} variant={v.id} className={v.id === "square" ? "w-12" : v.id === "wide" || v.id === "plate" ? "w-full" : "w-20"} />
+              </span>
+              <div className="min-w-0 space-y-1.5">
+                <p className="font-medium">{v.label}</p>
+                <p className="meta">{STICKER_PRINT_MM[v.id].label.split(" · ")[1]}</p>
+                <span className="flex flex-wrap gap-1.5">
+                  <Badge variant="success">Active</Badge>
+                  <Badge variant="secondary">Free</Badge>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {categories.map((c) => (
         <section key={c.id} aria-labelledby={`cat-${c.id}`} className="space-y-3">
